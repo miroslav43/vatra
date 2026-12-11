@@ -141,7 +141,8 @@ SIGNAL_FIELDS: dict[SignalType, frozenset[str]] = {
 MINOR_BLOCKED_CATEGORIES: frozenset[Category] = frozenset({Category.GAMBLING, Category.ADULT})
 
 REQUEST_ID_PATTERN = r"^[A-Za-z0-9_-]{8,64}$"
-DOMAIN_PATTERN = r"^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$"
+DOMAIN_PATTERN = r"^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$"
+DOMAIN_MAX_LENGTH = 253
 
 
 class Model(BaseModel):
@@ -356,7 +357,7 @@ class ShieldListsResponse(Model):
 
 
 class ClassifyRequest(Model):
-    domain: str = Field(pattern=DOMAIN_PATTERN)
+    domain: str = Field(pattern=DOMAIN_PATTERN, max_length=DOMAIN_MAX_LENGTH)
 
 
 class ClassifyResponse(Model):
@@ -367,7 +368,7 @@ class ClassifyResponse(Model):
 
 
 class AppealRequest(Model):
-    domain: str = Field(pattern=DOMAIN_PATTERN)
+    domain: str = Field(pattern=DOMAIN_PATTERN, max_length=DOMAIN_MAX_LENGTH)
     reason: str = Field(default="", max_length=500)
 
 

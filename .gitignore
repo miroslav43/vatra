@@ -1,0 +1,27 @@
+# secrete
+.env
+**/.env
+!**/.env.example
+**/google-services.json
+**/fcm-service-account*.json
+*.jks
+*.keystore
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# android / gradle
+.gradle/
+**/build/
+local.properties
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+
+# diverse
+.DS_Store

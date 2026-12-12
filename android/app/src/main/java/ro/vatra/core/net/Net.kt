@@ -51,14 +51,17 @@ object Net {
         builder.build()
     }
 
-    private val retrofitApi: VatraApi by lazy {
+    private val retrofit: Retrofit by lazy {
         Retrofit.Builder()
             .baseUrl(apiBaseUrl)
             .client(client)
             .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
             .build()
-            .create(VatraApi::class.java)
     }
+
+    private val retrofitApi: VatraApi by lazy { retrofit.create(VatraApi::class.java) }
+
+    private val kidsApi: KidsApi by lazy { retrofit.create(KidsApi::class.java) }
 
     /**
      * Clientul comun, cu antetul Authorization adăugat din Session (dacă există token).
@@ -67,6 +70,9 @@ object Net {
     fun okHttp(): OkHttpClient = client
 
     fun api(): VatraApi = retrofitApi
+
+    /** Zona copilului: TV, extensie, „Copiii mei”. */
+    fun kids(): KidsApi = kidsApi
 
     /**
      * Cererea pentru un WebSocket de sub /v1, cu antetul Authorization.

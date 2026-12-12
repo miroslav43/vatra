@@ -1,0 +1,64 @@
+# WP-K0: zona copilului (TV, extensie de browser, istoric, profil)
+
+Vatra de azi trimite familiei semnale, fără conținut. Zona copilului e **excepția declarată**, doar pentru
+`is_minor`: părintele vede ce a văzut copilul pe YouTube, ce a căutat și un profil săptămânal. Copilul știe
+tot ce se colectează și nimic nu pornește înainte să vadă informarea. Pentru bunică și adulți nu se schimbă nimic.
+
+Contractul: `backend/app/contracts_kids.py` (modelele, cu ruta în docstring), `backend/app/db_kids.py`
+(tabelele), `android/.../core/model/KidsContracts.kt` și `core/net/KidsApi.kt` (oglinda și toate rutele).
+
+## Treptele
+
+| | 1 (de la 3–8 ani) | 2 (de la 9–12 ani) | 3 (de la 13–17 ani) |
+|---|---|---|---|
+| YouTube | Doar video-uri și canale aprobate, fără căutare | La fel, plus căutare cu „Cer voie” | Căutare cu filtru strict, minus ce e blocat |
+| Site-uri (extensie) | Doar lista aprobată | Scutul, cu „Cer voie” | Scutul |
+| Ce vede copilul din profil | Explicație simplă | Ce se colectează și de ce | Același profil ca părintele, cu răspuns |
+
+Serverul ține doar treapta, nu data nașterii. Limita zilnică se măsoară în minute de YouTube, adunate pe TV
+și browser, pe ziua din fusul familiei.
+
+**Cine hotărăște dacă un video pornește** (aceeași regulă pe server, TV și extensie):
+1. DENY pe video → nu. 2. ALLOW pe video → da. 3. DENY pe canal → nu. 4. ALLOW pe canal → da.
+5. Altfel: treapta 3 → da, treptele 1–2 → nu. Peste limita de minute → nu, la nicio treaptă.
+În „Pauză pentru adulți” nu se aplică nimic și nu se trimite nimic.
+
+## Reguli care nu se negociază
+
+1. **Tutorii, nu rolul.** Accesul îl dă `kid_guardians`. Alt adult din familie: 403. Alt copil/familie: 404.
+   Primul tutore: cel mai vechi ADULT al familiei (cel care a creat-o) preia un minor existent, sau orice
+   ADULT adaugă un copil nou fără telefon. Apoi doar un tutore adaugă alt tutore. Ultimul tutore nu se poate
+   scoate (409): șterge zona copilului.
+2. **Informarea întâi.** `POST /me/kid/events`, `/search`, `/requests` → 409 până la `notice`.
+3. **Pericol** (`kids/danger.py`), la fiecare căutare, înainte de salvare:
+   - caută o linie de ajutor (116 111, Telefonul Copilului, „cu cine pot vorbi”) → nu se salvează nimic;
+   - abuz în familie → copilul vede 116 111 și 112, **nu se salvează nimic și nu află niciun tutore**,
+     `guardian_told=false`; nici în log nu apare categoria;
+   - ceva grav (`KidAlertCategory`) → copilul vede ajutorul, tutorele primește categoria și ora, textul
+     căutării nu se salvează, `guardian_told=true`;
+   - la îndoială între abuz și altceva grav → se tratează ca abuz;
+   - restul → istoric.
+4. **Fără diagnostice, scoruri sau note** în profil. Fiecare observație trimite la cifrele din care vine.
+5. **YouTube:** fără elemente peste player, fără blocarea reclamelor, cu `Referer` corect. Nu spunem că un
+   video e „sigur” și nu-i deducem categoria; tema o alege părintele. Datele din API: cel mult 30 de zile.
+   `made_for_kids` True sau necunoscut → în istoric doar minutele și tema, fără video. Titlurile nu intră în
+   analiza AI cât `KIDS_TITLE_ANALYSIS=false`.
+6. **Logurile** au doar id-uri interne, numere și durate. Niciodată titluri, căutări, domenii, ID-uri YouTube,
+   coduri sau categoria unei alerte.
+7. Istoricul: 30 de zile, șters oricând de tutore. Notificările: generice, fără nume.
+8. Granița: `app/kids/` nu importă `app.gate` și `app.companions`; `app/family/` nu importă `app.kids`.
+
+## Conectarea unui TV sau a extensiei
+
+Dispozitivul: `POST /pair/start` → arată codul de 6 caractere și întreabă `POST /pair/poll` la 3 s.
+Părintele scrie codul în „Copiii mei” → `POST /kids/{id}/devices`. Următorul `poll` creează dispozitivul și
+întoarce `READY` cu `session` (forma `AcceptResponse`), o singură dată. Codul ține 10 minute.
+
+## Cum se lucrează
+
+- Repo-ul de lucru e `~/vatra-copii`. **`/srv/apps/vatra/vatra` și containerele `vatra-*` fără `-dev` sunt
+  Vatra live: nu se ating.** Fără push și fără deploy.
+- Server de dezvoltare: proiectul Docker `vatra-dev`, `http://localhost:9340`, `LLM_ENABLED=false`.
+- Fără teste automate (decizia echipei): verificare de mână și prin probe rulabile, ca `seed.gate_probe`.
+- Comentariile, docstring-urile și textele sunt în română, cu diacritice, în stilul fișierelor vecine.
+  Fișiere sub 400 de linii. Textele pentru copil: scurte, calde, fără amenințări.

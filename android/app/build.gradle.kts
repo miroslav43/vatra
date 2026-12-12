@@ -43,6 +43,13 @@ android {
         }
     }
 
+    // Aceeași aplicație, două variante: telefonul (src/main) și televizorul (src/tv adaugă și scoate).
+    flavorDimensions += "device"
+    productFlavors {
+        create("phone") { dimension = "device" }
+        create("tv") { dimension = "device" }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false

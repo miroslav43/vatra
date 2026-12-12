@@ -1,0 +1,42 @@
+"""Notificările către tutori: un rând KID_PUSH în outbox pe tutore, în tranzacția cererii.
+
+Payload-ul are doar id-uri și felul notificării. Textul e generic, fără numele copilului (worker/fcm.py).
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from enum import StrEnum
+
+from sqlalchemy.orm import Session
+
+from app.db import Outbox, OutboxKind, OutboxStatus, new_id
+from app.family.availability_store import quiet_push_times
+from app.kids.access import guardian_ids
+
+
+class KidPush(StrEnum):
+    """`data.kind` din FCM; telefonul deschide „Copiii mei” pentru toate."""
+
+    KID_REQUEST = "KID_REQUEST"    # „Cineva din familie îți cere voie”
+    KID_ALERT = "KID_ALERT"        # pleacă imediat, și în orele de liniște
+    KID_REMOVED = "KID_REMOVED"    # extensia a fost scoasă
+
+
+def notify_guardians(db: Session, kid_id: str, kind: KidPush, now: datetime) -> int:
+    """Pune câte o notificare pentru fiecare tutore; cele neurgente așteaptă sfârșitul orelor de liniște."""
+    guardians = guardian_ids(db, kid_id)
+    later = {} if kind is KidPush.KID_ALERT else quiet_push_times(db, guardians, now)
+    for guardian_id in guardians:
+        db.add(
+            Outbox(
+                id=new_id("obx"),
+                kind=OutboxKind.KID_PUSH.value,
+                payload={"kid_id": kid_id, "guardian_id": guardian_id, "kind": kind.value},
+                status=OutboxStatus.PENDING.value,
+                attempts=0,
+                run_after=later.get(guardian_id, now),
+                created_at=now,
+            )
+        )
+    return len(guardians)

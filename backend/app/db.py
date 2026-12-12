@@ -58,6 +58,7 @@ def utcnow() -> datetime:
 class OutboxKind(StrEnum):
     PUSH = "PUSH"
     ESCALATE = "ESCALATE"
+    KID_PUSH = "KID_PUSH"  # zona copilului: notificare generică unui tutore, fără Delivery
 
 
 class OutboxStatus(StrEnum):
@@ -324,3 +325,4 @@ from app import db_dns  # noqa: E402,F401
 from app import db_shield_lists  # noqa: E402,F401
 from app import db_availability  # noqa: E402,F401
 from app import db_connection  # noqa: E402,F401
+from app import db_kids  # noqa: E402,F401  (zona copilului)

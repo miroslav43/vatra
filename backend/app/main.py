@@ -28,7 +28,11 @@ from app.api import (
     routes_help,
     routes_incidents,
     routes_journal_export,
+    routes_kid_profile,
+    routes_kids,
     routes_me,
+    routes_me_kid,
+    routes_pair,
     routes_plans,
     routes_review,
     routes_shield,
@@ -56,9 +60,12 @@ log = logging.getLogger("vatra.api")
 _INVITE_PATH = re.compile(r"(/invites/)[^/?\s]+")
 # DNS-ul de familie: tokenul stă în cale, iar întrebarea (deci domeniul) în `?dns=`; rămâne doar ruta.
 _DNS_PATH = re.compile(r"(/v1/dns/)\S*")
+# Linkul de dezinstalare al extensiei poartă o cheie în `?d=`.
+_REMOVED_PATH = re.compile(r"(/v1/kid-ext/removed)\S*")
 
 
 def _redact(value: str) -> str:
+    value = _REMOVED_PATH.sub(r"\1?***", value)
     return _INVITE_PATH.sub(r"\1***", _DNS_PATH.sub(r"\1***/dns-query", value))
 
 
@@ -123,6 +130,10 @@ for _module in (
     routes_dns_token,
     routes_doh,
     routes_review,
+    routes_pair,         # zona copilului: codul de pe TV sau din extensie
+    routes_kid_profile,  # zona copilului: profilul, propunerea de treaptă
+    routes_kids,         # zona copilului: tutorele
+    routes_me_kid,       # zona copilului: TV, extensie, telefonul copilului
 ):
     app.include_router(_module.router, prefix=API_PREFIX)
 

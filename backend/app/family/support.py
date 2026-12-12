@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 from app.contracts import MAX_HELPERS, FamilyDetail, MemberOut, MyFamilyResponse, PersonRef, Role, SignalType
 from app.db import Family, Member, SupportLink
 from app.family import errors
+from app.family.connection_signals import cancel_on_unlink
 from app.family.consents import revoke_grants_to
 from app.family.deliveries import cancel_unseen
 from app.family.helpers import active_helpers
@@ -95,13 +96,17 @@ def set_helpers(db: Session, member: Member, helper_ids: Sequence[str], now: dat
         now=now,
         include_seen=True,
     )
+    # PROPOSAL / ALL_GOOD (coloana „Țintă”): la fel, și văzute; vezi family/connection_signals.py
+    family_failed = cancel_on_unlink(db, member.id, removed, now)
     log.info(
-        "support.helpers_set member_id=%s helpers=%d removed=%d grants_revoked=%d help_now_failed=%d",
+        "support.helpers_set member_id=%s helpers=%d removed=%d grants_revoked=%d help_now_failed=%d "
+        "family_failed=%d",
         member.id,
         len(ordered),
         len(removed),
         revoked,
         len(help_now_failed),
+        family_failed,
     )
     return _helper_refs(db, member.id)
 

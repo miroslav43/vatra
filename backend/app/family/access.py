@@ -68,8 +68,16 @@ class RecipientRights:
         return decided is not None and any(grant.created_at <= decided for grant in owned)
 
     def proposal_allowed(self, signal: Signal) -> bool:
-        """Legătura activă, în oricare sens (familia o verifică `may_receive`)."""
-        return signal.subject_id in self.linked_subjects or signal.subject_id in self.own_helpers
+        """O legătură `support_links` ACTIVĂ ACUM între titular și destinatar, în oricare sens.
+
+        `linked_subjects`: titularul îl are acum pe destinatar om de sprijin activ; `own_helpers`:
+        destinatarul îl are acum pe titular om de sprijin activ. Ambele se recitesc la fiecare
+        citire, deci o legătură scoasă oprește citirea imediat. Familia o verifică `may_receive`;
+        o livrare FAILED (legătura scoasă, `cancel_on_unlink`) oprește citirea chiar dacă
+        legătura e refăcută (`signal_access` cere o livrare ne-eșuată).
+        """
+        subject_id = signal.subject_id
+        return subject_id in self.linked_subjects or subject_id in self.own_helpers
 
     def all_good_allowed(self, signal: Signal) -> bool:
         """Un acord ALL_GOOD valid acum, creat înainte ca poarta să-i fi trimis rezumatul."""

@@ -7,6 +7,12 @@
   semnalul, 403 pentru cine a pierdut accesul (legătura scoasă, acordul ALL_GOOD revocat).
 - `confirm_talked`: „Am vorbit” pe o propunere: livrarea trece în ACKNOWLEDGED, iar contactul
   dintre cei doi se înregistrează (`family_contacts`).
+- `cancel_on_unlink`: o legătură scoasă (`set_helpers`) trece pe FAILED livrările PROPOSAL,
+  văzute sau nu (push-ul PENDING → CANCELLED), ca la HELP_NOW: readăugat, omul nu redeschide
+  propunerile vechi. Propunerile omului scos către titular cad doar dacă nu mai rămâne nicio
+  legătură activă în celălalt sens. ALL_GOOD-urile titularului către cel scos cad la fel
+  (acordul lui e revocat oricum de `revoke_grants_to`).
+- `push_still_allowed`: worker-ul reverifică dreptul înainte de push-ul unei propuneri.
 
 Funcțiile nu fac commit. Nu importă nimic din `companions/` sau din `gate/`.
 """
@@ -23,12 +29,18 @@ from sqlalchemy.orm import Session
 
 from app.contracts import DeliveryStatus, ProposalKind, SignalType
 from app.contracts_signals import SignalCardOut
-from app.db import Delivery, Member, Signal
+from app.db import Delivery, Member, Signal, SupportLink
 from app.db_connection import SignalDetail
 from app.family import errors
 from app.family.access import Access, signal_access
 from app.family.contacts import touch_contact
-from app.family.deliveries import add_deliveries, insert_signal, live_recipients, signal_delivery_status
+from app.family.deliveries import (
+    add_deliveries,
+    cancel_unseen,
+    insert_signal,
+    live_recipients,
+    signal_delivery_status,
+)
 from app.family.records import DeliveredSignal, SignalRecord
 
 log = logging.getLogger(__name__)
@@ -129,6 +141,48 @@ def confirm_talked(db: Session, signal_id: str, member: Member, now: datetime) -
         touch_contact(db, member.id, signal.subject_id, now)
         log.info("proposal.talked signal_id=%s recipient_id=%s", signal_id, member.id)
     return DeliveryStatus.ACKNOWLEDGED
+
+
+def cancel_on_unlink(db: Session, member_id: str, removed: Sequence[str], now: datetime) -> int:
+    """`member_id` și-a scos acești oameni de sprijin. Întoarce câte livrări au trecut pe FAILED."""
+    removed_ids = tuple(dict.fromkeys(removed))
+    if not removed_ids:
+        return 0
+    failed: list[str] = []
+    for signal_type in (SignalType.PROPOSAL.value, SignalType.ALL_GOOD.value):
+        failed += cancel_unseen(
+            db, subject_id=member_id, signal_type=signal_type, recipient_ids=removed_ids, now=now, include_seen=True
+        )
+    # Cel scos îl are încă pe titular om de sprijin? Atunci propunerile lui către titular rămân.
+    still_linked = set(
+        db.scalars(
+            select(SupportLink.supported_id).where(
+                SupportLink.supported_id.in_(removed_ids),
+                SupportLink.helper_id == member_id,
+                SupportLink.active.is_(True),
+            )
+        )
+    )
+    for other_id in removed_ids:
+        if other_id not in still_linked:
+            failed += cancel_unseen(
+                db,
+                subject_id=other_id,
+                signal_type=SignalType.PROPOSAL.value,
+                recipient_ids=(member_id,),
+                now=now,
+                include_seen=True,
+            )
+    return len(failed)
+
+
+def push_still_allowed(db: Session, delivery: Delivery, now: datetime) -> bool:
+    """Worker-ul, înainte de push: o propunere pleacă doar dacă destinatarul o mai poate citi."""
+    signal = db.get(Signal, delivery.signal_id)
+    if signal is None or signal.type != SignalType.PROPOSAL.value:
+        return True
+    recipient = db.get(Member, delivery.recipient_id)
+    return recipient is not None and signal_access(db, signal, recipient, now) is Access.RECIPIENT
 
 
 def _card_signal(db: Session, signal_id: str) -> Signal:

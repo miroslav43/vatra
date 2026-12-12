@@ -20,6 +20,7 @@ from app.contracts_kids import KidEventKind, KidRequestState
 from app.db import new_id
 from app.db_kids import TITLE_LENGTH, KidEvent, KidRequest, KidSettings, KidTierAdvice
 from app.kids.advice_store import DECLINED, OPEN
+from app.kids.agent import settings as agent_settings
 from app.kids.profile_facts import LIMIT_TOLERANCE, count_ro, daily_minutes, late_minutes, minutes_ro
 from app.kids.push import KidPush, notify_guardians
 
@@ -85,7 +86,10 @@ def consider(db: Session, settings: KidSettings, zone: ZoneInfo, now: datetime) 
     )
     db.add(row)
     db.flush()
-    notify_guardians(db, kid_id, KidPush.KID_TIER, now)
+    agent = agent_settings.working(db, kid_id)
+    if agent is None or to_tier > max(agent.max_tier, settings.tier):
+        # Sub treapta lui maximă o aplică agentul, iar tutorii află din rezumatul lui de seară.
+        notify_guardians(db, kid_id, KidPush.KID_TIER, now)
     log.info("kids.tier_advice kid_id=%s advice_id=%s from=%d to=%d", kid_id, row.id, row.from_tier, to_tier)
 
 

@@ -29,6 +29,7 @@ WEB_FILES = (
     "app.css",
     "app.js",
     "api.js",
+    "availability.js",
     "dom.js",
     "inbox.js",
     "model.js",

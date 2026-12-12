@@ -1,7 +1,7 @@
 // Cererile către API (aceleași rute ca aplicația Android) și tokenul păstrat în localStorage.
 
 import {
-  parseAccept, parseInbox, parseIncident, parseOk, parseState,
+  parseAccept, parseAvailability, parseInbox, parseIncident, parseOk, parseState,
 } from './model.js';
 
 const API = '/v1';
@@ -57,17 +57,19 @@ async function readJson(response) {
   }
 }
 
-async function send(method, path, token) {
+/** `body` doar pentru POST/PUT; fără el, POST trimite `{}` (ca aplicația). */
+async function send(method, path, token, body) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   const headers = { Accept: 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
-  if (method === 'POST') headers['Content-Type'] = 'application/json';
+  const hasBody = method === 'POST' || method === 'PUT';
+  if (hasBody) headers['Content-Type'] = 'application/json';
   try {
     const response = await fetch(API + path, {
       method,
       headers,
-      body: method === 'POST' ? '{}' : undefined,
+      body: hasBody ? JSON.stringify(body ?? {}) : undefined,
       signal: controller.signal,
       cache: 'no-store',
       credentials: 'omit',
@@ -118,4 +120,13 @@ export async function acceptIncident(token, incidentId) {
 
 export async function closeIncident(token, incidentId) {
   return parsed(parseState, await send('POST', `/incidents/${encodeURIComponent(incidentId)}/close`, token));
+}
+
+/** „Când pot fi anunțat”: fusul meu orar și orele de liniște. */
+export async function getAvailability(token) {
+  return parsed(parseAvailability, await send('GET', '/me/availability', token));
+}
+
+export async function putAvailability(token, setting) {
+  return parsed(parseAvailability, await send('PUT', '/me/availability', token, setting));
 }

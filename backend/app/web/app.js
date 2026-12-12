@@ -2,6 +2,7 @@
 // Navigarea e în fragment (#/ și #/cerere/<id>), care nu ajunge la server și nici în loguri.
 
 import * as api from './api.js';
+import { loadAvailability, resetAvailability, setupAvailability } from './availability.js';
 import { showMessage } from './dom.js';
 import { renderInbox, renderInboxLoading } from './inbox.js';
 import { isValidId } from './model.js';
@@ -164,6 +165,7 @@ function resetLocal(errorText, infoText) {
   requestSignature = null;
   $('inbox-list').replaceChildren();
   $('request-body').replaceChildren();
+  resetAvailability();
   window.history.replaceState(null, '', window.location.pathname);
   showLogin(errorText, infoText);
 }
@@ -177,6 +179,7 @@ function showInbox() {
   if (inboxSignature === null) renderInboxLoading($('inbox-list'));
   showView('inbox');
   inboxPoller.start();
+  loadAvailability(session?.token);
 }
 
 async function refreshInbox() {
@@ -269,6 +272,7 @@ async function runAction(action, notice) {
 
 $('login-form').addEventListener('submit', onLoginSubmit);
 $('logout').addEventListener('click', onLogout);
+setupAvailability(() => session?.token, () => signOut(SIGNED_OUT));
 window.addEventListener('hashchange', route);
 window.addEventListener('storage', onStorageChange);
 route();

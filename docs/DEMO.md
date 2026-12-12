@@ -90,6 +90,33 @@ Neverificat încă, fiindcă lipsesc cheile sau accesul: apelul real la `claude-
 
 Butonul de corecție a fost apăsat pe emulator, în overlay și pe ecranul de rezervă (vezi E, „Ecranele noi”). Neverificat: apăsat pe un telefon, în timpul unui apel adevărat.
 
+### Planul comun și „a ajutat?” (coloana „Țintă”)
+
+Verificat cu curl, după `seed --reset`, cu `PLAN_QUESTION_DAYS=0` dacă nu scrie altfel (tokenuri din `MARIA1`, `IOANA1`, `ANDREI1` și dintr-o a doua familie creată pentru test):
+
+| Ce | Rezultat |
+| --- | --- |
+| Maria îi propune lui Andrei „Un telefon înainte de bani” | 201 `PROPOSED`; Andrei îl vede (`proposed_by_me: false`), Ioana primește `[]` |
+| Andrei: „Nu acum” | `{"ok":true}`; listele ambilor goale, 0 rânduri în `plans` |
+| Acceptă cel care a propus / Andrei | 403 / `ACTIVE`, `question_due: true` la amândoi |
+| Maria răspunde `HELPED`, Andrei `SKIPPED` | Andrei vede `partner_answer: HELPED`; Maria vede `partner_answer: null`; la Andrei `question_due: false`, `my_answer: null` |
+| Al doilea răspuns, de la oricare | 409 „Ai răspuns deja…” |
+| Om din altă familie / id inexistent / eu însumi / dublură în sens invers / `SHIELD_TALK` între doi adulți / câmp în plus / tip necunoscut / fără token | 404 / 404 / 422 / 409 / 422 / 422 / 422 / 401 |
+| Altă familie sau Ioana pe planul Maria–Andrei (accept, „Nu acum”, răspuns) | 404 |
+| 5 planuri `ACTIVE`, apoi a șasea propunere / acceptare | 409 / 409 |
+| Propunere retrasă (`end` pe `PROPOSED`), de cel care a propus sau de partener | rândul se șterge, nimic `ENDED` |
+| `end` pe un plan `ACTIVE` | `ENDED` la amândoi (`ended_by_me` true/false), răspunsurile rămân; răspuns sau accept după: 409 |
+| 6 propuneri identice trimise simultan | un 201 și cinci 409, un singur rând |
+| A 7-a propunere în aceeași zi către același om / a 11-a în total (familie de 5) | 429 cu mesaj în română |
+| 80 de planuri `ENDED` și un plan `ACTIVE` vechi | lista are 51 de elemente, planul activ e primul |
+| `PLAN_QUESTION_DAYS=7`: răspuns imediat după accept / după `accepted_at` mutat cu 7 zile în urmă | 409 „Întrebarea vine la 7 zile…”, `question_due: false` / `question_due: true` la amândoi, răspunsul trece |
+| `PLAN_QUESTION_DAYS=abc` | procesul nu pornește (`ConfigError`) |
+| Jurnalul și logurile | 0 intrări noi în `journal_entries`; logurile `plans.*` au doar id-uri și tipul planului |
+| Pagina web (Ioana, `/v1/web/`) | întrebarea, „Accept”, „Nu acum”, „Sar peste” merg; nicio eroare în consolă sau de CSP |
+| `seed --reset`, `gate_probe`, `eval.run_scenarios`, `./gradlew assembleDebug lintDebug` | 6/6 respinse; toate scenariile trec (9/9, 0/8, apelurile neschimbate); build reușit, lint „No issues found” |
+
+Neverificat: ecranul „Planurile noastre” și cardul de pe ecranul principal, pe emulator sau pe telefon.
+
 ## B. De verificat cu telefoanele
 
 **Pregătire:**

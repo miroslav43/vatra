@@ -36,18 +36,29 @@ import ro.vatra.ui.family.HelperCardActions
 import ro.vatra.ui.family.InviteCodeCard
 import ro.vatra.ui.journal.JournalContent
 import ro.vatra.ui.kids.ApprovalList
+import ro.vatra.ui.kids.KidAccountContent
 import ro.vatra.ui.kids.KidDevicesView
 import ro.vatra.ui.kids.KidHistoryContent
 import ro.vatra.ui.kids.KidHomeContent
 import ro.vatra.ui.kids.KidProfileActions
 import ro.vatra.ui.kids.KidProfileViewContent
+import ro.vatra.ui.kids.KidNoticeView
 import ro.vatra.ui.kids.KidSettingsContent
-import ro.vatra.ui.kids.KidSetupView
+import ro.vatra.ui.kids.SetupAccountStep
+import ro.vatra.ui.kids.SetupConsentStep
+import ro.vatra.ui.kids.SetupDoneStep
+import ro.vatra.ui.kids.SetupInstallStep
+import ro.vatra.ui.kids.SetupPhoneStep
+import ro.vatra.ui.kids.SetupPinStep
+import ro.vatra.ui.kids.SetupTierStep
 import ro.vatra.ui.kids.KidsContent
 import ro.vatra.ui.kids.ProfilePart
 import ro.vatra.ui.kids.rememberKidActions
 import ro.vatra.ui.minor.KidAboutContent
 import ro.vatra.ui.minor.KidNoticeScreen
+import ro.vatra.ui.minor.MinorHomeActions
+import ro.vatra.ui.minor.MinorHomeContent
+import ro.vatra.ui.minor.MinorHomeState
 import ro.vatra.ui.plans.KindChoice
 import ro.vatra.ui.plans.PartnerChoice
 import ro.vatra.ui.plans.PlanActions
@@ -71,13 +82,22 @@ class CapturiRestul {
 
     // ---------------------------------------------------------------- „Copiii mei”
     @Test fun copii() = shot("copii-1-lista", Role.ADULT, Routes.kids) {
-        KidsContent(KidsResponse(listOf(Pop.kidFull, Pop.kidNew), listOf(PersonRef("m-tudor", "Tudor"))), true, null, null, {}, {})
+        val response = KidsResponse(listOf(Pop.kidFull, Pop.kidNew), listOf(PersonRef("m-tudor", "Tudor")))
+        KidsContent(response, true, null, null, {}, {}, rememberKidActions(), { _, _ -> })
+    }
+    @Test fun copiiPropuneri() = long("copii-1-lista-propuneri", Role.ADULT) {
+        val response = KidsResponse(listOf(Pop.kidAlone), emptyList(), Pop.unclaimed, "Elena", Pop.offers)
+        KidsContent(response, true, null, null, {}, {}, rememberKidActions(), { _, _ -> })
     }
     @Test fun copiiGol() = shot("copii-1-lista-goala", Role.ADULT, Routes.kids) {
-        KidsContent(KidsResponse(emptyList(), listOf(PersonRef("m-andrei", "Andrei"))), true, null, null, {}, {})
+        val response = KidsResponse(emptyList(), listOf(PersonRef("m-andrei", "Andrei")))
+        KidsContent(response, true, null, null, {}, {}, rememberKidActions(), { _, _ -> })
     }
     @Test fun copil() = long("copii-2-pagina", Role.ADULT) {
         KidHomeContent(Pop.kidFull, Pop.requests, Pop.alerts, null, rememberKidActions(), {}, {})
+    }
+    @Test fun copilAvertizari() = long("copii-2-pagina-avertizari", Role.ADULT) {
+        KidHomeContent(Pop.kidAlone, emptyList(), emptyList(), null, rememberKidActions(), {}, {})
     }
     @Test fun copilLiniste() = shot("copii-2-pagina-liniste", Role.ADULT) {
         KidHomeContent(Pop.kidCalm, emptyList(), emptyList(), null, rememberKidActions(), {}, {})
@@ -99,13 +119,43 @@ class CapturiRestul {
         }
     }
     @Test fun setariCopil() = long("copii-7-setari", Role.ADULT) {
-        KidSettingsContent(Pop.kidFull, Pop.ioana.id, listOf(PersonRef("m-mihai", "Mihai")), rememberKidActions(), { _, _ -> }, {}, {})
+        KidSettingsContent(Pop.kidSet, Pop.ioana.id, listOf(PersonRef("m-mihai", "Mihai")), rememberKidActions(), { _, _ -> }, {}, {})
     }
-    @Test fun zonaNoua() = long("copii-8-zona-noua", Role.ADULT) { KidSetupView(null, {}, {}) }
+    @Test fun cont() = long("copii-9-cont-nou", Role.ADULT) {
+        KidAccountContent(Pop.kidNew, rememberKidActions(), { _, _, _, _ -> }, {})
+    }
+    @Test fun contSchimbare() = long("copii-9-cont-parola", Role.ADULT) {
+        KidAccountContent(Pop.kidSet, rememberKidActions(), { _, _, _, _ -> }, {})
+    }
+    @Test fun informareaCopilului() = long("copii-10-informarea", Role.ADULT) { KidNoticeView(Pop.kidFull, {}) }
+
+    // „Adaugă copil”, pas cu pas
+    @Test fun zonaNoua() = long("copii-8-zona-noua", Role.ADULT) { SetupConsentStep("Adaugă un copil", {}, {}) }
+    @Test fun zonaNouaTreapta() = long("copii-8-zona-noua-treapta", Role.ADULT) {
+        SetupTierStep("Cine e copilul?", true, rememberKidActions(), { _, _ -> }, {})
+    }
+    @Test fun zonaNouaPin() = shot("copii-8-zona-noua-pin", Role.ADULT) {
+        SetupPinStep("Andrei", rememberKidActions(), {}, {}, {})
+    }
+    @Test fun zonaNouaTelefon() = shot("copii-8-zona-noua-telefon", Role.ADULT) { SetupPhoneStep("Andrei", {}, {}, {}) }
+    @Test fun zonaNouaCont() = long("copii-8-zona-noua-cont", Role.ADULT) {
+        SetupAccountStep("Andrei", rememberKidActions(), { _, _ -> }, {}, {})
+    }
+    @Test fun zonaNouaInstalare() = shot("copii-8-zona-noua-instalare", Role.ADULT) {
+        SetupInstallStep("Andrei", "andrei.pop", {})
+    }
+    @Test fun zonaNouaGata() = shot("copii-8-zona-noua-gata", Role.ADULT) { SetupDoneStep("Andrei", {}) }
 
     // ---------------------------------------------------------------- copilul
     @Test fun despreMine() = long("copil-5-despre-mine", Role.MINOR) {
-        KidAboutContent(MyProfileResponse(3, listOf("Vatra ține 30 de zile ce vezi pe televizor și în browser."), Pop.profile), null, {}, {})
+        KidAboutContent(
+            MyProfileResponse(3, listOf("Vatra ține 30 de zile ce vezi pe televizor și în browser."), Pop.profile),
+            null, {}, {}, guardians = listOf("Ioana", "Elena"),
+        )
+    }
+    @Test fun faraSprijin() = long("copil-7-fara-oameni-de-sprijin", Role.MINOR) {
+        val state = MinorHomeState("Andrei", running = true, blockedToday = 3, zone = Pop.zone, noHelpers = true)
+        MinorHomeContent(state, MinorHomeActions({}, {}, {}, {}, {}, {}, {}))
     }
     @Test fun informare() = long("copil-6-informare", Role.MINOR) { KidNoticeScreen(Pop.zone.copy(noticeSeen = false), {}, {}) }
 

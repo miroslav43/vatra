@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import ro.vatra.R
 import ro.vatra.shield.KidZoneInfo
 import ro.vatra.shield.ShieldTexts
+import ro.vatra.ui.kids.NoHelpersCard
 import ro.vatra.ui.theme.BigButton
 import ro.vatra.ui.theme.GroupedList
 import ro.vatra.ui.theme.HelpNowButton
@@ -45,6 +46,8 @@ data class MinorHomeState(
     val helpsSomeone: Boolean = false,
     val error: String? = null,
     val privateDnsStrict: Boolean = false,
+    /** Fără oameni de sprijin aleși, „Ajutor acum” arată 116 111 și 112. Îl pune ecranul: `rememberHasNoHelpers()`. */
+    val noHelpers: Boolean = false,
 )
 
 class MinorHomeActions(
@@ -54,6 +57,8 @@ class MinorHomeActions(
     val onReadNotice: () -> Unit,
     val onRequests: () -> Unit,
     val onAboutMe: () -> Unit,
+    /** Deschide „Oamenii mei de sprijin”; fără el, cardul „n-ai oameni de sprijin” doar îndeamnă. */
+    val onChooseHelpers: (() -> Unit)? = null,
 )
 
 /**
@@ -74,6 +79,7 @@ fun MinorHomeContent(state: MinorHomeState, actions: MinorHomeActions, notices: 
         state.error?.let { MessageBox(it, MessageKind.ERROR) }
         if (state.privateDnsStrict) PrivateDnsWarning()
         HelpNowButton(onClick = actions.onHelpNow)
+        if (state.noHelpers) NoHelpersCard(actions.onChooseHelpers)
         notices()
         GroupedList {
             MenuRow("Verifică un mesaj", R.drawable.ic_chat, actions.onCheckMessage, detail = "Pare ciudat? Îl citim împreună.")

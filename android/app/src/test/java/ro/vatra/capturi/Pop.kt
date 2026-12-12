@@ -8,6 +8,7 @@ import ro.vatra.core.model.Decision
 import ro.vatra.core.model.DeliveryStatus
 import ro.vatra.core.model.FamilyDetail
 import ro.vatra.core.model.GateDecision
+import ro.vatra.core.model.GuardianOfferOut
 import ro.vatra.core.model.HelperRef
 import ro.vatra.core.model.HistoryDay
 import ro.vatra.core.model.HistoryItem
@@ -98,6 +99,15 @@ internal object Pop {
         "k-mara", "Mara", tier = 1, minutesToday = 0, hasPin = false, noticeSeen = false, openRequests = 0, unseenAlerts = 0,
         guardians = listOf(ref(ioana)), devices = emptyList(),
     )
+    /** Cu cont și telefon conectat, dar fără oameni de sprijin și fără PIN; cineva e propus ca tutore. */
+    val kidAlone = kidFull.copy(
+        accountUsername = "andrei.pop", hasHelpers = false, hasPin = false, noticeSeen = false,
+        pendingGuardians = listOf(PersonRef("m-sorin", "Sorin")),
+    )
+    /** Cu cont, PIN și oameni de sprijin: totul la locul lui. */
+    val kidSet = kidFull.copy(accountUsername = "andrei.pop", pendingGuardians = listOf(PersonRef("m-sorin", "Sorin")))
+    val offers = listOf(GuardianOfferOut(PersonRef("m-mara", "Mara"), "Ioana", ago(0, 2)))
+    val unclaimed = listOf(PersonRef("m-radu", "Radu"))
     val requests = listOf(
         KidRequestOut("r1", volcano, channel("Știința pe scurt"), KidRequestState.OPEN, ago(0, 1)),
         KidRequestOut("r2", site("jocuri-logice.ro"), null, KidRequestState.OPEN, ago(0, 3)),

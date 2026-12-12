@@ -456,7 +456,7 @@ class ChannelVideosResponse(Model):
 
 
 class AdultPauseRequest(Model):
-    """`POST /me/kid/pause`: 403 la PIN greșit (cu limită de încercări), 409 fără PIN setat."""
+    """`POST /me/kid/pause` și `/me/kid/pin`: 403 la PIN greșit (cu limită de încercări), 409 fără PIN setat."""
 
     pin: str = Field(pattern=r"^\d{4,8}$")
 

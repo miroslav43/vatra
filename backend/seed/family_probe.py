@@ -98,6 +98,10 @@ def probe_phone_logout(http: httpx.Client, parent: Caller, kid_id: str, name: st
     parent.ask("PUT", f"kids/{kid_id}/settings", {"pin": PIN})
     wrong = phone.status("POST", "me/kid/logout", {"pin": WRONG_PIN})
     check("copilul nu iese singur din cont", (free, no_pin, wrong) == (FORBIDDEN, CONFLICT, FORBIDDEN), (free, no_pin, wrong))
+    device = phone.ask("GET", "me/kid/policy")
+    pins = (phone.status("POST", "me/kid/pin", {"pin": WRONG_PIN}), phone.status("POST", "me/kid/pin", {"pin": PIN}))
+    still = phone.ask("GET", "me/kid/policy")["paused_until"]
+    check("PIN-ul verificat singur nu pornește pauza", pins == (FORBIDDEN, 200) and still == device["paused_until"], pins)
     phone.ask("POST", "me/kid/logout", {"pin": PIN})
     after = phone.status("GET", "me/kid/policy")
     check("cu PIN iese, iar tutorii află", after == UNAUTHORIZED and pushed(kid_id, "KID_REMOVED") >= 1, after)

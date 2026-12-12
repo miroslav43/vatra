@@ -26,6 +26,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
@@ -56,9 +58,17 @@ fun LoadingScreen(problem: String?) {
     }
 }
 
-/** Codul mare și ce are de făcut părintele cu el. Întreabă serverul doar cât ecranul se vede. */
+/** Codul mare, sau formularul cu contul copilului: a doua cale, la alegere. */
 @Composable
 fun PairScreen(vm: TvViewModel) {
+    if (vm.login.open) LoginScreen(vm.login) else CodeScreen(vm)
+}
+
+/** Codul mare și ce are de făcut părintele cu el. Întreabă serverul doar cât ecranul se vede. */
+@Composable
+private fun CodeScreen(vm: TvViewModel) {
+    val account = remember { FocusRequester() }
+    FocusOnStart(account)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -84,6 +94,12 @@ fun PairScreen(vm: TvViewModel) {
                 color = TvColors.TextSoft,
             )
             TvNote(vm.pairing.problem)
+            Text(
+                "Copilul are deja un nume de utilizator și o parolă de la părinte? Poate intra și singur.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = TvColors.TextSoft,
+            )
+            TvButton("Intră cu contul copilului", vm.login::show, Modifier.focusRequester(account))
         }
         Box(
             modifier = Modifier
@@ -160,22 +176,40 @@ private const val WHY_VPN =
     "Televizorul va întreba de o conexiune VPN: apasă OK. E un VPN local, doar pe televizor: verifică numele " +
         "site-urilor cerute, nu vede ce faci pe ele. Închide și site-urile de pariuri și pentru adulți."
 
-/** Pasul pentru părinte, o singură dată după informare. Se poate face și mai târziu, din „Setări”. */
+/** Pasul pentru părinte, o singură dată, înaintea informării copilului. Se poate face și mai târziu, din „Setări”. */
 @Composable
-fun ShieldScreen(vm: TvViewModel) {
-    BackHandler(onBack = vm::closeShieldStep)
-    val (start, problem) = rememberShieldStart(onDone = vm::closeShieldStep)
+fun ShieldScreen(shield: TvShieldStep) {
+    BackHandler(onBack = shield::notNow)      // Înapoi nu e o scurtătură: cere PIN-ul ca „Nu acum”
+    val (start, problem) = rememberShieldStart(onDone = shield::close)
     TvReadScreen(
         title = "Pentru părinte: închidem YouTube-ul obișnuit?",
         buttons = { first ->
             TvButton("Închide-l", start, first, primary = true)
-            TvButton("Nu acum", vm::closeShieldStep)
+            TvButton("Nu acum", shield::notNow)
         },
     ) {
         Text(WHY_SHIELD, style = MaterialTheme.typography.bodyLarge)
         Text(WHY_VPN, style = MaterialTheme.typography.bodyLarge)
+        Text(
+            "Întrebarea e pentru părinte, înainte să citească copilul. Dacă ai pus un PIN în Vatra, „Nu acum” îl cere.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = TvColors.TextSoft,
+        )
         TvNote(problem)
     }
+}
+
+/** „Nu acum” cere PIN-ul părintelui: un copil nu poate lăsa singur YouTube-ul obișnuit deschis. */
+@Composable
+fun ShieldPinScreen(shield: TvShieldStep) {
+    BackHandler(onBack = shield::cancelPin)
+    PinScreen(
+        title = "Scrie PIN-ul părintelui",
+        text = "Doar un părinte poate lăsa YouTube-ul obișnuit deschis. Se poate schimba oricând din „Setări”.",
+        note = shield.note,
+        busy = shield.busy,
+        onSubmit = shield::skip,
+    )
 }
 
 @Composable

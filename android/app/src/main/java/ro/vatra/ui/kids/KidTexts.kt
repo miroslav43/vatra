@@ -26,12 +26,20 @@ object KidTexts {
         else -> "Treapta 3 (de la 13–17 ani)"
     }
 
+    /**
+     * Ce se schimbă la fiecare treaptă. Lista de site-uri (aprobate și blocate) se aplică doar în browserul cu
+     * extensia Vatra; pe telefon lucrează doar scutul, care închide site-urile de pariuri și pentru adulți.
+     */
     fun tierDetail(tier: Int): String = when (tier) {
-        1 -> "YouTube: doar video-urile și canalele aprobate de tine, fără căutare. Site-uri: doar cele de pe lista ta."
-        2 -> "YouTube: ce ai aprobat tu, plus căutare cu „Cer voie”. Site-uri: cele de pariuri și pentru " +
-            "adulți rămân închise, fără cerere. Pentru un site blocat de tine, copilul îți poate cere voie."
-        else -> "YouTube: caută singur, cu filtru strict, în afară de ce blochezi tu. Site-uri: scutul. " +
-            "Copilul vede profilul făcut de Vatra și poate răspunde."
+        1 -> "YouTube: doar video-urile și canalele aprobate de tine, fără căutare. Browser cu extensia Vatra: doar " +
+            "site-urile de pe lista ta; pentru altele îți poate cere voie. Pe telefon, doar scutul (pariuri și " +
+            "site-uri pentru adulți)."
+        2 -> "YouTube: ce ai aprobat tu, plus căutare cu „Cer voie”. Browser cu extensia Vatra: site-urile " +
+            "obișnuite se deschid, cele de pariuri și pentru adulți rămân închise, fără cerere, iar pentru un site " +
+            "blocat de tine copilul îți poate cere voie. Pe telefon, doar scutul."
+        else -> "YouTube: caută singur, cu filtru strict, în afară de ce blochezi tu. Browser cu extensia Vatra: " +
+            "ca la treapta 2, dar fără „Cer voie”. Pe telefon, doar scutul. Copilul vede profilul făcut de Vatra " +
+            "și poate răspunde."
     }
 
     /** Acordul tutorelui, GUARDIAN_CONSENT_VERSION = 1. O schimbare de sens cere o versiune nouă. */
@@ -81,6 +89,9 @@ object KidTexts {
 
     /** Telefonul vorbește cu zona copilului doar când el deschide Vatra; tăcerea lui nu spune că scutul e oprit. */
     private fun isSilent(device: KidDeviceOut): Boolean = device.silent && device.kind != KidDeviceKind.PHONE
+
+    /** Are copilul un telefon conectat? Doar atunci „Ajutor acum” se alege de pe telefonul lui. */
+    fun hasPhone(kid: KidOut): Boolean = kid.devices.any { it.kind == KidDeviceKind.PHONE && !it.removed }
 
     fun deviceStatus(device: KidDeviceOut): String {
         val seen = device.lastSeenAt?.let { "Ultimul semn: ${formatLocalTime(it)}" } ?: "Încă nu a dat niciun semn"

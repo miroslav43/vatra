@@ -54,15 +54,19 @@ fun HomeScreen(vm: TvViewModel, policy: KidPolicy) {
 
     VideoGrid(vm, policy, TvPage.Home.key, videos, focus) {
         wide("header") {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column {
                     Text("Salut, ${policy.displayName}!", style = MaterialTheme.typography.headlineLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(TvTexts.timeLine(policy, vm.usedSeconds), style = MaterialTheme.typography.bodyLarge, color = TvColors.TextSoft)
                 }
-                val search = KidRules.canSearch(policy)
-                if (search) TvButton("Caută", { vm.open(TvPage.Search) }, firstButton, primary = true)
-                if (policy.hasPin) TvButton("Pauză pentru adulți", { vm.open(TvPage.Pin) })
-                TvButton("Setări", { vm.open(TvPage.Settings) }, if (search) Modifier else firstButton)
+                // „Ajutor” e mereu aici, între butoane: patru butoane nu încap lângă salut pe un ecran de 960 dp.
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val search = KidRules.canSearch(policy)
+                    if (search) TvButton("Caută", { vm.open(TvPage.Search) }, firstButton, primary = true)
+                    if (policy.hasPin) TvButton("Pauză pentru adulți", { vm.open(TvPage.Pin) })
+                    TvButton("Ajutor", vm::openHelp)
+                    TvButton("Setări", { vm.open(TvPage.Settings) }, if (search) Modifier else firstButton)
+                }
             }
         }
         if (vm.offline) wide("offline") { TvNote("Fără internet. Lista e cea de data trecută, iar video-urile pornesc când revine.") }

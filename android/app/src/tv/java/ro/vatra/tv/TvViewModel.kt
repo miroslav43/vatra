@@ -26,7 +26,6 @@ import ro.vatra.core.model.NoticeSeen
 import ro.vatra.core.model.TargetKind
 import ro.vatra.core.net.Net
 import ro.vatra.core.net.TrustedClock
-import ro.vatra.shield.ShieldController
 import ro.vatra.shield.ShieldRules
 import ro.vatra.shield.onSessionLost
 import ro.vatra.ui.theme.UiResult
@@ -58,6 +57,11 @@ class TvViewModel : ViewModel() {
     private val netLock = Mutex()
 
     val pairing = TvPairing(app, ::connect)
+    val login = TvLogin(app, viewModelScope) { session ->
+        pairing.reset()      // codul cerut mai înainte nu mai e bun la nimic
+        connect(session)
+    }
+    val shield = TvShieldStep(this, viewModelScope, app, store)
     val meter = WatchMeter(::onWatched)
     val browse = TvBrowse(this, viewModelScope)
     val asks = TvAsk(this, viewModelScope)
@@ -73,7 +77,6 @@ class TvViewModel : ViewModel() {
     var help by mutableStateOf<HelpCard?>(null); private set
     var usedSeconds by mutableIntStateOf(0); private set
     var pausedUntil by mutableStateOf<Instant?>(null); private set
-    var shieldStep by mutableStateOf(false); private set
     var busy by mutableStateOf(false); private set
 
     /** Un mesaj scurt pe pagina curentă; dispare la schimbarea paginii. */
@@ -81,8 +84,6 @@ class TvViewModel : ViewModel() {
 
     /** Tastele telecomenzii cât e deschis playerul; le dă mai departe TvActivity. */
     var playerKeys: ((KeyEvent) -> Boolean)? = null
-
-    private var shieldTried = false
 
     /** Ziua și limita la care s-a ajuns: serverul rotunjește minutele, iar „Gata pe azi” nu trebuie să pâlpâie. */
     private var limitHit by mutableStateOf<Pair<Instant?, Int?>?>(null)
@@ -127,7 +128,7 @@ class TvViewModel : ViewModel() {
         help = null
         meter.flush()
         asks.onHidden()
-        shieldTried = false
+        shield.onHidden()
     }
 
     // ------------------------------------------------ conectarea
@@ -155,9 +156,10 @@ class TvViewModel : ViewModel() {
         pausedUntil = null
         limitHit = null
         help = null
-        shieldStep = false
+        shield.reset()
         wasDisconnected = true
         pairing.reset()
+        login.reset()
         phase = TvPhase.PAIRING
     }
 
@@ -202,7 +204,7 @@ class TvViewModel : ViewModel() {
             back()
             note = "Video-ul acesta nu mai e pe lista ta."
         }
-        if (next.noticeSeen) startShield()
+        shield.offer()
     }
 
     private fun checkNotice() {
@@ -278,7 +280,7 @@ class TvViewModel : ViewModel() {
             store.saveNoticeShown(read.tier)
             policy = policy?.copy(noticeSeen = true)
             checkNotice()
-            startShield()
+            shield.offer()
         }
     }
 
@@ -312,6 +314,11 @@ class TvViewModel : ViewModel() {
         help = card
     }
 
+    /** Butonul „Ajutor”: numerele de bază, scrise aici. Nu pleacă nimic la server și nu e anunțat nimeni. */
+    fun openHelp() {
+        help = TvTexts.HELP
+    }
+
     fun closeHelp() {
         help = null
     }
@@ -333,12 +340,7 @@ class TvViewModel : ViewModel() {
                 }
                 is UiResult.Error -> if (!handledDisconnect(result)) {
                     onWrong()
-                    note = when (result.httpCode) {
-                        FORBIDDEN -> "PIN-ul nu e bun. Mai încearcă."
-                        CONFLICT -> "Nu e pus încă un PIN. Părintele îl alege din Vatra, pe telefon."
-                        TOO_MANY -> "Prea multe încercări. Așteaptă câteva minute."
-                        else -> result.message
-                    }
+                    note = pinProblem(result)
                 }
             }
         }
@@ -347,24 +349,6 @@ class TvViewModel : ViewModel() {
     fun endPause() = act("sfârșitul pauzei", { Net.kids().endAdultPause() }) {
         policy = policy?.copy(pausedUntil = null)
         refreshClock()
-    }
-
-    // ------------------------------------------------ scutul
-
-    /** Cu acordul VPN dat, scutul pornește singur; fără el, întrebăm o dată, după informare. */
-    private fun startShield() {
-        if (ShieldController.running.value) return
-        if (ShieldController.prepareIntent(app) != null) {
-            shieldStep = !store.shieldAsked
-        } else if (!shieldTried) {
-            shieldTried = true
-            ShieldController.start(app)
-        }
-    }
-
-    fun closeShieldStep() {
-        store.shieldAsked = true
-        shieldStep = false
     }
 
     /** Un apel scurt, câte unul odată; eroarea ajunge în [note]. */
@@ -387,9 +371,7 @@ class TvViewModel : ViewModel() {
     companion object {
         const val TAG = "VatraTv"
         private const val UNAUTHORIZED = 401
-        private const val FORBIDDEN = 403
         private const val CONFLICT = 409
-        private const val TOO_MANY = 429
         private val REJECTED = setOf(400, 413, 422)
         private const val RETRY_SECONDS = 5
         private const val MAX_POLL_SECONDS = 60

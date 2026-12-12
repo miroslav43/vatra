@@ -114,7 +114,9 @@ def _rows(
     videos = {(TargetKind.VIDEO, event.video_id) for event in events if event.video_id}
     facts = youtube.known(db, videos, now)
     domains = {(TargetKind.SITE, verdict_key(event.domain)) for event in events if event.domain}
-    private = help_targets.known(db, videos | domains)
+    owners = {event.video_id: _channel_of(event, facts) for event in events if event.video_id}
+    channels = {(TargetKind.CHANNEL, channel) for channel in owners.values() if channel}
+    private = help_targets.known(db, access.kid.id, videos | domains | channels)
     rows: list[dict[str, Any]] = []
     for event in events:
         fields: dict[str, Any] | None = None
@@ -124,12 +126,18 @@ def _rows(
             fields = _site_fields(event.domain, private)
         elif event.video_id and (event.kind is KidEventKind.BLOCKED or event.seconds > 0):
             key = (TargetKind.VIDEO, event.video_id)
-            fields = _video_fields(event, facts.get(key), rules, key in private)
+            hidden = key in private or (TargetKind.CHANNEL, owners[event.video_id]) in private
+            fields = _video_fields(event, facts.get(key), rules, hidden)
         elif event.kind is KidEventKind.BLOCKED:
             fields = _site_fields(event.domain, private)
         if fields is not None:
             rows.append(event_row(access.kid.id, device, event.event_id, event.kind, event.at, **fields))
     return rows
+
+
+def _channel_of(event: KidEventIn, facts: dict[tuple[TargetKind, str], youtube.YtData]) -> str | None:
+    found = facts.get((TargetKind.VIDEO, event.video_id or ""))
+    return (found.channel_id if found else None) or event.channel_id
 
 
 def search_fields(query: str, checked: Assessment) -> dict[str, Any] | None:

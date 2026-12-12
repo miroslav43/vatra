@@ -71,7 +71,7 @@ class KidProfileCompare(Base):
 class HelpTarget(Base):
     """Un video sau un site în care modelul a recunoscut un copil care cere ajutor: nu intră în niciun istoric.
 
-    Doar amprenta țintei și ziua, fără copil și fără titlu: din rând nu se poate afla cine a cerut.
+    Doar o amprentă (copilul și ținta, împreună) și ziua: din rând nu se poate afla cine a cerut și nici ce.
     """
 
     __tablename__ = "help_targets"

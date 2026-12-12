@@ -28,7 +28,7 @@ INTERVAL_S = 24 * 3600.0
 # Cu o zi înainte de cele 30 permise: până la următoarea rulare nimic nu le depășește.
 YOUTUBE_MAX_AGE = timedelta(days=29)
 PUSH_MAX_AGE = timedelta(days=3)
-HELP_TARGET_AGE = timedelta(days=365)   # doar o amprentă, fără copil: cât mai poate fi cerută din nou
+HELP_TARGET_AGE = timedelta(days=365)   # doar o amprentă: cât mai poate fi cerută din nou
 PAIR_CODE_GRACE = timedelta(hours=1)   # dispozitivul mai primește 410, nu 404, imediat după expirare
 _YOUTUBE_KINDS = (TargetKind.VIDEO.value, TargetKind.CHANNEL.value)
 

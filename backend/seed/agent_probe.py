@@ -30,7 +30,7 @@ from app.kids.agent import daily, limits
 from app.kids.youtube_api import YtData
 from app.main import app
 from seed import kids_probe
-from seed.agent_cases import forget_help, probe_profile_kept, probe_rules
+from seed.agent_cases import probe_profile_kept, probe_rules
 from seed.agent_fakes import (
     BAD,
     BAD_CHANNEL,
@@ -332,12 +332,10 @@ def main() -> int:
     try:
         with TestClient(app, base_url="http://127.0.0.1:8000/v1/", headers={"X-Real-IP": address}) as http:
             try:
-                forget_help()
                 run(http, families, kids)
             except Stopped as exc:
                 check("sonda s-a oprit", False, exc)
             finally:
-                forget_help()
                 clean_up(families, kids)
     finally:
         patch.stopall()

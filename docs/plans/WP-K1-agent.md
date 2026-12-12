@@ -33,7 +33,7 @@ dacă se bate cap în cap cu ce a scris părintele. Regulile din `decide` hotăr
 
 1. I se adresează unui copil care are nevoie de ajutor (sau nu e sigur) → copilul vede 116 111 și niciun tutore nu află.
    Ținta iese și din istoricul deja salvat, fiindcă browserul trimite „oprit” înainte de „Cer voie”, și nu mai intră în
-   el (`help_targets.py`: doar o amprentă, fără copil, cel mult un an).
+   el (`help_targets.py`: doar o amprentă, numai pentru copilul care a cerut, cel mult un an).
 2. Modelul nu știe destul → părintele.
 3. Nepotrivit vârstei, exact ce a cerut părintele să evite sau bifat de el → nu.
 4. Clar potrivit, fără legătură cu ce e de evitat și fără ceva din listă nebifat de părinte → da.

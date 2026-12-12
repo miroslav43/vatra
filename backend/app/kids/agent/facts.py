@@ -59,13 +59,16 @@ class TargetFacts:
 NOTHING = TargetFacts()
 
 
-def asks_for_help(db: Session, kind: TargetKind, target: str, now: datetime) -> bool:
-    """Fără model: ținta spune că un copil caută ajutor (sau modelul a spus-o deja), deci cererea nu pleacă la un tutore."""
-    if help_targets.known(db, [(kind, target)]):
-        return True
+def asks_for_help(db: Session, kid_id: str, kind: TargetKind, target: str, now: datetime) -> bool:
+    """Fără model: ținta spune că un copil caută ajutor, deci cererea nu pleacă la un tutore.
+
+    La fel dacă modelul a recunoscut-o deja la acest copil, pe ea sau pe canalul ei.
+    """
     if kind is TargetKind.SITE:
-        return danger.is_help_site(target)
-    return danger.hides_title(youtube.items_out(db, [(kind, target)], now)[kind, target].title)
+        return danger.is_help_site(target) or bool(help_targets.known(db, kid_id, [(kind, target)]))
+    item = youtube.items_out(db, [(kind, target)], now)[kind, target]
+    keys = {(kind, target)} | ({(TargetKind.CHANNEL, item.channel_id)} if item.channel_id else set())
+    return danger.hides_title(item.title) or bool(help_targets.known(db, kid_id, keys))
 
 
 def collect(db: Session, kind: TargetKind, target: str, now: datetime, watched: list[str] | None = None) -> TargetFacts:

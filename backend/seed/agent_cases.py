@@ -13,11 +13,10 @@ from uuid import uuid4
 from sqlalchemy import delete, select, update
 
 from app.api.ratelimit import SlidingWindowLimiter
-from app.contracts_kids import TargetKind
 from app.db import Member, session_scope, utcnow
 from app.db_agent import KidProfileCompare
 from app.db_kids import KidProfile, KidSettings, KidTierAdvice, YoutubeItem
-from app.kids import help_targets, profile_store
+from app.kids import profile_store
 from app.kids.access import KidAccess
 from app.kids.agent import act, compare, limits
 from app.kids.agent import settings as agent_settings
@@ -40,13 +39,6 @@ def _video(name: str, channel: str | None = None) -> str:
 
 def _channel(letter: str) -> str:
     return "UC" + letter * 22
-
-
-def forget_help() -> None:
-    """Țintele de ajutor se țin minte pentru toți copiii, deci și de la o rulare la alta."""
-    videos = [(TargetKind.VIDEO, _video(name)) for name in ("help", "help2", "help3", "help4")]
-    with session_scope() as db:
-        help_targets.forget(db, [*videos, (TargetKind.SITE, HELP_SITE)])
 
 
 def probe_rules(parent: Caller, device: Caller, kid_id: str) -> None:

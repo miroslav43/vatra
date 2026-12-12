@@ -27,13 +27,10 @@ import ro.vatra.core.model.HelpKind
 import ro.vatra.core.model.Pattern
 import ro.vatra.core.model.Risk
 import ro.vatra.core.model.Situation
-import ro.vatra.core.model.isValidRequestId
 import ro.vatra.core.net.Net
 import ro.vatra.core.net.NetErrors
 import ro.vatra.core.queue.HelpQueue
 import java.io.IOException
-import java.security.MessageDigest
-import java.util.UUID
 
 /** Ce a primit ShareActivity: text partajat sau o imagine (captură). */
 sealed interface ShareInput {
@@ -48,7 +45,7 @@ data class CheckOutcome(
     val headline: String,
     val detail: String,
     val offline: Boolean,
-    /** Același mesaj (același check_id) dă același request_id, deci un singur incident. */
+    /** Același mesaj partajat din nou în 10 minute dă același request_id (vezi [ShareRequestIds]). */
     val requestId: String,
 )
 
@@ -150,7 +147,7 @@ class ShareViewModel(application: Application) : AndroidViewModel(application) {
             headline = response.headline,
             detail = response.detail,
             offline = false,
-            requestId = requestIdFor(response.checkId),
+            requestId = ShareRequestIds.forMessage(Session.member()?.id.orEmpty(), text),
         )
     }
 
@@ -163,7 +160,7 @@ class ShareViewModel(application: Application) : AndroidViewModel(application) {
             headline = verdict.headline,
             detail = verdict.detail,
             offline = true,
-            requestId = offlineRequestIdFor(Session.member()?.id.orEmpty(), text),
+            requestId = ShareRequestIds.forMessage(Session.member()?.id.orEmpty(), text),
         )
     }
 
@@ -188,26 +185,5 @@ class ShareViewModel(application: Application) : AndroidViewModel(application) {
             "Nu am putut citi imaginea. Încearcă să partajezi mesajul ca text."
         private const val IMAGE_WITHOUT_TEXT =
             "Nu am găsit text în imagine. Încearcă să partajezi mesajul ca text."
-
-        /** „chk_abc” → „req_abc”; dacă nu iese un request_id valid, unul nou, la întâmplare. */
-        fun requestIdFor(checkId: String): String =
-            ("req_" + checkId.removePrefix("chk_")).takeIf(::isValidRequestId) ?: randomRequestId()
-
-        /**
-         * Fără server nu avem check_id: id-ul vine din același mesaj (spațiile normalizate) și
-         * același om, ca două partajări fără rețea să dea tot o singură cerere. Diferă de id-ul
-         * de pe server, deci o partajare fără rețea și una cu rețea dau două cereri.
-         */
-        fun offlineRequestIdFor(memberId: String, text: String): String {
-            val normalized = text.trim().replace(SPACES, " ")
-            val digest = MessageDigest.getInstance("SHA-256")
-                .digest("$memberId\u0000$normalized".toByteArray(Charsets.UTF_8))
-            return "req_off_" + digest.take(OFFLINE_ID_BYTES).joinToString("") { "%02x".format(it) }
-        }
-
-        private val SPACES = Regex("\\s+")
-        private const val OFFLINE_ID_BYTES = 12
-
-        private fun randomRequestId(): String = "req_" + UUID.randomUUID().toString().replace("-", "")
     }
 }

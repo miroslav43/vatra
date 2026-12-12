@@ -1,7 +1,8 @@
 """Cifrele din profil, calculate în cod din `kid_events`: ultimele 7 zile față de cele 7 de dinainte.
 
 Fiecare cifră devine un `ProfileFact` cu id și text în română; observațiile din profil pot trimite doar
-la aceste id-uri. Alertele nu intră aici în niciun fel: nici categoria, nici numărul lor.
+la aceste id-uri. Alertele nu intră aici în niciun fel: nici categoria, nici numărul lor. Temele grele
+(`theme:VIOLENCE` …) numără doar căutările verificate de model, cele care au și text în istoric.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from sqlalchemy import case, distinct, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.config_kids import kids_settings
-from app.contracts_kids import KidEventKind, KidTopic, ProfileFact
+from app.contracts_kids import KidEventKind, KidTopic, ProfileFact, SearchTheme
 from app.db_kids import KidEvent, YoutubeItem
 
 WEEK = timedelta(days=7)
@@ -27,6 +28,7 @@ MIN_WATCH_MINUTES = 20       # sub atât și sub MIN_EVENTS nu se face profil
 MIN_EVENTS = 5
 
 TOPIC_PREFIX = "topic:"
+THEME_PREFIX = "theme:"
 FACT_WATCH = "watch"
 FACT_LATE = "late"
 FACT_SEARCHES = "searches"
@@ -44,6 +46,16 @@ TOPIC_LABELS: dict[KidTopic, str] = {
     KidTopic.SPORT: "Sport",
     KidTopic.NATURE: "Natură și animale",
     KidTopic.OTHER: "Altceva",
+}
+
+# „Căutări despre …”
+THEME_LABELS: dict[SearchTheme, str] = {
+    SearchTheme.VIOLENCE: "violență",
+    SearchTheme.WEAPONS: "arme",
+    SearchTheme.EXTREMISM: "terorism și extremism",
+    SearchTheme.DRUGS: "droguri",
+    SearchTheme.GAMBLING: "pariuri și jocuri de noroc",
+    SearchTheme.ADULT: "sex și conținut pentru adulți",
 }
 
 
@@ -68,6 +80,7 @@ class WeekStats:
     sites: Pair                              # site-uri diferite
     blocked: Pair
     events: int                              # câte evenimente sunt în ultimele 7 zile
+    themes: dict[SearchTheme, Pair]          # căutări pe teme grele, cele mai multe întâi; fără cele cu zero
 
     @property
     def enough(self) -> bool:
@@ -104,9 +117,12 @@ def week_stats(db: Session, kid_id: str, zone: ZoneInfo, now: datetime) -> WeekS
     seconds: Counter[tuple[str, bool]] = Counter()
     counts: Counter[tuple[str, bool]] = Counter()
     readable: Counter[bool] = Counter()
+    themes: Counter[tuple[str, bool]] = Counter()
     for kind, topic, current, is_late_row, has_text, count, total in rows:
         counts[kind, current] += count
         readable[current] += count if has_text else 0
+        if kind == KidEventKind.SEARCH.value and has_text and topic in SearchTheme:
+            themes[topic, current] += count
         if kind != KidEventKind.WATCH.value:
             continue
         seconds[FACT_WATCH, current] += total or 0
@@ -129,6 +145,8 @@ def week_stats(db: Session, kid_id: str, zone: ZoneInfo, now: datetime) -> WeekS
     ).one()
     topics = {topic: minutes(topic.value) for topic in KidTopic}
     ordered = sorted(topics.items(), key=lambda pair: (-pair[1].now, -pair[1].before))
+    heavy = {theme: Pair(themes[theme.value, True], themes[theme.value, False]) for theme in SearchTheme}
+    heavy_ordered = sorted(heavy.items(), key=lambda pair: (-pair[1].now, -pair[1].before))
     return WeekStats(
         watch=minutes(FACT_WATCH),
         topics={topic: pair for topic, pair in ordered if not pair.empty},
@@ -137,6 +155,7 @@ def week_stats(db: Session, kid_id: str, zone: ZoneInfo, now: datetime) -> WeekS
         sites=Pair(*sites),
         blocked=counted(KidEventKind.BLOCKED),
         events=sum(count for (_, current), count in counts.items() if current),
+        themes={theme: pair for theme, pair in heavy_ordered if not pair.empty},
     )
 
 
@@ -162,7 +181,15 @@ def facts_out(stats: WeekStats) -> list[ProfileFact]:
     ):
         if not pair.empty:
             facts.append(ProfileFact(id=fact_id, text=f"{label}: {pair.now}, față de {pair.before}"))
+    facts += [
+        ProfileFact(id=theme_id(theme), text=f"Căutări despre {THEME_LABELS[theme]}: {pair.now}, față de {pair.before}")
+        for theme, pair in stats.themes.items()
+    ]
     return facts
+
+
+def theme_id(theme: SearchTheme) -> str:
+    return f"{THEME_PREFIX}{theme.value}"
 
 
 def _minutes_line(label: str, pair: Pair) -> str:

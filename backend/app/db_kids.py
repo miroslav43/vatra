@@ -181,6 +181,7 @@ class KidEvent(Base):
     channel_id: Mapped[str | None] = mapped_column(String(64))
     query: Mapped[str | None] = mapped_column(String(QUERY_LENGTH))
     domain: Mapped[str | None] = mapped_column(String(TARGET_LENGTH))
+    # WATCH: tema aleasă de tutore (KidTopic). SEARCH: tema grea a căutării (SearchTheme), doar pentru profil.
     topic: Mapped[str | None] = mapped_column(String(ENUM_LENGTH))
 
 

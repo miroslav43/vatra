@@ -1,5 +1,5 @@
 /* Site-urile: listele scutului (aceleași reguli ca android/.../shield/ShieldRules.kt), blocarea
-   navigării principale și filtrul strict YouTube de la treapta 3. */
+   navigării principale, căutările de pe motoarele de căutare și filtrul strict YouTube de la treapta 3. */
 
 // Fișierele livrate cu extensia, ca pe telefon; `GET /shield/lists` trimite doar ce diferă de ele.
 const STATIC_LISTS = [["onjn", "gambling"], ["gambling_test", "gambling"], ["adult_test", "adult"]];
@@ -11,6 +11,18 @@ const NEVER_CLASSIFY = [".arpa", ".local", ".lan", ".home", ".internal"];
 const SHIELD_SYNC_MS = 60 * 60 * 1000;
 const STRICT_RULE_ID = 1;
 const SERVER_HOST = VatraRules.normalizeDomain(new URL(VATRA_CONFIG.server).hostname);
+
+// Motoarele de căutare: ce scrie copilul acolo trece pe server prin același filtru de pericol ca o căutare pe YouTube.
+const SEARCH_ENGINES = [
+  { host: /(^|\.)google\.[a-z]{2,3}(\.[a-z]{2})?$/, path: /^\/search$/, param: "q" },
+  { host: /(^|\.)bing\.com$/, path: /^\/(images\/|videos\/|news\/)?search$/, param: "q" },
+  { host: /^(html\.)?duckduckgo\.com$/, path: /^\/(html\/?)?$/, param: "q" },
+  { host: /^search\.yahoo\.com$/, path: /^\/search/, param: "p" },
+  { host: /(^|\.)ecosia\.org$/, path: /^\/(search|images|videos|news)$/, param: "q" },
+  { host: /^search\.brave\.com$/, path: /^\/(search|images|videos|news)$/, param: "q" },
+  { host: /(^|\.)yandex\.[a-z]{2,3}$/, path: /^\/(search|images\/search)\/?$/, param: "text" },
+  { host: /(^|\.)startpage\.com$/, path: /^\/(do\/)?search$|^\/sp\/search$/, param: "query" },
+];
 
 let staticLists = null;
 
@@ -109,8 +121,19 @@ async function checkSite(tabId, url, visit = false) {
     if (nameable) await recordHourly({ kind: "BLOCKED", domain });
   } else if (visit) {
     if (nameable) await recordHourly({ kind: "SITE", domain });
+    const query = webSearchQuery(domain, url);
+    if (query) await recordSearch(tabId, query, url);
     if (shield.classify && canRecord()) await classify(tabId, domain);
   }
+}
+
+/** Termenii căutați, dacă adresa e o pagină de rezultate a unui motor de căutare; altfel null. */
+function webSearchQuery(domain, url) {
+  const engine = SEARCH_ENGINES.find((item) => item.host.test(domain));
+  if (!engine) return null;
+  const address = new URL(url);
+  if (!engine.path.test(address.pathname)) return null;
+  return address.searchParams.get(engine.param)?.trim() || null;
 }
 
 /** Regulile s-au schimbat (treaptă, listă, sfârșitul pauzei): verificăm și filele deja deschise. */

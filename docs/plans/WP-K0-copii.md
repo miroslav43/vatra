@@ -45,7 +45,15 @@ serverului, nu din ceasul aparatului, pe care copilul îl poate muta.
    - restul → istoric, cu text doar dacă modelul a apucat să verifice căutarea. Model oprit, timeout sau eroare:
      în istoric rămâne „O căutare”, fără text, ca o căutare despre abuz nerecunoscută de reguli să nu ajungă la
      tutore. Cu `LLM_ENABLED=false` părintele nu vede deci textul niciunei căutări.
+   - o căutare care trece are și o **temă grea**, dacă e cazul (`SearchTheme`: violență, arme, terorism și
+     extremism, droguri, pariuri, sex): o dă modelul, regulile din `danger_rules.THEMES` sunt pragul minim, iar
+     jocurile, temele de școală și istoria nu se numără. Tema stă în `kid_events.topic` al rândului SEARCH și
+     ajunge la tutore doar ca număr în profil, nu ca alertă. Ca textul, doar pentru căutările verificate de model.
+   - căutările vin de pe YouTube (TV, extensie) și, în extensie, de pe Google, Bing, DuckDuckGo, Yahoo, Ecosia,
+     Brave, Yandex și Startpage (`SEARCH_ENGINES` din `extension/background/sites.js`). Mesajele nu se citesc.
 4. **Fără diagnostice, scoruri sau note** în profil. Fiecare observație trimite la cifrele din care vine.
+   Temele grele apar ca cifre („Căutări despre violență: 7, față de 2”) și, pentru cele din săptămâna aceasta,
+   cu o idee de discuție fixă, pusă de cod și când modelul nu o pune.
 5. **YouTube:** fără elemente peste player, fără blocarea reclamelor, cu `Referer` corect. Nu spunem că un
    video e „sigur” și nu-i deducem categoria; tema o alege părintele. Datele din API: cel mult 30 de zile.
    `made_for_kids` True sau necunoscut → în istoric doar minutele și tema, fără video. Titlurile nu intră în

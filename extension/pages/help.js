@@ -11,8 +11,11 @@ const FALLBACK = {
 const line = ({ name, number }) =>
   el("div", { class: "line" }, el("span", {}, name), el("a", { href: `tel:${number.replace(/[^\d+]/g, "")}` }, number));
 
+let back = null;   // căutare pe web: „Închide” duce înapoi la rezultate, ca să poată deschide și site-urile de ajutor
+
 async function start() {
   const card = (await call("help").catch(() => null)) ?? FALLBACK;
+  back = card.back ?? null;
   render(el("div", { class: "sheet" },
     el("h1", {}, card.title),
     el("p", {}, card.text),
@@ -22,7 +25,8 @@ async function start() {
 
 async function close() {
   const view = await call("help-done").catch(() => null);
-  location.replace(view?.policy?.tier === 3 ? "https://www.youtube.com/" : "home.html");
+  if (back) location.replace(back);
+  else location.replace(view?.policy?.tier === 3 ? "https://www.youtube.com/" : "home.html");
 }
 
 start();

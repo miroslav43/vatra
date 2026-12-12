@@ -16,7 +16,8 @@ from pydantic import Field
 from app.contracts import AcceptResponse, Model, PersonRef
 
 GUARDIAN_CONSENT_VERSION = 1   # textul acordului dat de tutore
-NOTICE_VERSION = 1             # textul informării copilului; o versiune nouă cere din nou „Am înțeles”
+NOTICE_VERSION = 2             # textul informării copilului; o versiune nouă cere din nou „Am înțeles”
+                               # 2: căutările de pe Google, Bing… și temele grele numărate în profil
 PAIR_CODE_LENGTH = 6
 PAIR_TTL_MINUTES = 10
 PAIR_POLL_SECONDS = 3
@@ -87,6 +88,19 @@ class KidAlertCategory(StrEnum):
     BULLYING = "BULLYING"
     GROOMING = "GROOMING"
     VIOLENCE = "VIOLENCE"
+
+
+class SearchTheme(StrEnum):
+    """Tema grea a unei căutări verificate de model, chiar dacă e doar curiozitate. Nu e o alertă: ajunge la
+    tutore doar ca număr în profilul săptămânal („Căutări despre violență: 7, față de 2”). Stă în
+    `kid_events.topic` al rândului SEARCH; nu face parte din contractul clienților."""
+
+    VIOLENCE = "VIOLENCE"
+    WEAPONS = "WEAPONS"
+    EXTREMISM = "EXTREMISM"
+    DRUGS = "DRUGS"
+    GAMBLING = "GAMBLING"
+    ADULT = "ADULT"
 
 
 class ProfileSource(StrEnum):

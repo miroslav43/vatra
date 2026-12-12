@@ -9,30 +9,33 @@ const SEEN = {
   1: [
     "Ce video-uri vezi pe televizor și pe calculator și câte minute.",
     "Ce site-uri deschizi în browserul cu Vatra și ce a fost oprit acolo.",
+    "Ce cauți pe Google sau pe alt site de căutare, în browserul cu Vatra.",
     "Ce site-uri a blocat scutul pe telefonul tău.",
     "Ce ceri cu „Cer voie”.",
-    "Un rezumat pe săptămână, făcut din acestea.",
+    "Un rezumat pe săptămână, făcut din acestea. Spune și câte căutări au fost despre lucruri grele, ca violența.",
   ],
   2: [
     "Video-urile YouTube pornite pe televizor și în browserul cu Vatra și câte minute te uiți.",
-    "Ce cauți acolo, ce ceri cu „Cer voie” și ce a fost oprit.",
+    "Ce cauți acolo și pe Google sau pe alte site-uri de căutare, ce ceri cu „Cer voie” și ce a fost oprit.",
     "Numele site-urilor deschise în browserul cu Vatra, nu și paginile citite.",
     "Site-urile blocate de scut pe telefonul tău.",
-    "Un rezumat pe săptămână, făcut din acestea de un program.",
+    "Un rezumat pe săptămână, făcut din acestea de un program. Spune și câte căutări au fost despre "
+      + "lucruri grele, ca violența, armele sau drogurile.",
   ],
   3: [
     "Video-urile YouTube pornite pe televizor și în browserul cu Vatra și câte minute te uiți.",
-    "Ce cauți acolo și ce a fost oprit.",
+    "Ce cauți acolo și pe Google sau pe alte site-uri de căutare, și ce a fost oprit.",
     "Numele site-urilor deschise în browserul cu Vatra, nu și paginile citite.",
     "Site-urile blocate de scut pe telefonul tău.",
-    "Un profil pe săptămână, făcut din acestea de un program. Îl vezi și tu, la fel, în Vatra, pe telefon sau în "
+    "Un profil pe săptămână, făcut din acestea de un program, cu câte căutări au fost despre lucruri grele, "
+      + "ca violența, armele sau drogurile. Îl vezi și tu, la fel, în Vatra, pe telefon sau în "
       + "browser, și poți răspunde.",
   ],
 };
 
 const notSeen = (tier) => [
   ...(tier === 1 ? ["Mesajele, apelurile și parolele tale."] : [
-    "Mesajele, apelurile, parolele și ce scrii pe site-uri.",
+    "Mesajele, apelurile, parolele și ce scrii pe site-uri, în afară de căutări.",
     "Ce faci în alte aplicații și site-urile care se deschid normal pe telefon.",
     "Ce se întâmplă cât e pornită „Pauza pentru adulți”.",
   ]),

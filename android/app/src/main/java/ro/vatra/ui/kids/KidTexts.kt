@@ -36,8 +36,11 @@ object KidTexts {
 
     /** Acordul tutorelui, GUARDIAN_CONSENT_VERSION = 1. O schimbare de sens cere o versiune nouă. */
     val CONSENT_POINTS = listOf(
-        "Ce vezi: video-urile YouTube pornite pe televizor și în browserul conectat, căutările de acolo, site-urile " +
-            "deschise în browser, încercările blocate (și de pe telefon) și un profil pe săptămână.",
+        "Ce vezi: video-urile YouTube pornite pe televizor și în browserul conectat, căutările de acolo și de pe Google " +
+            "sau alte site-uri de căutare din acel browser, site-urile deschise în browser, încercările blocate (și de pe " +
+            "telefon) și un profil pe săptămână.",
+        "În profil vezi și câte căutări au fost despre teme grele (violență, arme, terorism și extremism, droguri, " +
+            "pariuri, sex), față de săptămâna dinainte. Sunt doar cifre, nu alerte: te ajută să știi despre ce să vorbiți.",
         "Ce nu vezi: mesajele, apelurile și site-urile obișnuite deschise pe telefon. Nici unele căutări în care " +
             "copilul cere ajutor, de exemplu Telefonul Copilului.",
         "Dacă o căutare arată un pericol, afli felul pericolului și ora, nu și textul.",

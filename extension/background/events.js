@@ -33,13 +33,16 @@ async function recordWatch({ videoId, channelId, seconds }) {
   await record({ kind: "WATCH", seconds: whole, video_id: videoId, ...(channelId && { channel_id: channelId }) });
 }
 
-/** Căutarea de pe YouTube (treapta 3). Aceeași căutare, reîncărcată sau filtrată, pleacă o dată. */
-async function recordSearch(tabId, rawQuery) {
-  const query = rawQuery.trim().slice(0, 200);
+/**
+ * Căutarea de pe YouTube (treapta 3) sau de pe un motor de căutare. Aceeași căutare, reîncărcată, filtrată sau
+ * răsfoită pe pagina a doua, pleacă o dată. `back`: pagina de rezultate, la care duce „Închide” de pe cardul de ajutor.
+ */
+async function recordSearch(tabId, rawQuery, back = null) {
+  const query = rawQuery.trim().replace(/\s+/g, " ").slice(0, 200);
   if (!query || !canRecord()) return;
   const now = Date.now();
   if (T.lastSearch?.query === query && now - T.lastSearch.at < SAME_SEARCH_MS) return;
-  T.lastSearch = { query, at: now };
+  T.lastSearch = { query, at: now, back };
   await saveSession("lastSearch");
   searchTab = tabId;
   await record({ kind: "SEARCH", query });
@@ -91,8 +94,10 @@ async function drop(events) {
 
 /** Cardul acoperă toată fila în care a căutat copilul; dacă fila nu mai e, deschidem una nouă. */
 async function showHelp(tabId, card) {
-  T.help = card;
-  T.lastSearch = null;
+  const back = T.lastSearch?.back;
+  T.help = { ...card, back: /^https:\/\//.test(back ?? "") ? back : null };
+  // Întoarsă la rezultate, pagina nu trebuie să trimită din nou aceeași căutare (și să aducă din nou cardul).
+  if (!T.help.back) T.lastSearch = null;
   await saveSession("help", "lastSearch");
   const url = page("help");
   try {

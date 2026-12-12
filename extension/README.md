@@ -1,7 +1,9 @@
 # Vatra: extensia pentru browserul copilului
 
 Merge în Chrome și Edge (versiunea 111 sau mai nouă). Arată copilului video-urile aprobate, oprește site-urile
-nepotrivite și ține minutele de YouTube, după treapta aleasă de tine în aplicația Vatra.
+nepotrivite și ține minutele de YouTube, după treapta aleasă de tine în aplicația Vatra. Căutările de pe YouTube și
+de pe Google, Bing și celelalte motoare de căutare trec prin filtrul de pericol; în profilul săptămânal vezi câte au
+fost despre teme grele (violență, arme, extremism, droguri, pariuri, sex). Mesajele nu se citesc.
 
 ## Instalare
 

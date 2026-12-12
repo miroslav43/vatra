@@ -207,10 +207,10 @@ class CapturiRestul {
         AvailabilityContent(AvailabilityForm("Europe/Bucharest", quiet = true), null, "Europe/Bucharest", null, null, false, {}, {}, {}, {})
     }
     @Test fun laptop() = shot("setari-4-laptop", Role.MINOR) {
-        FamilyDnsContent(true, DnsTokenStatus(false), null, false, null, {}, {}, {}, {}, {})
+        FamilyDnsContent(DnsTokenStatus(false), null, false, null, {}, {}, {}, {}, {})
     }
     @Test fun laptopAdresa() = long("setari-4-laptop-adresa", Role.MINOR) {
-        FamilyDnsContent(true, DnsTokenStatus(true), DnsTokenCreated("https://exemplu.ro/dns-query/adresa-ta", "2026-12-12T10:00:00Z"), false, null, {}, {}, {}, {}, {})
+        FamilyDnsContent(DnsTokenStatus(true), DnsTokenCreated("https://exemplu.ro/dns-query/adresa-ta", "2026-12-12T10:00:00Z"), false, null, {}, {}, {}, {}, {})
     }
 
     // ---------------------------------------------------------------- semnalele și apelul

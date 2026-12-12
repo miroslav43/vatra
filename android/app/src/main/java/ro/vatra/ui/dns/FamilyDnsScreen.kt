@@ -12,7 +12,6 @@ import androidx.compose.runtime.setValue
 import androidx.navigation.NavController
 import kotlinx.coroutines.launch
 import ro.vatra.R
-import ro.vatra.core.Session
 import ro.vatra.core.model.DnsTokenCreated
 import ro.vatra.core.model.DnsTokenStatus
 import ro.vatra.core.net.Net
@@ -36,14 +35,10 @@ import ro.vatra.ui.theme.uiCall
 
 private const val TAG = "VatraDns"
 
-private const val INTRO_MINOR =
+private const val INTRO =
     "Scutul de pe telefon merge și pe laptop sau pe tabletă, prin browser. Pui în Chrome, Edge sau Firefox " +
         "o adresă doar a ta, iar browserul nu mai deschide site-urile de pariuri și pe cele pentru adulți, " +
         "după aceleași reguli ca telefonul. Vatra nu păstrează ce site-uri deschizi."
-private const val INTRO_ADULT =
-    "Poți bloca site-urile de pariuri și pe cele pentru adulți și pe laptopul tău, prin browser. Pui în " +
-        "Chrome, Edge sau Firefox o adresă doar a ta, cu aceleași reguli ca scutul de pe telefoanele copiilor. " +
-        "Vatra nu păstrează ce site-uri deschizi."
 private const val HONEST_LIMIT =
     "Pe laptop, familia nu primește starea „protecția s-a oprit”: dacă adresa e scoasă din browser, " +
         "nu află nimeni. Scutul merge doar în browserul în care ai pus adresa."
@@ -53,13 +48,12 @@ private enum class Confirm { STOP, NEW }
 
 /**
  * „Scutul și pe laptop”: adresa DoH a omului (`/shield/dns-token`), pentru DNS-ul securizat din browser.
- * Fiecare își face adresa doar pentru el. URL-ul se ține doar în memoria ecranului: la ieșire dispare,
+ * Doar pe ecranul minorului, fiindcă serverul face adresa doar pentru el. URL-ul se ține doar în memoria ecranului: la ieșire dispare,
  * iar serverul are doar HMAC-ul tokenului. Fără permisiuni noi.
  */
 @Composable
 fun FamilyDnsScreen(nav: NavController) {
     val scope = rememberCoroutineScope()
-    var isMinor by remember { mutableStateOf(true) }
     var status by remember { mutableStateOf<DnsTokenStatus?>(null) }
     var created by remember { mutableStateOf<DnsTokenCreated?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -94,13 +88,9 @@ fun FamilyDnsScreen(nav: NavController) {
         }
     }
 
-    LaunchedEffect(Unit) {
-        isMinor = Session.member()?.isMinor ?: true
-        load()
-    }
+    LaunchedEffect(Unit) { load() }
 
     FamilyDnsContent(
-        isMinor = isMinor,
         status = status,
         created = created,
         busy = busy,
@@ -136,7 +126,6 @@ fun FamilyDnsScreen(nav: NavController) {
 
 @Composable
 internal fun FamilyDnsContent(
-    isMinor: Boolean,
     status: DnsTokenStatus?,
     created: DnsTokenCreated?,
     busy: Boolean,
@@ -149,7 +138,7 @@ internal fun FamilyDnsContent(
 ) {
     VatraScreen(title = "Scutul și pe laptop", onBack = onBack) {
         HeroIcon(R.drawable.ic_computer)
-        Text(if (isMinor) INTRO_MINOR else INTRO_ADULT, style = MaterialTheme.typography.bodyLarge)
+        Text(INTRO, style = MaterialTheme.typography.bodyLarge)
         MessageBox(HONEST_LIMIT, MessageKind.INFO)
         error?.let { MessageBox(it, MessageKind.ERROR) }
         when {

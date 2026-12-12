@@ -1,0 +1,104 @@
+"""Curățenia zilnică a zonei copilului, pe un fir separat, ca `onjn_job.py`.
+
+Șterge istoricul mai vechi de HISTORY_DAYS, codurile de conectare expirate și datele YouTube care se
+apropie de 30 de zile; pe cele aprobate sau cerute le ia din nou prin `youtube.items_out`.
+Logurile: doar numere.
+"""
+
+from __future__ import annotations
+
+import logging
+import threading
+import traceback
+from datetime import datetime, timedelta
+
+from sqlalchemy import delete, select, tuple_
+from sqlalchemy.orm import Session
+
+from app.contracts_kids import HISTORY_DAYS, KidRequestState, TargetKind
+from app.db import session_scope, utcnow
+from app.db_kids import KidApproval, KidEvent, KidRequest, PairCode, YoutubeItem
+
+log = logging.getLogger("vatra.worker.kids")
+
+FIRST_RUN_DELAY_S = 120.0
+INTERVAL_S = 24 * 3600.0
+# Cu o zi înainte de cele 30 permise: până la următoarea rulare nimic nu le depășește.
+YOUTUBE_MAX_AGE = timedelta(days=29)
+PAIR_CODE_GRACE = timedelta(hours=1)   # dispozitivul mai primește 410, nu 404, imediat după expirare
+_YOUTUBE_KINDS = (TargetKind.VIDEO.value, TargetKind.CHANNEL.value)
+
+
+def run_once() -> None:
+    from app.kids import youtube  # după init_db
+
+    now = utcnow()
+    with session_scope() as db:
+        events = db.execute(delete(KidEvent).where(KidEvent.at < now - timedelta(days=HISTORY_DAYS))).rowcount
+        codes = db.execute(delete(PairCode).where(PairCode.expires_at < now - PAIR_CODE_GRACE)).rowcount
+        refresh, dropped = _drop_old_items(db, now)
+    if refresh:
+        with session_scope() as db:   # separat: cererile către YouTube nu țin ștergerile deschise
+            youtube.items_out(db, refresh, now)
+    log.info(
+        "worker.kids_cleanup events=%d pair_codes=%d youtube_dropped=%d youtube_refresh=%d",
+        events or 0,
+        codes or 0,
+        dropped,
+        len(refresh),
+    )
+
+
+def _drop_old_items(db: Session, now: datetime) -> tuple[list[tuple[TargetKind, str]], int]:
+    """Șterge toate datele YouTube vechi; întoarce ce e încă folosit și câte au fost șterse.
+
+    Se șterg și cele folosite: dacă reîmprospătarea nu reușește, nu păstrăm date peste termen.
+    """
+    old = {
+        (row.kind, row.youtube_id)
+        for row in db.execute(
+            delete(YoutubeItem)
+            .where(YoutubeItem.fetched_at < now - YOUTUBE_MAX_AGE)
+            .returning(YoutubeItem.kind, YoutubeItem.youtube_id)
+        )
+    }
+    if not old:
+        return [], 0
+    used: set[tuple[str, str]] = set()
+    for table, extra in ((KidApproval, ()), (KidRequest, (KidRequest.state == KidRequestState.OPEN.value,))):
+        rows = db.execute(
+            select(table.kind, table.target)
+            .where(table.kind.in_(_YOUTUBE_KINDS), tuple_(table.kind, table.target).in_(old), *extra)
+            .distinct()
+        )
+        used.update((row.kind, row.target) for row in rows)
+    return [(TargetKind(kind), target) for kind, target in sorted(used)], len(old)
+
+
+def _run_safely() -> None:
+    try:
+        run_once()
+    except Exception as exc:  # noqa: BLE001 - firul nu se oprește la o eroare
+        # Fără mesajul excepției (poate conține date); doar tipul și cadrele.
+        log.error(
+            "worker.kids_cleanup_failed type=%s\n%s",
+            type(exc).__name__,
+            "".join(traceback.format_tb(exc.__traceback__)),
+        )
+
+
+def _loop(stop: threading.Event) -> None:
+    if stop.wait(FIRST_RUN_DELAY_S):
+        return
+    while True:
+        _run_safely()
+        if stop.wait(INTERVAL_S):
+            return
+
+
+def start(stop: threading.Event) -> threading.Thread:
+    """Pornește curățenia zilnică; firul se oprește la același eveniment ca bucla principală."""
+    thread = threading.Thread(target=_loop, args=(stop,), name="kids-cleanup", daemon=True)
+    thread.start()
+    log.info("worker.kids_cleanup started interval_s=%d", INTERVAL_S)
+    return thread

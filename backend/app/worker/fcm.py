@@ -1,6 +1,6 @@
 """Notificările FCM, prin firebase-admin. Doar notificarea generică (00-MASTER §3):
 
-    {title: "Vatra", body: "Ai o cerere de ajutor" | "O protecție s-a oprit"}, data: {kind}
+    {title: "Vatra", body: "Ai o cerere de ajutor" | "O protecție s-a oprit" | …}, data: {kind}
 
 Fără nume, situație sau conținut; detaliile se citesc din aplicație, după autentificare.
 Fără credențiale (FCM_CREDENTIALS lipsă sau fișier inexistent/invalid) se loghează o singură
@@ -19,6 +19,7 @@ from typing import Any
 
 from app.config import settings
 from app.contracts import SignalType
+from app.kids.push import KidPush
 
 log = logging.getLogger("vatra.worker.fcm")
 
@@ -31,6 +32,10 @@ BODIES: dict[str, str] = {
     SignalType.HELP_NOW.value: HELP_BODY,
     SignalType.SHIELD_STATUS.value: SHIELD_BODY,
     SignalType.PROPOSAL.value: PROPOSAL_BODY,
+    # zona copilului, către tutori: nici numele copilului, nici motivul
+    KidPush.KID_REQUEST.value: "Cineva din familie îți cere voie",
+    KidPush.KID_ALERT.value: "Ai ceva important de citit în Vatra",
+    KidPush.KID_REMOVED.value: SHIELD_BODY,
     # ALL_GOOD nu are notificare (principiul 9): rezumatul se vede doar în inbox.
 }
 _APP_NAME = "vatra"

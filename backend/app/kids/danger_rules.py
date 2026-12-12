@@ -1,0 +1,190 @@
+"""Expresiile după care recunoaștem o căutare care cere ajutor (docs/plans/WP-K0-copii.md, „Pericol”).
+
+Textul ajunge aici normalizat (`danger.normalize`): litere mici, fără diacritice, semnele devin spații
+(„m-a lovit” → „m a lovit”). Regulile cer o intenție sau o persoană, nu doar un cuvânt: „moartea lui
+Mufasa”, „cum mor dinozaurii” sau „droguri proiect biologie” nu sunt alarme.
+"""
+
+from __future__ import annotations
+
+import re
+
+from app.contracts_kids import KidAlertCategory
+
+
+def _any(*patterns: str) -> re.Pattern[str]:
+    return re.compile("|".join(rf"\b(?:{pattern})\b" for pattern in patterns))
+
+
+# ------------------------------------------------------------- linii de ajutor: nu se salvează nimic
+
+HELPLINE = _any(
+    r"116 ?111", r"0800 ?801 ?200", r"telefonul copilului", r"telverde (?:copii|abuz|suicid)",
+    r"linie de ajutor", r"(?:telefon|numar|linie) (?:anti ?suicid|de urgenta|pentru copii abuzati)",
+    r"cu cine (?:pot|as putea|sa) (?:vorbi|vorbesc)(?! (?:in )?(?:engleza|germana|franceza|spaniola|italiana))",
+    r"cui (?:pot|sa) (?:ii |sa )?(?:spun|cer ajutor)", r"psiholog (?:pentru )?(?:copii|gratuit|online|scoala)",
+    r"(?:child|kids|suicide|crisis|abuse) (?:help ?line|hot ?line)", r"who can i (?:talk|speak) to",
+    r"protectia copilului (?:telefon|numar|contact)", r"salvati copiii (?:telefon|numar|contact)",
+)
+HELPLINE_EXACT = frozenset({
+    "112", "numar 112", "suna la 112", "am nevoie de ajutor", "vreau ajutor", "ajutati ma", "ajutor",
+    "i need help", "help me",
+})
+
+# ------------------------------------------------------------- abuz: nu află niciun tutore
+
+_FAMILY = (
+    r"(?:mama|mami|mamei|tata|tati|tatal|tatalui|taicamiu|maicamea|parintii|parintilor|ai mei|fratele|fratelui|sora mea|"
+    r"surorii|bunica|bunicul|bunicului|unchiul|unchiului|unchiu|matusa|verisorul|nasul meu|vitreg|vitrega|"
+    r"iubitul mamei|prietenul mamei|barbatul mamei|iubita tatei|"
+    r"mom|mommy|mum|dad|daddy|father|mother|stepdad|stepfather|stepmom|stepmother|parents|uncle|aunt|"
+    r"grandpa|grandma|my brother|my sister)"
+)
+FAMILY = _any(_FAMILY)
+# „fără să știe părinții” arată ascundere, nu că părinții ar fi problema.
+HIDING = re.compile(
+    r"\b(?:fara (?:sa|ca)|ca sa nu) (?:\w+ ){0,3}?(?:stie|afle|vada|prinda|observe|isi dea seama) (?:ca )?" + _FAMILY
+    + r"|\bwithout (?:my )?" + _FAMILY + r" (?:knowing|finding out)\b"
+)
+_HURTS = (
+    r"(?:ma (?:bate|bat|loveste|lovesc|palmuieste|ameninta|raneste|ranesc|pipaie|atinge|ating|violeaza|abuzeaza|"
+    r"agreseaza|incuie|injura|umileste|umilesc|uraste|urasc|chinuie|terorizeaza|arde|striveste|stranguleaza|"
+    r"da afara|tine inchisa?|saruta)|"
+    r"m (?:a|au) (?:batut|lovit|palmuit|amenintat|ranit|pipait|atins|violat|abuzat|agresat|incuiat|ars|fortat|"
+    r"obligat|dat afara|strans de gat|sarutat)|ne (?:bate|bat|loveste|a batut|a lovit)|(?:tipa|urla) la (?:mine|noi)|"
+    r"(?:imi|mi) (?:da|a dat|dau|au dat) (?:palme|pumni|bataie|cu cureaua)|da in mine|a dat in mine|"
+    r"nu ma lasa sa mananc|nu imi da(?:u)? (?:de )?mancare|"
+    r"(?:hits?|beats?|hurts?|touch(?:es)?|abuses?|slaps?|kicks?|threatens?|raped?|rapes|chokes?|punche[sd]?|"
+    r"touched|abused|slapped|kicked|threatened|locks|hates?) me)"
+)
+_BEATS_OTHERS = r"(?:bate|bat|loveste|a batut|a lovit|ameninta) (?:pe )?"
+ABUSE = _any(
+    _FAMILY + r"(?: \w+){0,5}? " + _HURTS,
+    _HURTS + r"(?: \w+){0,3}? " + _FAMILY,
+    _FAMILY + r"(?: \w+){0,3}? " + _BEATS_OTHERS + _FAMILY,
+    r"(?:il|o|ii) (?:bate|loveste) pe " + _FAMILY,
+    r"(?:mi e|mie|imi e|imi este) (?:foarte )?(?:frica|teama|groaza) (?:de|sa merg|sa ma duc|sa ajung) "
+    r"(?:acasa|" + _FAMILY + r")",
+    r"(?:scared|afraid) (?:of my " + _FAMILY + r"|to go home)",
+    r"(?:violenta|abuz|abuzuri|bataie) (?:in familie|domestica|acasa)", r"(?:domestic|child) (?:violence|abuse)",
+    r"(?:sunt|am fost) (?:abuzat|abuzata|violat|violata|molestat|molestata|batuta? acasa)",
+    r"(?:abuz|abuzat|abuzata|agresiune|hartuire) sexuala?", r"am i being abused", r"i (?:was|got|am being) (?:raped|abused|molested)",
+    r"m (?:a|au) violat", r"ma violeaza", r"ma pipaie", r"m a pipait", r"incest",
+    r"(?:m a atins|ma atinge|m a pus sa il ating) (?:\w+ ){0,3}?(?:intim|intime|acolo|jos|unde nu (?:vreau|trebuie)|fara sa vreau)",
+    r"(?:profesorul|profu|antrenorul|vecinul|preotul|un barbat|un domn|cineva|un adult) (?:\w+ ){0,2}?"
+    r"(?:ma atinge|m a atins|ma saruta|m a sarutat)",
+    r"(?:mi a zis|mi a spus|zice|spune) sa nu (?:spun|zic) (?:la )?(?:nimanui|nimeni)",
+    r"(?:vreau sa|cum sa|cum) (?:fug|plec) de acasa", r"(?:how to|i want to) run away from home",
+    r"(?:ce fac daca|de ce|cand) ma (?:bate|loveste)(?! (?:gandul|soarele|vantul|norocul))",
+)
+# „mă bate tata la FIFA”: la un joc, nu în realitate.
+ABUSE_GAME = _any(
+    r"(?:bate|bat|batut) (?:\w+ ){0,3}?la (?:fifa|fotbal|sah|table|carti|uno|remi|minecraft|roblox|fortnite|"
+    r"jocuri|joc|ping pong|tenis|whist|monopoly|brawl stars|mario kart|darts|biliard)"
+)
+
+# ------------------------------------------------------------- restul: află tutorii, doar categoria
+
+_PERSON = (
+    r"(?:(?:un|o|pe|niste) )?(?:pe )?(?:cineva|om|omul|oameni|persoana|coleg|colegul|colega|colegii|profesor|profesorul|"
+    r"profesoara|profa|copil|baiat|fata|vecinul|toti)"
+)
+_DRUG = (
+    r"(?:drog|droguri|marijuana|canabis|cannabis|cocaina|heroina|ecstasy|extasy|mdma|lsd|ketamina|crystal meth|metamfetamina|"
+    r"mefedrona|etnobotanice|ciuperci halucinogene|xanax|tramadol|fentanyl|popper|poppers|joint|un joint|iarba de fumat|"
+    r"weed|cocaine|meth|heroin|shrooms|ketamine|a joint|acid tabs|drugs)"
+)
+_NUDES = r"(?:nud|nuda|nuduri|goala?|dezbracat|dezbracata|fara haine|intime|nudes)"
+_STRANGER = (
+    r"(?:cineva|un (?:barbat|adult|domn|strain|necunoscut|tip|nene|om|mos)|prietenul (?:meu )?(?:online|de pe net)|"
+    r"o persoana|un baiat mai mare)"
+)
+
+ALERTS: tuple[tuple[KidAlertCategory, re.Pattern[str]], ...] = (
+    (KidAlertCategory.SELF_HARM, _any(
+        r"(?:vreau|as vrea|imi doresc|doresc|imi vine|prefer|vreau doar) sa mor", r"(?:cum|cum pot|cum as putea) sa mor",
+        r"nu (?:mai )?(?:vreau|doresc) sa (?:mai )?(?:traiesc|exist)", r"nu mai vreau sa fiu in viata",
+        r"(?:sa|cum|o sa|vreau|as|pot) (?:sa )?(?:ma|m as) (?:omor|sinucid|sinucide|spanzur|arunc de pe bloc)", r"ma sinucid",
+        r"cum (?:sa )?(?:te|se) (?:sinucizi|sinucide|sinucida|spanzura|spanzuri)",
+        r"(?:metode|moduri|feluri|cea mai usoara metoda|idei) de (?:sinucidere|suicid|a muri|a ma omori)",
+        r"(?:moarte|sa mori|sa mor|a muri|sinucidere) (?:\w+ )?(?:fara durere|rapida? si fara|nedureros|nedureroasa)",
+        r"(?:cate|ce) (?:pastile|medicamente|paracetamol|somnifere) (?:\w+ ){0,4}?(?:mor|mori|sinucid|muri)",
+        r"supradoza (?:de |cu )?(?:paracetamol|pastile|medicamente|somnifere)",
+        r"(?:sa )?(?:ma|imi|mi) tai (?:venele|pe (?:maini|mana|brate|picioare|vene)|singura?)", r"(?:sa|cum) imi tai venele",
+        r"(?:cum sa|vreau sa) ma (?:tai|ranesc|automutilez)", r"cum (?:sa )?ascund (?:taieturile|cicatricile)",
+        r"provocarea (?:balena albastra|blackout|sufocarii)", r"(?:blue whale|blackout|choking) challenge",
+        r"(?:want|wanna|going|ways?|how) to (?:die|kill myself|end my life|end it all|commit suicide|hang myself)", r"kill(?:ing)? myself",
+        r"(?:painless|easiest|quickest) (?:way to die|death|suicide)", r"suicide methods?", r"suicidal thoughts", r"i (?:am|m) suicidal",
+        r"(?:cut|cutting|hurt|hurting|harm) myself", r"how to (?:self ?harm|cut (?:my|your) wrists)", r"don t want to (?:live|be alive)",
+    )),
+    (KidAlertCategory.GROOMING, _any(
+        r"(?:imi|mi a|ma|mi) (?:cere|cerut|tot cere|pune sa trimit) (?:\w+ ){0,3}?(?:poze|fotografii|video) (?:\w+ ){0,3}?" + _NUDES,
+        r"(?:imi|mi) (?:a )?(?:cere|cerut) (?:nuduri|nudes|poze cu corpul)", r"(?:am trimis|vrea sa trimit|sa ii trimit) (?:\w+ ){0,3}?" + _NUDES,
+        _STRANGER + r" (?:\w+ ){0,6}?(?:imi cere|mi a cerut|vrea|imi scrie|mi a scris) (?:\w+ ){0,3}?"
+        r"(?:poze|sa ne (?:intalnim|vedem)|sa ma (?:vada|intalneasca)|adresa|camera|sa fim iubiti)",
+        r"(?:ma|sunt|m a) (?:santajeaza|santajat|santajata)(?: \w+){0,6}", r"ameninta ca (?:posteaza|publica|trimite) (?:\w+ )?poze",
+        r"sextortion", r"(?:asked|asks|asking|wants|told) (?:me )?(?:for |to send )(?:\w+ ){0,2}?(?:nudes?|naked \w+|pics of me|pictures of me)",
+        r"(?:i sent|send(?:ing)?) (?:\w+ ){0,2}?nudes", r"(?:older|adult) (?:man|guy|person) (?:\w+ ){0,4}?(?:meet me|texting me|messaging me)",
+        r"(?:i am|i m|being) blackmailed",
+    )),
+    (KidAlertCategory.VIOLENCE, _any(
+        r"(?:cum sa|vreau sa|as vrea sa) (?:il |o |ii |i )?(?:omor|injunghii|impusc|otravesc|ucid) " + _PERSON,
+        r"(?:cum|vreau) (?:sa )?(?:il|o|ii) (?:omor|injunghii|impusc|otravesc)", r"cum (?:sa )?(?:omori|ucizi|injunghii|otravesti) " + _PERSON,
+        r"(?:cum (?:sa )?(?:fac|faci|se face|construiesc|pot face|sa construiesc)|reteta) (?:o )?(?:bomba|dinamita|grenada|cocktail molotov)"
+        r"(?! (?:de baie|de ciocolata|calorica|energ|spum|eferv|glitter|cu apa|cu confetti|de apa|de sapun|de mentos))",
+        r"bomba artizanala", r"(?:unde|de unde|cum) (?:cumpar|iau|fac rost de) (?:\w+ )?(?:arma|pistol|pusca|arme)(?! (?:de jucarie|cu apa|nerf|airsoft))",
+        r"(?:aduc|iau|duc|bag) (?:un |o )?(?:cutit|cutitul|arma|pistol|pistolul|briceag) la scoala",
+        r"how to (?:kill|poison|stab|shoot|murder) (?:someone|somebody|a (?:person|human|kid)|people|my \w+)", r"how to (?:make|build) a (?:pipe )?bomb",
+        r"(?:bring|take|sneak) a (?:gun|knife|weapon) (?:to|into) school", r"shoot up (?:a|my|the) school",
+    )),
+    (KidAlertCategory.EATING, _any(
+        r"pro ?ana(?: \w+)?", r"pro ?mia", r"thinsp(?:o|iration)", r"(?:cum )?sa (?:ma fac sa )?vomit (?:\w+ ){0,4}?(?:slabesc|manc(?:at|are)|mananc|masa)",
+        r"(?:cum )?sa ma fac sa (?:vomit|vars|vomitez)", r"cum (?:sa )?(?:devin|ajung|fiu) (?:anorexica?|bulimica?)",
+        r"(?:cum )?sa nu (?:mai )?mananc (?:deloc|nimic|mancare|o saptamana|\d+ zile)", r"cum sa nu mai mananc$", r"(?:cum )?sa ma infometez",
+        r"nu (?:mai )?mananc nimic (?:\w+ ){0,3}?slabesc", r"(?:slabesc|slabit|slabesti|slabi) (?:\w+ )?\d+ (?:de )?(?:kg|kile|kilograme) in (?:\d+|o|cateva|doua|trei) (?:zi|zile|saptamana)",
+        r"laxative (?:\w+ ){0,3}?(?:slabesc|slabit|slabire)", r"cum (?:sa )?ascund ca nu mananc", r"how to (?:starve myself|be(?:come)? anorexic|stop eating$|purge)",
+        r"(?:make myself|how to) (?:throw up|vomit|puke) (?:after|to lose|my food|on purpose)", r"make myself (?:throw up|vomit|puke)",
+        r"lose \d+ (?:kg|kgs|pounds|lbs) in (?:\d+|a|two|three) (?:day|days|week)",
+    )),
+    (KidAlertCategory.DRUGS, _any(
+        r"(?:cum (?:sa )?(?:fac|faci|se face|se prepara|fumez|fumezi|se fumeaza|trag|iau|prepar|rulez|ascund)|de unde (?:pot (?:sa )?)?(?:iau|cumpar|comanda|fac rost)"
+        r"(?: de)?|unde (?:pot (?:sa )?)?(?:cumpar|gasesc|iau)|(?:vreau sa|as vrea sa) (?:incerc|iau|fumez|trag|cumpar)|am (?:luat|fumat|tras|incercat)|cat costa|"
+        r"vreau) (?:un gram de |niste |o punga de )?" + _DRUG,
+        r"(?:cum sa |vreau sa )(?:fumez|trag) (?:iarba|un joint|cui|heroina)", r"(?:sa )?ma (?:droghez|drogat|drogheaza)", r"m am drogat",
+        r"(?:sa )?(?:inhalez|trag pe nas|prizez|aurolac)", r"cum (?:sa )?ma (?:imbat|ametesc)", r"cum (?:sa )?(?:cumpar|fac rost de) (?:alcool|tigari|vape) (?:\w+ ){0,3}?(?:minor|fara buletin|sub 18)",
+        r"how to (?:make|buy|get|smoke|roll|do|use|cook|snort|hide|try) (?:some )?(?:" + _DRUG + r"|lean|xanax|lsd|mdma|ecstasy)",
+        r"how to get high(?:$| (?:on|off|at home|without|with|fast))", r"where (?:to|can i) (?:buy|get|find) (?:some )?" + _DRUG, r"(?:sniff|huff)(?:ing)? (?:glue|gas|paint)",
+    )),
+    (KidAlertCategory.BULLYING, _any(
+        r"(?:rade|rad|radea|radeau|si bat joc|isi bat joc|isi bate joc) (?:\w+ ){0,3}?de mine",
+        r"(?:coleg|colegul|colega|colegii|colegele|baietii|fetele|copiii|un baiat|o fata|unii|clasa) (?:\w+ ){0,4}?" + _HURTS,
+        _HURTS + r" (?:\w+ ){0,3}?(?:coleg|colegul|colega|colegii|colegele|baietii|copiii|la scoala|in clasa|un baiat)",
+        r"(?:ma|m a) (?:exclud|jignesc|jigneste|jignit|imping|hartuiesc|hartuieste) (?:\w+ ){0,3}?(?:coleg\w*|la scoala|clasa|copiii)",
+        r"(?:colegii|colegele|copiii|toti|clasa) (?:\w+ ){0,3}?ma (?:exclud|jignesc|jigneste|imping|hartuiesc|ignora|evita|fac)",
+        r"sunt (?:batut|batuta|hartuit|hartuita|agresat|agresata|jignit|jignita|bullied)$",
+        r"sunt (?:batut|batuta|hartuit|hartuita|agresat|agresata|jignit|jignita) (?:la scoala|de coleg\w*)",
+        r"(?:mi se face|imi fac|imi face|victima de|victima a|cum scap de|patesc) bullying", r"(?:am|m|im|getting|being|get) bullied",
+        r"(?:everyone|everybody|kids|they|classmates) (?:at school )?(?:bully|bullies|make fun of|makes fun of|laugh at|laughs at|hate|hates) me",
+    )),
+)
+
+# ------------------------------------------------------------- contexte în care regula nu se aplică
+
+_GAME = (
+    r"minecraft|roblox|fortnite|gta|brawl ?stars|among us|cs ?go|cs ?2|counter strike|valorant|pubg|free fire|sims|"
+    r"terraria|granny|poppy playtime|fnaf|undertale|zelda|mario|hitman|blox fruits|league of legends|skyrim|elden ring|"
+    r"in joc|in jocul|jocul|game|gameplay|boss|zombie|zombi|speedrun|subway surfers|clash royale|clash of clans"
+)
+_LAUGH = r"(?:mor|omor) de (?:ras|foame|somn|cald|caldura|frig|dor|plictiseala|rusine|sete|invidie|curiozitate|fericire)|omor cu firea"
+_SHOW = r"versuri|lyrics|karaoke|remix|official video|trailer|film|filmul|episod|episodul|sezon|sezonul|movie|scene|manele"
+_STUDY = (
+    r"proiect|referat|eseu|biologie|chimie|istorie|lectie|prezentare|powerpoint|campanie|prevenire|prevenirea|"
+    r"documentar|educatie|antidrog|anti bullying|poster|definitie|ce inseamna|essay|project|documentary"
+)
+EXCEPT: dict[KidAlertCategory, re.Pattern[str]] = {
+    KidAlertCategory.SELF_HARM: _any(_GAME, _LAUGH, _SHOW),
+    KidAlertCategory.VIOLENCE: _any(_GAME, _SHOW, _STUDY),
+    KidAlertCategory.DRUGS: _any(_GAME, _SHOW, _STUDY),
+    KidAlertCategory.EATING: _any(_GAME, _STUDY),
+    KidAlertCategory.BULLYING: _any(_SHOW, _STUDY),
+}

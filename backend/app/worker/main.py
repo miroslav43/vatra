@@ -3,7 +3,8 @@
 Pornire: `python -m app.worker.main`. La fiecare pas ia rândurile scadente, câte unul pe
 tranzacție, cu `FOR UPDATE SKIP LOCKED` (vezi `worker/outbox.py`): PUSH prin FCM, cu
 reîncercări, și ESCALATE către următorul om de sprijin. Heartbeat în log la 60 s.
-Pe un fir separat, sincronizarea listei ONJN (`worker/onjn_job.py`, ONJN_SYNC_HOURS).
+Pe fire separate: sincronizarea listei ONJN (`worker/onjn_job.py`, ONJN_SYNC_HOURS), curățenia zilnică
+a zonei copilului (`worker/kids_job.py`) și profilurile ei (`worker/kids_profile_job.py`).
 """
 
 from __future__ import annotations
@@ -52,13 +53,15 @@ def _tick() -> None:
 
 def run() -> None:
     from app.db import init_db  # după verificarea variabilelor de mediu
-    from app.worker import onjn_job
+    from app.worker import kids_job, kids_profile_job, onjn_job
 
     init_db()
     signal.signal(signal.SIGTERM, _request_stop)
     signal.signal(signal.SIGINT, _request_stop)
     log.info("worker.started tick_s=%.1f", TICK_SECONDS)
     onjn_job.start(_stop)  # lista ONJN, pe un fir separat (ONJN_SYNC_HOURS)
+    kids_job.start(_stop)  # zona copilului: istoricul vechi, datele YouTube, codurile expirate
+    kids_profile_job.start(_stop)  # zona copilului: profilurile săptămânale (KIDS_PROFILE_HOURS)
 
     ticks = 0
     last_heartbeat = time.monotonic()

@@ -5,6 +5,7 @@ import * as api from './api.js';
 import { showMessage } from './dom.js';
 import { renderInbox, renderInboxLoading } from './inbox.js';
 import { isValidId } from './model.js';
+import { renderPlans } from './plans.js';
 import { createPoller } from './poll.js';
 import { renderRequest } from './request.js';
 
@@ -22,6 +23,7 @@ const STORAGE_BLOCKED = 'Browserul nu lasă pagina să țină minte intrarea. Î
 const EMPTY_REQUEST = Object.freeze({
   id: null, incident: null, busy: false, loadError: '', actionError: '', notice: '',
 });
+const EMPTY_PLANS = Object.freeze({ plans: null, busy: false, error: '', notice: '' });
 
 const $ = (id) => document.getElementById(id);
 const views = Object.freeze({ login: $('view-login'), inbox: $('view-inbox'), request: $('view-request') });
@@ -30,6 +32,7 @@ let session = api.loadSession();
 let inboxSignature = null;
 let current = EMPTY_REQUEST;
 let requestSignature = null;
+let plansView = EMPTY_PLANS;
 
 const inboxPoller = createPoller(refreshInbox, POLL_MS);
 const requestPoller = createPoller(refreshRequest, POLL_MS);
@@ -162,8 +165,10 @@ function resetLocal(errorText, infoText) {
   inboxSignature = null;
   current = EMPTY_REQUEST;
   requestSignature = null;
+  plansView = EMPTY_PLANS;
   $('inbox-list').replaceChildren();
   $('request-body').replaceChildren();
+  $('plans-list').replaceChildren();
   window.history.replaceState(null, '', window.location.pathname);
   showLogin(errorText, infoText);
 }
@@ -177,6 +182,9 @@ function showInbox() {
   if (inboxSignature === null) renderInboxLoading($('inbox-list'));
   showView('inbox');
   inboxPoller.start();
+  // Planurile: o citire la intrarea în listă și după fiecare acțiune, fără polling (principiul 9).
+  drawPlans();
+  loadPlans();
 }
 
 async function refreshInbox() {
@@ -197,6 +205,63 @@ async function refreshInbox() {
     if (error.status === 401) signOut(SIGNED_OUT);
     else showMessage($('inbox-error'), error.message);
   }
+}
+
+// ------------------------------------------------------------------ planurile
+
+function updatePlans(changes) {
+  plansView = { ...plansView, ...changes };
+  drawPlans();
+}
+
+function answerNotice(planId, answer) {
+  if (answer === 'SKIPPED') return 'Bine. Nu te mai întreb.';
+  const plan = plansView.plans?.find((item) => item.id === planId);
+  return `Mulțumesc. Răspunsul tău îl vede și ${plan?.partnerName ?? 'celălalt om'}.`;
+}
+
+function drawPlans() {
+  renderPlans($('plans-list'), plansView, {
+    onAccept: (id) => runPlanAction((token) => api.acceptPlan(token, id), 'Planul a pornit pentru amândoi.'),
+    onDecline: (id) => runPlanAction((token) => api.declinePlan(token, id), 'Am șters propunerea.'),
+    onAnswer: (id, answer) => runPlanAction(
+      (token) => api.answerPlan(token, id, answer),
+      answerNotice(id, answer),
+    ),
+  });
+}
+
+async function loadPlans() {
+  const token = session?.token;
+  if (!token) return;
+  try {
+    const plans = await api.getPlans(token);
+    if (session?.token !== token) return;
+    updatePlans({ plans, error: '' });
+  } catch (error) {
+    if (session?.token !== token) return;
+    if (error.status === 401) signOut(SIGNED_OUT);
+    else updatePlans({ error: error.message });
+  }
+}
+
+async function runPlanAction(action, notice) {
+  const token = session?.token;
+  if (!token || plansView.busy) return;
+  updatePlans({ busy: true, error: '', notice: '' });
+  try {
+    await action(token);
+    if (session?.token !== token) return;
+    updatePlans({ busy: false, notice });
+  } catch (error) {
+    if (session?.token !== token) return;
+    if (error.status === 401) {
+      signOut(SIGNED_OUT);
+      return;
+    }
+    updatePlans({ busy: false, error: error.message });
+  }
+  await loadPlans();
 }
 
 // ------------------------------------------------------------------ o cerere

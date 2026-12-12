@@ -26,6 +26,7 @@ import ro.vatra.app.onboarding.isCallProtectionReady
 import ro.vatra.core.Session
 import ro.vatra.sensors.call.CallListenService
 import ro.vatra.sensors.share.RomanianNames
+import ro.vatra.ui.plans.PlansHomeCard
 import ro.vatra.ui.theme.BigButton
 import ro.vatra.ui.theme.HelpNowButton
 import ro.vatra.ui.theme.MessageBox
@@ -103,9 +104,12 @@ fun ElderHomeScreen(nav: NavController) {
             micDenied -> MessageBox(NO_MIC_TEXT, MessageKind.ERROR)
         }
 
+        PlansHomeCard(nav)
+
         if (!protectionReady) SmallLink("Pornește protecția la apeluri", onClick = { showProtection = true })
         SmallLink("Oamenii mei de sprijin", onClick = { nav.navigate(Routes.helpers) })
         SmallLink("Familia mea", onClick = { nav.navigate(Routes.family) })
+        SmallLink("Planurile noastre", onClick = { nav.navigate(Routes.plans) })
         SmallLink("Ce se trimite despre mine", onClick = { nav.navigate(Routes.consents) })
         SmallLink("Jurnal", onClick = { nav.navigate(Routes.journal) })
     }

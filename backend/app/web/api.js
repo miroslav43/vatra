@@ -1,7 +1,7 @@
 // Cererile către API (aceleași rute ca aplicația Android) și tokenul păstrat în localStorage.
 
 import {
-  parseAccept, parseInbox, parseIncident, parseOk, parseState,
+  isPlanAnswer, parseAccept, parseInbox, parseIncident, parseOk, parsePlan, parsePlans, parseState,
 } from './model.js';
 
 const API = '/v1';
@@ -57,7 +57,8 @@ async function readJson(response) {
   }
 }
 
-async function send(method, path, token) {
+/** `body` (doar la POST) e un obiect cu valori fixe din cod; implicit `{}`. */
+async function send(method, path, token, body = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   const headers = { Accept: 'application/json' };
@@ -67,7 +68,7 @@ async function send(method, path, token) {
     const response = await fetch(API + path, {
       method,
       headers,
-      body: method === 'POST' ? '{}' : undefined,
+      body: method === 'POST' ? JSON.stringify(body) : undefined,
       signal: controller.signal,
       cache: 'no-store',
       credentials: 'omit',
@@ -118,4 +119,27 @@ export async function acceptIncident(token, incidentId) {
 
 export async function closeIncident(token, incidentId) {
   return parsed(parseState, await send('POST', `/incidents/${encodeURIComponent(incidentId)}/close`, token));
+}
+
+// ------------------------------------------------------- planul comun (`/me/plans`)
+
+const planPath = (planId, action) => `/me/plans/${encodeURIComponent(planId)}/${action}`;
+
+export async function getPlans(token) {
+  return parsed(parsePlans, await send('GET', '/me/plans', token));
+}
+
+export async function acceptPlan(token, planId) {
+  return parsed(parsePlan, await send('POST', planPath(planId, 'accept'), token));
+}
+
+/** „Nu acum”: propunerea se șterge, fără nicio urmă. */
+export async function declinePlan(token, planId) {
+  return parsed(parseOk, await send('POST', planPath(planId, 'decline'), token));
+}
+
+/** `answer`: HELPED, NOT_REALLY sau SKIPPED (verificat înainte să plece). */
+export async function answerPlan(token, planId, answer) {
+  if (!isPlanAnswer(answer)) throw new ApiError(0, BAD_RESPONSE);
+  return parsed(parsePlan, await send('POST', planPath(planId, 'answer'), token, { answer }));
 }

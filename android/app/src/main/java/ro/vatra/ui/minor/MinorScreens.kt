@@ -48,6 +48,7 @@ import ro.vatra.shield.ShieldStats
 import ro.vatra.shield.ShieldTexts
 import ro.vatra.ui.elder.HelpNowLauncher
 import ro.vatra.ui.family.loadFamily
+import ro.vatra.ui.plans.PlansHomeCard
 import ro.vatra.ui.theme.VatraDimens
 
 private const val TAG = "VatraMinor"
@@ -124,7 +125,9 @@ fun MinorHomeScreen(nav: NavController) {
         Text(ShieldTexts.blockedToday(blockedToday), style = MaterialTheme.typography.titleMedium)
         BigButton("Ajutor acum", onClick = { HelpNowLauncher.open(nav) })
         if (helpsSomeone) BigOutlinedButton("Cererile de ajutor", onClick = { nav.navigate(Routes.helperInbox) })
+        PlansHomeCard(nav)
         BigOutlinedButton("Familia mea", onClick = { nav.navigate(Routes.family) })
+        BigOutlinedButton("Planurile noastre", onClick = { nav.navigate(Routes.plans) })
         BigOutlinedButton("Oamenii mei de sprijin", onClick = { nav.navigate(Routes.helpers) })
         BigOutlinedButton("Jurnal", onClick = { nav.navigate(Routes.journal) })
         BigOutlinedButton("Ce se trimite despre mine", onClick = { nav.navigate(Routes.consents) })

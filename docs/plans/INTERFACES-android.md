@@ -37,6 +37,7 @@ adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk   # pe un s
 | `ro.vatra.core.push` | `VatraMessagingService.kt`, `Push.kt` | Stub FCM (WP-C1) și verificarea Firebase |
 | `ro.vatra.ui.{elder,helper,minor,journal,consents}` | câte un fișier pe ecran | Stub-uri de ecran |
 | `ro.vatra.ui.family` | `FamilyScreen.kt`, `InviteSection.kt`, `HelpersScreen.kt`, `HelpersEditor.kt`, `HelperCard.kt`, `FamilyData.kt` | „Familia mea” (membrii, invitațiile) și „Oamenii mei de sprijin” (alegere, ordine, acorduri, numere locale) |
+| `ro.vatra.ui.plans` | `PlansScreen.kt`, `PlanCards.kt`, `ProposePlan.kt`, `PlansHomeCard.kt`, `PlanTexts.kt`, `PlansData.kt` | „Planurile noastre” (coloana „Țintă”): lista pe stări, „Propune un plan”, întrebarea „A ajutat?” și cardul discret de pe ecranul principal |
 | `ro.vatra.ui.theme` | `Theme.kt`, `StubScreen.kt` | Tema (text mare, contrast mare), ecranul provizoriu |
 | `ro.vatra.sensors.share` | `ShareActivity.kt` | Stub, WP-D1 |
 | `ro.vatra.sensors.call` | `CallListenService.kt`, `VatraAccessibilityService.kt` | Stub-uri, WP-D2 |
@@ -95,6 +96,12 @@ interface VatraApi {                        // căi RELATIVE, fără „/” la 
     suspend fun classify(body: ClassifyRequest): ClassifyResponse
     suspend fun appeal(body: AppealRequest): AppealResponse
     suspend fun shieldStatus(body: ShieldStatusRequest): DecisionResponse
+    suspend fun plans(): List<PlanOut>                                     // GET me/plans
+    suspend fun proposePlan(body: PlanCreate): PlanOut                     // POST me/plans
+    suspend fun acceptPlan(planId: String, body: EmptyRequest = EmptyRequest()): PlanOut
+    suspend fun declinePlan(planId: String, body: EmptyRequest = EmptyRequest()): OkResponse
+    suspend fun endPlan(planId: String, body: EmptyRequest = EmptyRequest()): OkResponse
+    suspend fun answerPlan(planId: String, body: PlanAnswerRequest): PlanOut
 }
 
 object Net {
@@ -162,6 +169,7 @@ object Routes {
     const val minorHome = "minorHome";    const val block = "block/{domain}/{category}"
     const val journal = "journal";        const val consents = "consents"
     const val family = "family";          const val helpers = "helpers"
+    const val plans = "plans"
     fun request(incidentId: String): String
     fun block(domain: String, category: String): String   // category = Category.wire
     fun startFor(role: Role): String      // ELDER→elderHome, MINOR→minorHome, ADULT→helperInbox
@@ -185,6 +193,15 @@ Ecranele au nume exacte și stau fiecare în fișierul pachetului lui:
 | `ro.vatra.ui.consents.ConsentsScreen(nav: NavController)` | `ui/consents/ConsentsScreen.kt` | WP-C2 |
 | `ro.vatra.ui.family.FamilyScreen(nav: NavController)` | `ui/family/FamilyScreen.kt` | configurarea familiei |
 | `ro.vatra.ui.family.HelpersScreen(nav: NavController)` | `ui/family/HelpersScreen.kt` | configurarea familiei |
+| `ro.vatra.ui.plans.PlansScreen(nav: NavController)` | `ui/plans/PlansScreen.kt` | „Țintă”: planul comun |
+
+**Planul comun** (`Routes.plans = "plans"`, intrarea „Planurile noastre” în meniul fiecărui rol, lângă „Familia mea”):
+
+- **Contracte.** `PlanKind`, `PlanState`, `PlanAnswer` în `Contracts.kt`; `PlanCreate`, `PlanAnswerRequest`, `PlanOut`, `MAX_ACTIVE_PLANS`, `ENDED_PLANS_VISIBLE_DAYS` în `PlanContracts.kt`. Rutele `plans()`, `proposePlan()`, `acceptPlan()`, `declinePlan()`, `endPlan()` (întoarce `OkResponse`) și `answerPlan()` în `Api.kt`.
+- **Ecranul.** Ordinea: întrebările „A ajutat planul «…»?” („Da, a ajutat”, „Nu prea”, „Sar peste”, cu „Răspunsul tău îl vede și {partener}. Dacă sari peste, nu află nimeni și nu te mai întreb.”), „Propuneri primite” („Accept”, „Nu acum”), „Planuri pornite” („Încheie planul”, cu confirmare), „Propuse de mine” („Retrage propunerea”), „Încheiate în ultima lună”. Jos: „Propune un plan” (omul din `GET /me/family`, apoi tipul, apoi „Trimite propunerea”; `SHIELD_TALK` apare doar dacă unul dintre cei doi e minor).
+- **Textele** (`PlanTexts`) sunt la persoana întâi, pentru fiecare dintre cei doi, cu numele celuilalt: „Înainte să trimit bani sau să dau un cod, îl sun pe Andrei.” / „…o sun pe Bunica Maria.”, cu genul și genitivul din `RomanianNames`.
+- **Erorile** de la server (409 dublură, 5 active, 429 limita pe zi, 404 altă familie) se arată cu mesajul în română din `detail` (`PlansData.planCall`), nu cu mesajul generic din `NetErrors`.
+- **Cardul discret** (`PlansHomeCard`) pe ecranul bunicii, al omului de sprijin (inbox) și al minorului: apare doar dacă există o întrebare datorată sau o propunere primită („O întrebare scurtă despre planul cu Andrei.” / „Andrei îți propune un plan.”). Fără insigne și fără contoare. Lista se citește la `ON_RESUME`, fără polling și fără notificări (principiul 9).
 
 **Pornirea.** `MainActivity` citește `Session.token()`. Fără token deschide `Routes.rolePicker`, iar din etapa 1 deschide onboarding-ul (primul ecran: „Am un cod de invitație” sau „Creez o familie nouă”; cel care creează e `ADULT`). La finalul onboarding-ului: „Invită-ți familia” pentru cel care tocmai a creat familia și „Oamenii tăi de sprijin” pentru cine intră într-o familie fără legături, ambele opționale. „Familia mea” și „Oamenii mei de sprijin” sunt în meniul fiecărui rol. După `PUT /me/helpers` și la fiecare `GET /me/family`, legăturile din `Session` se actualizează (folosite de „Ajutor acum”, de „Cererile de ajutor” la minor și de numerele locale). Cu token deschide `Routes.startFor(Session.member().role)`. `OnboardingScreen.onDone` duce la ecranul rolului și golește stiva. `NavHost` primește deja `safeDrawingPadding()`, deci ecranele nu trebuie să trateze singure marginile.
 

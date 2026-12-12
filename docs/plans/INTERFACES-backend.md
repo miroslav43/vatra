@@ -193,6 +193,12 @@ Toate sub `/v1`, cu `Authorization: Bearer` în afară de `health` și `accept`.
 | `POST /shield/classify` | `ClassifyResponse` | gata | WP-A3 |
 | `POST /shield/appeals` | `AppealResponse` | gata | WP-A3 |
 | `POST /shield/status` | `DecisionResponse` | gata (doar `is_minor`) | WP-A3 |
+| `GET /me/plans` | `list[PlanOut]` | gata | „Țintă”: planul comun |
+| `POST /me/plans` | `PlanOut` (201) | gata | „Țintă”: planul comun |
+| `POST /me/plans/{id}/accept` | `PlanOut` | gata | „Țintă”: planul comun |
+| `POST /me/plans/{id}/decline` | `OkResponse` | gata | „Țintă”: planul comun |
+| `POST /me/plans/{id}/end` | `OkResponse` | gata | „Țintă”: planul comun |
+| `POST /me/plans/{id}/answer` | `PlanOut` | gata | „Țintă”: planul comun |
 
 Stub-urile au deja dependențele (`current_member`, `get_db`) și corpul validat cu modelul din contract: o cerere fără token primește 401, una cu corp greșit 422, abia apoi 501.
 
@@ -305,6 +311,24 @@ def list_changes(db, since: int) -> ShieldListsResponse
 - **Scutul** (WP-A3) cheamă `gate.submit(db, {"signal_id", "type": "SHIELD_STATUS", "subject_id", "active", "created_at"})` și face commit. `GateResult.recipients` conține adulții familiei. `signal_id` trebuie să respecte `[A-Za-z0-9_-]{1,80}` (de exemplu `new_id("sig")`).
 - **Infra**: `infra/secrets/` este montat read-only în `api` și `worker` și este în `.gitignore`. Containerele rulează ca uid 10001.
 - **Loguri**: doar identificatori și durate; `hide_parameters=True` scoate valorile SQL din erori.
+
+## Planul comun și „a ajutat?” (coloana „Țintă”)
+
+Angajamente între doi membri ai aceleiași familii, dintr-un catalog fix, cu o singură întrebare „A ajutat planul?” după `PLAN_QUESTION_DAYS` zile (env, implicit 7; în demo 0; în afara intervalului 0–365, procesul nu pornește). Codul: `app/db_plans.py`, `app/contracts_plans.py`, `app/config_plans.py`, `app/family/plans.py`, `plans_view.py`, `plan_quota.py`, `app/api/routes_plans.py`.
+
+- **Contracte.** În `contracts.py`: `PlanKind` (`CALL_BEFORE_PAYING`, `WEEKLY_CALL`, `CHECK_TOGETHER`, `SHIELD_TALK`), `PlanState` (`PROPOSED`, `ACTIVE`, `ENDED`), `PlanAnswer` (`HELPED`, `NOT_REALLY`, `SKIPPED`). În `contracts_plans.py`: `PlanCreate {partner_id, kind}`, `PlanAnswerRequest {answer}`, `PlanOut {id, kind, state, proposed_by_me, partner{id,display_name}, created_at, accepted_at?, ended_at?, ended_by_me?, question_due, my_answer?, partner_answer?}` (toate cu `extra="forbid"`), plus `MAX_ACTIVE_PLANS = 5`, `ENDED_PLANS_VISIBLE_DAYS = 30`, `MAX_ENDED_PLANS_LISTED = 50`, `MAX_PROPOSALS_PER_DAY = 10`, `MAX_PROPOSALS_PER_PARTNER_PER_DAY = 6`. Fără text liber: frazele planurilor sunt doar pe telefon și pe pagina web.
+- **Tabele noi.** `plans` (`id`, `family_id`, `proposer_id`, `partner_id`, `kind`, `state`, `created_at`, `accepted_at?`, `ended_at?`, `ended_by?`; index unic parțial pe (`least`, `greatest` din pereche, `kind`) cât `state <> 'ENDED'`); `plan_answers` (PK `plan_id`, `member_id`; `answer`, `answered_at`); `plan_proposal_quota` (PK `member_id`, `partner_id`, `day` UTC; `count`).
+- **`GET /me/plans`.** Doar planurile în care sunt participant: toate cele deschise (`PROPOSED` trimise sau primite, `ACTIVE`), apoi cel mult 50 de `ENDED` din ultimele 30 de zile. Istoricul nu poate împinge afară un plan deschis. `partner` este celălalt om; `question_due` e doar pentru mine.
+- **`POST /me/plans`.** 422 pentru mine însumi, pentru `SHIELD_TALK` fără niciun minor în pereche sau pentru câmpuri în plus/tip necunoscut; 404 pentru un id din altă familie sau inexistent (același mesaj, ca la `PUT /me/helpers`); 409 dacă perechea are deja un plan nefinalizat de același tip (în orice sens; indexul unic prinde și cererile simultane) sau dacă eu am deja 5 planuri `ACTIVE`; 429 peste 10 propuneri noi pe zi de la mine sau peste 6 către același om.
+- **`accept`.** Doar partenerul (cel care a propus primește 403), doar din `PROPOSED`; un plan deja `ACTIVE` se întoarce neschimbat, unul `ENDED` dă 409. 409 dacă unul dintre cei doi are deja 5 planuri `ACTIVE`. Blochează rândurile Member ale ambilor (FOR NO KEY UPDATE, în ordinea id-urilor), apoi planul.
+- **`decline`.** Doar partenerul, doar din `PROPOSED`. **Șterge** rândul: nicio stare de „refuzat” și nicio urmă (testul 11). La cel care a propus, planul doar dispare.
+- **`end`.** Oricare participant. Un plan `ACTIVE` devine `ENDED` (`ended_at`, `ended_by`), văzut de amândoi. O propunere (`PROPOSED`) se **șterge**, fie că o retrage cel care a propus, fie că o „încheie” partenerul. Deci `ENDED` există doar pentru planurile care au fost `ACTIVE`.
+- **`answer`.** Doar participanții, doar pe un plan `ACTIVE`, doar după `accepted_at + PLAN_QUESTION_DAYS` (altfel 409), o singură dată (al doilea răspuns: 409). Întrebarea nu se repetă și nu formează serii (principiul 9).
+- **Vizibilitatea răspunsurilor.** `HELPED` și `NOT_REALLY` apar la ambii (`my_answer`, `partner_answer`). `SKIPPED` nu se întoarce nimănui, nici celui care a sărit, deci `partner_answer: null` nu spune dacă celălalt a sărit sau încă nu a răspuns. După ce au răspuns amândoi, planul rămâne `ACTIVE`: cei doi decid singuri dacă îl încheie.
+- **Decizie de design: planurile nu trec prin poartă și nu intră în jurnal.** Jurnalul arată semnalele trimise automat *despre* cineva (principiul 10). Un plan nu e un astfel de semnal: fiecare acțiune (propun, accept, „Nu acum”, închei, răspund) e făcută direct și vizibil de omul respectiv, iar celălalt participant vede doar ce i-a fost arătat explicit. De aceea `family/plans.py` nu cheamă `gate.submit` și nu scrie `journal_entries`.
+- **Fără notificări push** pentru planuri (principiul 9): propunerile și întrebarea apar doar când omul deschide aplicația sau pagina web.
+- **Logurile** au doar id-uri și tipul planului: `plans.proposed plan_id kind proposer_id partner_id`, `plans.accepted`, `plans.ended … ended_by`, `plans.answered plan_id kind` (fără răspuns), `plans.proposal_removed plan_id kind` (fără cine și fără de ce, pentru refuz și retragere deopotrivă).
+- **Limita de propuneri.** Propunerile șterse nu mai sunt în `plans`, deci se numără separat în `plan_proposal_quota`: doar câte propuneri a făcut cel care propune, pe partener și pe zi (UTC), nu ce s-a întâmplat cu ele. Zilele trecute se șterg la următoarea propunere.
 
 ## Limite de încercări (429)
 

@@ -32,6 +32,7 @@ WEB_FILES = (
     "dom.js",
     "inbox.js",
     "model.js",
+    "plans.js",
     "poll.js",
     "request.js",
     "texts.js",

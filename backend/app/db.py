@@ -314,3 +314,7 @@ class DomainAppeal(Base):
     reason: Mapped[str] = mapped_column(String(APPEAL_REASON_LENGTH), default="")
     status: Mapped[str] = mapped_column(String(ENUM_LENGTH), default=AppealStatus.OPEN.value)
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+# Tabelele noi din coloana „Țintă”, fiecare în modulul lui (create_all și seed --reset le văd).
+from app import db_plans  # noqa: E402,F401

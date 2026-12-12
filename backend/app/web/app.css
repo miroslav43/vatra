@@ -208,6 +208,14 @@ input[type="text"]:focus { border-color: var(--calm); }
 .message.error { background: var(--danger-container); color: #5c0011; border: 1px solid var(--danger); }
 .message.ok { background: var(--safe-container); color: var(--safe-dark); border: 1px solid var(--safe); }
 
+/* ------------------------------------------------------------- planul comun */
+
+.card.plan { border-left-color: var(--calm); }
+.card.plan.question { background: var(--calm-container); }
+
+.button.quiet { background: transparent; color: var(--calm); text-decoration: underline; }
+.button.quiet:hover:not(:disabled) { background: var(--paper-muted); }
+
 /* ------------------------------------------------------------- ecrane late */
 
 @media (min-width: 40rem) {

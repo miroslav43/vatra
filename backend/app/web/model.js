@@ -68,6 +68,53 @@ export function parseOk(raw) {
   return true;
 }
 
+// ------------------------------------------------------- planul comun (contracts_plans.py: PlanOut)
+
+const PLAN_KINDS = new Set(['CALL_BEFORE_PAYING', 'WEEKLY_CALL', 'CHECK_TOGETHER', 'SHIELD_TALK']);
+const PLAN_STATES = new Set(['PROPOSED', 'ACTIVE', 'ENDED']);
+const PLAN_ANSWERS = new Set(['HELPED', 'NOT_REALLY', 'SKIPPED']);
+// „Sar peste” nu se arată nimănui: chiar dacă ar veni de la server, pagina nu îl afișează.
+const VISIBLE_ANSWERS = new Set(['HELPED', 'NOT_REALLY']);
+
+export function isPlanAnswer(value) {
+  return PLAN_ANSWERS.has(value);
+}
+
+function visibleAnswer(value) {
+  return VISIBLE_ANSWERS.has(value) ? value : null;
+}
+
+/** Un plan din `GET /me/plans` sau din răspunsul unei acțiuni. */
+export function parsePlan(raw) {
+  if (!raw || typeof raw !== 'object' || !isValidId(raw.id)
+      || !PLAN_KINDS.has(raw.kind) || !PLAN_STATES.has(raw.state)) {
+    throw new TypeError('plan');
+  }
+  return Object.freeze({
+    id: raw.id,
+    kind: raw.kind,
+    state: raw.state,
+    proposedByMe: raw.proposed_by_me === true,
+    partnerName: isText(raw.partner?.display_name) ? raw.partner.display_name : 'Cineva din familie',
+    acceptedAt: isText(raw.accepted_at, 64) ? raw.accepted_at : null,
+    questionDue: raw.question_due === true,
+    myAnswer: visibleAnswer(raw.my_answer),
+    partnerAnswer: visibleAnswer(raw.partner_answer),
+  });
+}
+
+/** `GET /me/plans`; un element cu altă formă se lasă deoparte, nu strică lista. */
+export function parsePlans(raw) {
+  if (!Array.isArray(raw)) throw new TypeError('plans');
+  return Object.freeze(raw.map((item) => {
+    try {
+      return parsePlan(item);
+    } catch {
+      return null;
+    }
+  }).filter(Boolean));
+}
+
 /** `POST /invites/{code}/accept`: doar ce păstrează pagina. */
 export function parseAccept(raw) {
   const member = raw?.member;

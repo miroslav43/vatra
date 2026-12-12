@@ -21,6 +21,14 @@ Fraudele telefonice („sunt de la bancă, mutați banii într-un cont sigur”,
 
 Plus **jurnalul de transparență**: fiecare vede ce semnal a plecat despre el, către cine, când și cu ce câmpuri, și poate opri oricând un tip de semnal.
 
+Și restul logicii din specificație:
+
+- **Familia se configurează din aplicație:** „Creez o familie nouă”, invitații cu cod (le face un adult), iar fiecare om își alege singur oamenii de sprijin, ordinea lor și dacă cererea pleacă automat la risc mare (`GET /me/family`, `PUT /me/helpers`, `POST /me/consents`). Scoaterea cuiva din listă îi revocă acordul și accesul la cererile vechi.
+- **Vatra Coordonator** alege omul de sprijin pentru o cerere de ajutor (și la escaladare) dintre candidații permiși de reguli, după cine a fost activ recent și cine are deja cereri deschise; modelul vede doar câmpurile semnalului și date despre candidați, fără conținut. Rezerva: primul după prioritate. „Ajutor acum” nu cheamă niciodată modelul.
+- **Corecția:** pe avertizarea din apel, „Îl cunosc, nu e fraudă” anulează constatările de până atunci; ce se spune după corecție e analizat din nou, normal.
+- **Agentul Conținut** trebuie să citeze din pagină; un verdict fără citat verificat nu blochează, ci dă avertizare și intră la verificare.
+- **Pagina web pentru omul de sprijin** (mai jos).
+
 ## Arhitectura
 
 ```text

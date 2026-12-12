@@ -318,3 +318,4 @@ class DomainAppeal(Base):
 
 # Tabelele noi din coloana „Țintă”, fiecare în modulul lui (create_all și seed --reset le văd).
 from app import db_plans  # noqa: E402,F401
+from app import db_dns  # noqa: E402,F401

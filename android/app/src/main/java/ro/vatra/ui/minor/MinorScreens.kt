@@ -126,6 +126,7 @@ fun MinorHomeScreen(nav: NavController) {
         BigButton("Ajutor acum", onClick = { HelpNowLauncher.open(nav) })
         if (helpsSomeone) BigOutlinedButton("Cererile de ajutor", onClick = { nav.navigate(Routes.helperInbox) })
         PlansHomeCard(nav)
+        BigOutlinedButton("Scutul și pe laptop", onClick = { nav.navigate(Routes.familyDns) })
         BigOutlinedButton("Familia mea", onClick = { nav.navigate(Routes.family) })
         BigOutlinedButton("Planurile noastre", onClick = { nav.navigate(Routes.plans) })
         BigOutlinedButton("Oamenii mei de sprijin", onClick = { nav.navigate(Routes.helpers) })

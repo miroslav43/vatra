@@ -11,10 +11,10 @@ import logging
 import re
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from app.api import EmptyRequest
+from app.api import EmptyRequest, dns_tokens
 from app.api.ratelimit import client_keys, family_creations, family_creations_alert, invite_failures
 from app.api.auth import current_device, current_member, issue_device_token
 from app.contracts import (
@@ -170,6 +170,12 @@ def logout_device(
     """„Ieși”: revocă doar dispozitivul din spatele tokenului; după asta tokenul primește 401."""
     device.revoked_at = utcnow()
     device.push_token = None
+    db.flush()
+    others = db.scalar(
+        select(func.count(Device.id)).where(Device.member_id == device.member_id, Device.revoked_at.is_(None))
+    )
+    if not others:
+        dns_tokens.revoke(db, device.member_id)  # ultimul dispozitiv: și adresa DNS de familie se oprește
     db.commit()
     log.info("device.logged_out device_id=%s", device.id)
     return OkResponse()

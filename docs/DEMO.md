@@ -116,6 +116,32 @@ Verificat cu curl, după `seed --reset`, cu `PLAN_QUESTION_DAYS=0` dacă nu scri
 | `seed --reset`, `gate_probe`, `eval.run_scenarios`, `./gradlew assembleDebug lintDebug` | 6/6 respinse; toate scenariile trec (9/9, 0/8, apelurile neschimbate); build reușit, lint „No issues found” |
 
 Neverificat: ecranul „Planurile noastre” și cardul de pe ecranul principal, pe emulator sau pe telefon.
+**DNS de familie (DoH, coloana „Țintă”).** Postgres 16 propriu, API pe 8224, `seed --reset`; cererile DoH construite cu dnspython (instalat doar în scratchpad, nu în backend). Upstream real: 9.9.9.9.
+
+| Ce | Rezultat |
+| --- | --- |
+| `POST/GET/DELETE /v1/shield/dns-token` (Andrei, apoi Ioana) | 201 `{url, created_at}` cu `https://cluj.solemtrix.ro/v1/dns/<43 de caractere>/dns-query`; `{active: true, created_at}`; `{active: false}` (și la a doua ștergere); fără Bearer 401 |
+| Token nou, apoi cererea cu cel vechi; token revocat | vechiul 404, noul 200; după `DELETE`, 404. În bază: rândul vechi cu `revoked_at`, doar HMAC-ul |
+| 10 `POST /shield/dns-token` simultane (Ioana) | toate 201, exact un token activ din 10 |
+| Domeniu din `onjn.txt`, GET (ID 4242) și POST (ID 0) | NXDOMAIN, același ID, întrebarea copiată, flag-urile `QR RD RA` |
+| Subdomeniu al unui domeniu blocat (`m.www.…` AAAA, `Deep.Sub.…` cu majuscule, `www.…`) | NXDOMAIN, întrebarea copiată exact (cu majusculele ei) |
+| `example.com` A și AAAA, GET și POST | răspunsul real de la upstream, cu ID-ul cerut |
+| `google.com` TXT fără EDNS | direct pe UDP vine trunchiat (TC, 0 răspunsuri); prin DoH 1.073 de octeți, 15 TXT, fără TC (reîncercarea pe TCP) |
+| Nume suspect necunoscut (`pokernews.com`), `LLM_ENABLED=false` | trece acum (TTL tăiat la 5 s); clasificarea din fundal rulează (`path=fallback action=ALLOW`), iar regula implicită nu se salvează în bază: nimic în `domain_verdicts`, a doua cerere trece la fel, fără o nouă clasificare |
+| Același nume cu modelul simulat (gambling 0,9, citat din pagină) | prima cerere trece (TTL 5 s), `www.` cerut imediat nu pornește a doua clasificare (mock: 1 apel); în bază `gambling 0.9 AI` cu expirare; cererea următoare și un subdomeniu: NXDOMAIN |
+| 17 cereri stricate: 5 octeți, corp gol, QR=1, opcode UPDATE, QDCOUNT=2 (a doua întrebare blocată), ANCOUNT=1, pointer în întrebare, etichetă trunchiată, fără QTYPE, nume > 255 de octeți, corp de 5.000 de octeți, `dns=` lipsă/gol/cu `/+`/de 5 caractere/de 6.000/stricat | 400 „Cererea DNS nu este validă.”; `text/plain` → 415; `dns=` cu `=` la final → 200. Nicio excepție în log |
+| Nume ciudate: `\x01.<blocat>`, `x.<blocat>` (punct într-o etichetă), `ex ample.com`; `_dmarc.example.com` TXT; rădăcina NS | NXDOMAIN (fără upstream, ca pe telefon); răspunsul real; răspunsul real |
+| Upstream care nu răspunde (`DNS_UPSTREAM=192.0.2.1`) sau port închis (`127.0.0.1`) | SERVFAIL în ~2,2 s; un domeniu blocat răspunde tot NXDOMAIN, fără upstream |
+| 80 de cereri reale (40 de domenii obișnuite, A și AAAA) | 80 NOERROR în 6 s (înainte de retrimiterea UDP după 0,7 s: 1 SERVFAIL din 50, la 2 s) |
+| 12 tokenuri greșite de pe aceeași adresă (`X-Real-IP`); IPv6 din același /64 | 10×404, apoi 429; un token valid de pe aceeași adresă trece (200); altă adresă 404; IPv6: 10×404, apoi 429 |
+| 1.250 de cereri pe un token valid, câte 20 deodată | 1.169×200 + 81×429 (cu cererile de dinainte, 1.200 într-un minut), 2,5 s |
+| `curl --doh-url http://127.0.0.1:8224/…` | curl 8.5 refuză DoH pe http („Protocol http not supported”), deci verificat prin nginx (rândul următor) |
+| nginx:alpine cu `cluj.solemtrix.ro.conf` (`nginx -t` trece și pe original), `proxy_pass` spre `host.docker.internal:8224` și un certificat de test pe 443 | `curl --doh-url https://cluj.solemtrix.ro:18443/v1/dns/<token>/dns-query --doh-insecure https://example.com` → 200; domeniu ONJN și subdomeniu → „Couldn't resolve host name”; jurnalul de acces scrie `"POST /v1/dns/***/dns-query"` și `"GET /v1/dns/***/dns-query"` (fără token, fără `?dns=`), `/v1/invites/***/accept` neschimbat; un `X-Real-IP` inventat e suprascris. Cu API-ul oprit (502), error_log nu are linia cererii DoH; la `/v1/invites/…` o are, cu tot cu cod (problemă mai veche, nereparată aici) |
+| Logurile API | acces uvicorn `"GET /v1/dns/***/dns-query HTTP/1.1"`; `dns.stats s=60 blocked=3 refused=2 forwarded=6 pending=2 servfail=1 bad_request=18 … avg_ms=183 max_ms=2006`; `dns.token_created`, `dns.token_revoked n=1`. Niciun token, domeniu sau `dns=` în niciun log (căutate toate cele folosite) |
+| `seed --reset`, `seed.gate_probe`, `eval.run_scenarios` (`LLM_ENABLED=false`) | `dns_tokens` golit; 6/6 respinse cu motivul corect; toate scenariile trec (9/9 fraude, 0/8 alarme false) |
+| Android: `./gradlew assembleDebug lintDebug` | build reușit, lint: „No issues found” |
+
+Neverificat: ecranul „Scutul și pe laptop” pe emulator sau telefon; Chrome, Edge și Firefox reale cu adresa (inclusiv dacă cer HTTP/2, care nu e pornit în config); certificatul real pe VM.
 
 ## B. De verificat cu telefoanele
 

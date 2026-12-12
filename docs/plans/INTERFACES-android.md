@@ -69,6 +69,7 @@ Sunt aceleași nume JSON (snake_case, prin `@SerialName`) și aceleași valori d
 - **REST:** `EmptyRequest` (corpul `{}`), `HealthResponse`, `PersonRef`, `MemberOut`, `FamilyOut`, `AcceptResponse`, `CreateFamilyRequest`, `CreateInviteRequest`, `InviteOut`, `PushTokenRequest`, `OkResponse`, `ConsentOut`, `ConsentUpdate`, `ConsentCreate`, `FamilyDetail`, `MyFamilyResponse`, `HelpersUpdate`, `JournalEntryOut`, `CheckRequest`, `CheckResponse`, `HelpRequest`, `HelpResponse`, `IncidentOut`, `InboxItem`, `StateResponse`, `ShieldListEntry`, `ShieldListsResponse`, `ClassifyRequest`, `ClassifyResponse`, `AppealRequest`, `AppealResponse`, `ShieldStatusRequest`, `DecisionResponse`.
   - Cererile își verifică limitele în `init`, la fel ca `Field(...)` din Python: o cerere greșită aruncă `IllegalArgumentException` înainte să plece ceva în rețea. Un text partajat se taie înainte: `text.take(CHECK_TEXT_MAX_LENGTH)`.
   - Datele calendaristice (`created_at`, `expires_at`…) sunt `String`, ISO-8601, exact cum le trimite serverul.
+- **DNS-ul de familie** (`core/model/DnsContracts.kt`, oglinda `contracts_dns.py`): `DnsTokenCreated(url, createdAt)`, `DnsTokenStatus(active, createdAt?)`.
 - **WebSocket:** `sealed interface WsClientMessage` (`WsCallStarted`, `WsAppForeground`, `WsCallEnded`, `WsListen`, `WsSegment`) și `sealed interface WsServerMessage` (`WsWarning`, `WsHelpOffer`, `WsHelpSent`). Valorile pentru `type` sunt în `WsTypes`.
 
 ### Rețeaua (`ro.vatra.core.net`)
@@ -102,6 +103,9 @@ interface VatraApi {                        // căi RELATIVE, fără „/” la 
     suspend fun declinePlan(planId: String, body: EmptyRequest = EmptyRequest()): OkResponse
     suspend fun endPlan(planId: String, body: EmptyRequest = EmptyRequest()): OkResponse
     suspend fun answerPlan(planId: String, body: PlanAnswerRequest): PlanOut
+    suspend fun createDnsToken(body: EmptyRequest = EmptyRequest()): DnsTokenCreated   // POST shield/dns-token
+    suspend fun dnsTokenStatus(): DnsTokenStatus                                         // GET shield/dns-token
+    suspend fun deleteDnsToken(): DnsTokenStatus                                         // DELETE shield/dns-token
 }
 
 object Net {
@@ -170,6 +174,7 @@ object Routes {
     const val journal = "journal";        const val consents = "consents"
     const val family = "family";          const val helpers = "helpers"
     const val plans = "plans"
+    const val familyDns = "familyDns"
     fun request(incidentId: String): String
     fun block(domain: String, category: String): String   // category = Category.wire
     fun startFor(role: Role): String      // ELDER→elderHome, MINOR→minorHome, ADULT→helperInbox
@@ -202,6 +207,12 @@ Ecranele au nume exacte și stau fiecare în fișierul pachetului lui:
 - **Textele** (`PlanTexts`) sunt la persoana întâi, pentru fiecare dintre cei doi, cu numele celuilalt: „Înainte să trimit bani sau să dau un cod, îl sun pe Andrei.” / „…o sun pe Bunica Maria.”, cu genul și genitivul din `RomanianNames`.
 - **Erorile** de la server (409 dublură, 5 active, 429 limita pe zi, 404 altă familie) se arată cu mesajul în română din `detail` (`PlansData.planCall`), nu cu mesajul generic din `NetErrors`.
 - **Cardul discret** (`PlansHomeCard`) pe ecranul bunicii, al omului de sprijin (inbox) și al minorului: apare doar dacă există o întrebare datorată sau o propunere primită („O întrebare scurtă despre planul cu Andrei.” / „Andrei îți propune un plan.”). Fără insigne și fără contoare. Lista se citește la `ON_RESUME`, fără polling și fără notificări (principiul 9).
+| `ro.vatra.ui.dns.FamilyDnsScreen(nav: NavController)` | `ui/dns/FamilyDnsScreen.kt` (+ `FamilyDnsParts.kt`) | DNS de familie |
+
+**„Scutul și pe laptop”** (`Routes.familyDns`): butonul „Scutul și pe laptop” pe ecranul minorului și legătura „Scutul pe laptopul meu” în meniul adultului (`HelperInboxScreen`; o vede și minorul care ajută pe cineva). Ecranul: ce face (2–3 propoziții, după rol), limita spusă deschis („Pe laptop, familia nu primește starea «protecția s-a oprit»…”), apoi după `GET /shield/dns-token`:
+- fără adresă: „Creează adresa” → URL-ul (monospace, selectabil), „Copiază adresa” (clipboard marcat sensibil pe Android 13+), „Trimite adresa” (`ACTION_SEND`, cu `ShareActivity` exclusă, ca la „Trimite codul”), pașii scurți pentru Chrome/Edge și Firefox, „Oprește adresa”;
+- cu adresă pornită: data creării, „Fă o adresă nouă” și „Oprește adresa”, fiecare cu confirmare (browserele cu adresa veche nu mai deschid site-uri până nu o scoți sau nu o înlocuiești).
+URL-ul stă doar în memoria ecranului (`remember`, nu `rememberSaveable`), nu se salvează și nu se loghează. Fără permisiuni noi.
 
 **Pornirea.** `MainActivity` citește `Session.token()`. Fără token deschide `Routes.rolePicker`, iar din etapa 1 deschide onboarding-ul (primul ecran: „Am un cod de invitație” sau „Creez o familie nouă”; cel care creează e `ADULT`). La finalul onboarding-ului: „Invită-ți familia” pentru cel care tocmai a creat familia și „Oamenii tăi de sprijin” pentru cine intră într-o familie fără legături, ambele opționale. „Familia mea” și „Oamenii mei de sprijin” sunt în meniul fiecărui rol. După `PUT /me/helpers` și la fiecare `GET /me/family`, legăturile din `Session` se actualizează (folosite de „Ajutor acum”, de „Cererile de ajutor” la minor și de numerele locale). Cu token deschide `Routes.startFor(Session.member().role)`. `OnboardingScreen.onDone` duce la ecranul rolului și golește stiva. `NavHost` primește deja `safeDrawingPadding()`, deci ecranele nu trebuie să trateze singure marginile.
 

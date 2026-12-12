@@ -1,8 +1,12 @@
 // Răspunsurile serverului, verificate înainte de afișare (contracts.py: InboxItem, IncidentOut,
-// AcceptResponse). Ce nu are forma așteptată se aruncă; nimic nu se afișează altfel decât ca text.
+// AcceptResponse; contracts_signals.py: TalkedResponse). Ce nu are forma așteptată se aruncă; nimic nu se afișează altfel decât ca text.
 
-const KINDS = new Set(['HELP_REQUEST', 'HELP_NOW', 'SHIELD_STATUS']);
+const KINDS = new Set(['HELP_REQUEST', 'HELP_NOW', 'SHIELD_STATUS', 'PROPOSAL', 'ALL_GOOD']);
+// PROPOSAL și ALL_GOOD nu au incident: se recunosc după `signal_id`.
+const SIGNAL_KINDS = new Set(['PROPOSAL', 'ALL_GOOD']);
+const PROPOSAL_KINDS = new Set(['CALL_ME']);
 const STATES = new Set(['HELP_REQUESTED', 'ACCEPTED', 'CLOSED']);
+const MAX_COUNT = 10000;
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,80}$/;
 const MAX_NAME = 200;
 
@@ -18,22 +22,41 @@ export function isValidId(value) {
   return typeof value === 'string' && ID_PATTERN.test(value);
 }
 
+/** Un număr din rezumatul ALL_GOOD (întreg, 0–10000), altfel null. */
+function count(value) {
+  return Number.isInteger(value) && value >= 0 && value <= MAX_COUNT ? value : null;
+}
+
 /** Un element din `GET /inbox`, sau null dacă nu are forma din contract. */
 export function parseInboxItem(raw) {
   if (!raw || typeof raw !== 'object' || !KINDS.has(raw.kind)) return null;
   if (!isText(raw.subject_name) || !isText(raw.created_at, 64)) return null;
   const isShield = raw.kind === 'SHIELD_STATUS';
-  if (!isShield && !isValidId(raw.incident_id)) return null;
+  const isSignal = SIGNAL_KINDS.has(raw.kind);
+  if (isSignal && !isValidId(raw.signal_id)) return null;
+  if (!isShield && !isSignal && !isValidId(raw.incident_id)) return null;
   return Object.freeze({
     kind: raw.kind,
-    incidentId: isShield ? null : raw.incident_id,
+    incidentId: isShield || isSignal ? null : raw.incident_id,
+    signalId: isSignal ? raw.signal_id : null,
     subjectName: raw.subject_name,
     situation: optionalText(raw.situation),
     urgency: optionalText(raw.urgency),
     active: typeof raw.active === 'boolean' ? raw.active : null,
     state: STATES.has(raw.state) ? raw.state : null,
+    proposalKind: PROPOSAL_KINDS.has(raw.proposal_kind) ? raw.proposal_kind : null,
+    periodDays: count(raw.period_days),
+    messagesChecked: count(raw.messages_checked),
+    warnings: count(raw.warnings),
+    helpRequests: count(raw.help_requests),
     createdAt: raw.created_at,
   });
+}
+
+/** `POST /signals/{id}/talked`: starea livrării (ACKNOWLEDGED). */
+export function parseTalked(raw) {
+  if (raw?.delivery_status !== 'ACKNOWLEDGED') throw new TypeError('talked');
+  return raw.delivery_status;
 }
 
 export function parseInbox(raw) {

@@ -1,7 +1,7 @@
 // Cererile către API (aceleași rute ca aplicația Android) și tokenul păstrat în localStorage.
 
 import {
-  parseAccept, parseInbox, parseIncident, parseOk, parseState,
+  parseAccept, parseInbox, parseIncident, parseOk, parseState, parseTalked,
 } from './model.js';
 
 const API = '/v1';
@@ -118,4 +118,9 @@ export async function acceptIncident(token, incidentId) {
 
 export async function closeIncident(token, incidentId) {
   return parsed(parseState, await send('POST', `/incidents/${encodeURIComponent(incidentId)}/close`, token));
+}
+
+/** „Am vorbit” pe o propunere PROPOSAL: livrarea devine ACKNOWLEDGED, iar propunerea dispare. */
+export async function confirmTalked(token, signalId) {
+  return parsed(parseTalked, await send('POST', `/signals/${encodeURIComponent(signalId)}/talked`, token));
 }

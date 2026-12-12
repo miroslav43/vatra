@@ -86,6 +86,38 @@ export function shieldText(subjectName, active) {
   return `Scutul ${genitive(subjectName)}: ${status}`;
 }
 
+/** PROPOSAL: „Bunica Maria ar vrea să vorbiți”. */
+export function proposalHeadline(subjectName) {
+  return `${subjectName} ar vrea să vorbiți`;
+}
+
+/** Numărul cu substantivul potrivit: 0 → „nicio…”, 1 → „o…”, 2–19 → „3 …”, 20+ → „20 de …”. */
+function counted(value, forms) {
+  if (value === 0) return forms.none;
+  if (value === 1) return forms.one;
+  const lastTwo = value % 100;
+  return lastTwo === 0 || lastTwo >= 20 ? `${value} de ${forms.many}` : `${value} ${forms.many}`;
+}
+
+const MESSAGES = Object.freeze({ none: 'niciun mesaj verificat', one: 'un mesaj verificat', many: 'mesaje verificate' });
+const WARNINGS = Object.freeze({ none: 'nicio avertizare', one: 'o avertizare', many: 'avertizări' });
+const HELP_REQUESTS = Object.freeze({
+  none: 'nicio cerere de ajutor', one: 'o cerere de ajutor', many: 'cereri de ajutor',
+});
+
+/** ALL_GOOD: „Săptămâna bunicii Maria: 3 mesaje verificate, nicio avertizare, nicio cerere de ajutor”. */
+export function allGoodText(subjectName, item) {
+  const days = item.periodDays ?? 7;
+  const owner = genitive(subjectName);
+  const period = days === 7 ? `Săptămâna ${owner}` : days === 1 ? `Ziua ${owner}` : `Ultimele ${days} zile ale ${owner}`;
+  const parts = [
+    counted(item.messagesChecked ?? 0, MESSAGES),
+    counted(item.warnings ?? 0, WARNINGS),
+    counted(item.helpRequests ?? 0, HELP_REQUESTS),
+  ];
+  return `${period}: ${parts.join(', ')}`;
+}
+
 /** Pagina nu știe numărul: apelul pleacă de pe telefon. */
 export function callFromPhone(subjectName) {
   const feminine = isFeminine(subjectName);

@@ -137,6 +137,17 @@ Instalarea pentru părinți: [pe televizor](docs/INSTALARE-TV.md) și [în Chrom
 
 `app/google-services.json` (Firebase) nu e în repo: fără el aplicația merge, iar inbox-ul se reîmprospătează cât e deschis. Detaliile sunt în [`docs/plans/INTERFACES-android.md`](docs/plans/INTERFACES-android.md).
 
+**iPhone, pentru demo** ([`expo-ios/`](expo-ios/README.md)): un client Expo care rulează în aplicația Expo Go, fără cont Apple plătit și fără Mac, pe serverul `cluj.solemtrix.ro`.
+
+- Cu un cod de om de sprijin vede cererile, cu notificare locală și vibrație, și le preia sau le închide.
+- Cu codul bunicii are „Ajutor acum” (cu coadă fără rețea și SMS), „Verifică un mesaj” (pe server sau doar pe telefon, cu aceleași reguli) și jurnalul.
+
+```bash
+cd expo-ios && npm install && npx expo start   # pe iPhone: Expo Go, în același cont Expo
+```
+
+Fără push, cererile vin doar cât aplicația e deschisă, iar laptopul cu `npx expo start` rămâne pornit.
+
 ## Ce este simulat, spus deschis
 
 - **Transcrierea apelului:** în modul `STT_PROVIDER=fake`, serverul redă un scenariu scris (`backend/seed/scenarios/calls/`) cu timpii reali. Transcrierea reală locală, fără cheie (`STT_PROVIDER=whisper_local`, faster-whisper), a rulat pe scenariile citite de o voce sintetizată: frauda bancară e prinsă la ~2 s după „cont sigur”, apelul legitim nu dă nimic. Speechmatics și AssemblyAI (în flux) sunt scrise în spatele aceleiași interfețe, dar fără cheie n-au rulat. Pe un apel adevărat, pus pe difuzor, nimic n-a rulat încă.

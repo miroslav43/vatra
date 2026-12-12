@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 
 from app.contracts import GateDecision, Situation, SignalType, Urgency
 from app.db import Signal, utcnow
-from app.family.availability_store import order_by_availability
+from app.family.availability_store import preferred_candidates
 from app.family.coordinator import SignalBrief, coordinate
 from app.family.records import signal_id_for
 from app.gate.candidates import allowed_candidates, confirm_choice
@@ -84,8 +84,8 @@ def request_help(
         allowed = allowed_candidates(ctx, signal_for, now, auto=auto)
         if grant.recipient_id in allowed:
             brief = SignalBrief(SignalType.HELP_REQUEST.value, situation_value, Urgency.HIGH.value)
-            # întâi cei disponibili acum, apoi cei în ore de liniște (fiecare grup după prioritate)
-            ordered = order_by_availability(db, tuple(allowed), now)
+            # doar cei disponibili acum, dacă există (după prioritate); altfel toți
+            ordered = preferred_candidates(db, tuple(allowed), now)
             chosen = coordinate(db, subject_id, brief, ordered, now=now)
             # modelul poate dura: blocăm și reverificăm consimțământul celui ales înainte de submit
             confirmed = confirm_choice(db, subject_id, chosen, signal_for, auto=auto)

@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.contracts import GateDecision, IncidentState, SignalType
 from app.db import Incident, Signal, utcnow
-from app.family.availability_store import order_by_availability
+from app.family.availability_store import preferred_candidates
 from app.family.coordinator import SignalBrief, coordinate
 from app.family.deliveries import add_deliveries, all_recipients
 from app.family.helpers import names_in_order
@@ -54,8 +54,8 @@ def escalate(db: Session, incident_id: str, now: datetime | None = None) -> Gate
         return None
 
     brief = SignalBrief(signal.type, signal.situation, signal.urgency)
-    # aceeași ordine ca la cererea nouă: întâi cei disponibili acum, apoi cei în ore de liniște
-    ordered = order_by_availability(db, tuple(allowed), now)
+    # ca la cererea nouă: doar cei disponibili acum, dacă există; altfel toți
+    ordered = preferred_candidates(db, tuple(allowed), now)
     chosen = coordinate(db, signal.subject_id, brief, ordered, now=now)
     # modelul poate dura: consimțământul celui ales se blochează și se reevaluează acum
     confirmed = confirm_choice(

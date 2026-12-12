@@ -532,9 +532,10 @@ def member_time_zone(db, member_id) -> str
 ### Abateri (disponibilitate și export)
 
 - Separatorul CSV e `;`, nu `,`: Excel cu setări regionale românești deschide direct coloanele.
-- `confirm_choice` (neatins): dacă alesul își pierde acordul cât lucrează modelul, rezerva e primul după
-  prioritate dintre cei rămași, nu după disponibilitate.
-- Disponibilitatea e o ordine, nu o excludere: cu modelul pornit, „available” e un criteriu în prompt;
-  modelul poate alege și pe cineva aflat în ore de liniște, dacă e singurul potrivit.
+- Coordonatorul alege doar dintre candidații disponibili acum, dacă există cel puțin unul
+  (`availability_store.preferred_candidates`, cum cere specificația: „candidații dați de reguli … disponibilitate”);
+  dacă toți sunt în ore de liniște, alege dintre toți, ca cererea să ajungă la cineva. Escaladarea, la fel.
+- `confirm_choice`: dacă alesul își pierde acordul cât lucrează modelul, rezerva e primul disponibil acum
+  dintre cei rămași (apoi după prioritate).
 - Erorile 422 structurale de la Pydantic (câmp în plus, tip greșit) rămân în engleză; cele de domeniu
   (fus, ore) sunt în română.

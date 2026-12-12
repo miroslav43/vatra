@@ -99,6 +99,16 @@ def order_by_availability(db: Session, candidate_ids: Iterable[str], now: dateti
     return ordered
 
 
+def preferred_candidates(db: Session, candidate_ids: Iterable[str], now: datetime) -> tuple[str, ...]:
+    """Dintre cine poate alege Coordonatorul (spec: candidații dați de reguli, inclusiv
+    disponibilitatea): cei disponibili acum, dacă există cel puțin unul; altfel toți, ca cererea
+    să ajungă oricum la cineva. Ordinea e cea din `order_by_availability`."""
+    ordered = order_by_availability(db, candidate_ids, now)
+    settings = load_settings(db, ordered)
+    available = tuple(i for i in ordered if i not in settings or is_available(settings[i], now))
+    return available or ordered
+
+
 def quiet_push_times(db: Session, member_ids: Iterable[str], now: datetime) -> dict[str, datetime]:
     """Pentru cei aflați acum în ore de liniște: când se termină (acolo se mută notificarea)."""
     settings = load_settings(db, member_ids)

@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session
 
 from app.contracts import GateDecision, SignalType
 from app.db import ConsentGrant, utcnow
+from app.family.availability_store import order_by_availability
 from app.family.coordinator import choose_helper
 from app.gate.context import GateContext, GrantInfo, load_context
 from app.gate.evaluate import Evaluation, evaluate
@@ -103,7 +104,8 @@ def confirm_choice(
         if not allowed:
             log.info("gate.coordinator_recheck chosen=%s now=none", chosen)
             return None
-        helper_id = choose_helper(tuple(allowed))  # fără model: regula, primul după prioritate
+        # fără model: regula, primul disponibil acum (apoi după prioritate)
+        helper_id = choose_helper(order_by_availability(db, tuple(allowed), now))
 
 
 def _evaluate_one(

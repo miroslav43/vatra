@@ -5,9 +5,11 @@ despre cineva trimis automat, deci nu trece prin poartă și nu intră în jurna
 (principiul 9): propunerea și întrebarea apar doar când omul deschide aplicația.
 
 Testul 11: „Nu acum” ȘTERGE propunerea; nu rămâne nicio stare de „refuzat”, iar cel care a propus
-doar nu o mai vede. Logurile au doar id-uri și tipul planului (nici răspunsul).
+doar nu o mai vede. La fel `end` pe o propunere (retragere sau refuz): rândul se șterge, deci
+ENDED există doar pentru planurile care au fost ACTIVE. Logurile au doar id-uri și tipul planului
+(nici răspunsul, nici cine a șters o propunere). Propunerile noi au o limită pe zi (`plan_quota`).
 
-Erorile sunt `FamilyError` (403/404/409/422) cu mesaje în română. Funcțiile nu fac commit.
+Erorile sunt `FamilyError` (403/404/409/422/429) cu mesaje în română. Funcțiile nu fac commit.
 Blocări: Member (FOR NO KEY UPDATE, în ordinea id-urilor) → plans → plan_answers.
 """
 
@@ -28,6 +30,7 @@ from app.contracts_plans import MAX_ACTIVE_PLANS, PlanCreate
 from app.db import ID_LENGTH, Member, new_id
 from app.db_plans import Plan, PlanAnswerRecord
 from app.family import errors
+from app.family.plan_quota import check_quota, record_proposal
 from app.family.plans_view import is_question_open
 
 log = logging.getLogger(__name__)
@@ -44,7 +47,6 @@ _ONLY_PARTNER_ACCEPTS = "Planul l-ai propus tu: îl poate accepta doar celălalt
 _ONLY_PARTNER_DECLINES = "Propunerea ta o poți retrage cu „Retrage propunerea”."
 _NOT_WAITING = "Planul nu mai așteaptă un răspuns."
 _ALREADY_ENDED = "Planul s-a încheiat deja."
-_USE_DECLINE = "La o propunere primită alege „Nu acum”."
 _NOT_ACTIVE = "Întrebarea se pune doar pentru un plan pornit."
 _ALREADY_ANSWERED = "Ai răspuns deja. Întrebarea se pune o singură dată."
 
@@ -65,6 +67,7 @@ def propose(db: Session, member: Member, body: PlanCreate, now: datetime) -> Pla
         raise errors.conflict(_TOO_MANY_TO_PROPOSE)
     if _open_plan_exists(db, member.id, partner.id, body.kind):
         raise errors.conflict(_DUPLICATE)
+    check_quota(db, member.id, partner.id, now)
     plan = Plan(
         id=new_id("pln"),
         family_id=member.family_id,
@@ -80,6 +83,7 @@ def propose(db: Session, member: Member, body: PlanCreate, now: datetime) -> Pla
             db.flush()
     except IntegrityError:
         raise errors.conflict(_DUPLICATE) from None
+    record_proposal(db, member.id, partner.id, now)
     log.info(
         "plans.proposed plan_id=%s kind=%s proposer_id=%s partner_id=%s",
         plan.id, plan.kind, plan.proposer_id, plan.partner_id,
@@ -116,30 +120,26 @@ def decline(db: Session, member: Member, plan_id: str) -> None:
         raise errors.forbidden(_ONLY_PARTNER_DECLINES)
     if plan.state != PlanState.PROPOSED.value:
         raise errors.conflict(_NOT_WAITING)
-    kind = plan.kind
-    db.delete(plan)
-    db.flush()
-    # fără id-urile membrilor: logul nu spune cine a refuzat
-    log.info("plans.declined plan_id=%s kind=%s", plan_id, kind)
+    _remove_proposal(db, plan)
 
 
-def end(db: Session, member: Member, plan_id: str, now: datetime) -> Plan:
-    """Oricare participant încheie un plan ACTIVE; cel care a propus își poate retrage propunerea.
+def end(db: Session, member: Member, plan_id: str, now: datetime) -> None:
+    """Oricare participant: un plan ACTIVE devine ENDED; o propunere se ȘTERGE.
 
-    Partenerul nu „încheie” o propunere primită: aceea ar fi un refuz cu numele lui pe el (testul 11),
-    așa că primește 409 și folosește „Nu acum”, care nu lasă nicio urmă.
+    Pe o propunere, `end` e retragerea (de la cel care a propus) sau refuzul (de la partener); în
+    ambele cazuri rândul dispare, ca la „Nu acum”, fără nicio stare și fără nicio urmă (testul 11).
     """
     plan = _participant_plan(db, member, plan_id, lock=True)
     if plan.state == PlanState.ENDED.value:
-        return plan
-    if plan.state == PlanState.PROPOSED.value and plan.partner_id == member.id:
-        raise errors.conflict(_USE_DECLINE)
+        return
+    if plan.state == PlanState.PROPOSED.value:
+        _remove_proposal(db, plan)
+        return
     plan.state = PlanState.ENDED.value
     plan.ended_at = now
     plan.ended_by = member.id
     db.flush()
     log.info("plans.ended plan_id=%s kind=%s ended_by=%s", plan.id, plan.kind, member.id)
-    return plan
 
 
 def answer(db: Session, member: Member, plan_id: str, value: PlanAnswer, now: datetime) -> Plan:
@@ -163,6 +163,14 @@ def answer(db: Session, member: Member, plan_id: str, value: PlanAnswer, now: da
 
 
 # ------------------------------------------------------------------ ajutoare
+
+
+def _remove_proposal(db: Session, plan: Plan) -> None:
+    """Șterge o propunere (refuzată sau retrasă). Logul nu spune cine și nici de ce."""
+    plan_id, kind = plan.id, plan.kind
+    db.delete(plan)
+    db.flush()
+    log.info("plans.proposal_removed plan_id=%s kind=%s", plan_id, kind)
 
 
 def _participant_plan(db: Session, member: Member, plan_id: str, *, lock: bool = False) -> Plan:

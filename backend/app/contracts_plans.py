@@ -14,8 +14,12 @@ from app.contracts import MEMBER_ID_MAX_LENGTH, Model, PersonRef, PlanAnswer, Pl
 
 # Câte planuri ACTIVE poate avea un om în același timp.
 MAX_ACTIVE_PLANS = 5
-# Cât timp se mai văd planurile încheiate în `GET /me/plans`.
+# Cât timp se mai văd planurile încheiate în `GET /me/plans`, și cel mult câte.
 ENDED_PLANS_VISIBLE_DAYS = 30
+MAX_ENDED_PLANS_LISTED = 50
+# Propuneri noi pe zi (UTC) de la un om, în total și către același partener; peste ele, 429.
+MAX_PROPOSALS_PER_DAY = 10
+MAX_PROPOSALS_PER_PARTNER_PER_DAY = 6
 
 
 class PlanCreate(Model):

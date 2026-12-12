@@ -9,9 +9,9 @@ fără text liber. Nu e un semnal: nu trece prin poartă și nu intră în jurna
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import ForeignKey, Index, String, func
+from sqlalchemy import Date, ForeignKey, Index, Integer, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.contracts import PlanState
@@ -19,7 +19,8 @@ from app.db import ENUM_LENGTH, ID_LENGTH, Base, _member_fk, utcnow
 
 
 class Plan(Base):
-    """Stări: PROPOSED → ACTIVE → ENDED. Un refuz („Nu acum”) șterge rândul, fără nicio stare."""
+    """Stări: PROPOSED → ACTIVE → ENDED. O propunere refuzată („Nu acum”) sau retrasă se șterge,
+    fără nicio stare; ENDED există doar pentru planurile care au fost ACTIVE."""
 
     __tablename__ = "plans"
 
@@ -47,6 +48,21 @@ Index(
     unique=True,
     postgresql_where=Plan.state != PlanState.ENDED.value,
 )
+
+
+class PlanProposalQuota(Base):
+    """Câte propuneri a făcut un om într-o zi (UTC), pe partener: limita anti-spam (429).
+
+    Se numără aici, nu în `plans`, fiindcă o propunere refuzată sau retrasă se șterge. Rândul spune
+    doar câte propuneri a FĂCUT cel care propune, nu ce s-a întâmplat cu ele; zilele vechi se șterg.
+    """
+
+    __tablename__ = "plan_proposal_quota"
+
+    member_id: Mapped[str] = _member_fk(primary_key=True)
+    partner_id: Mapped[str] = _member_fk(primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    count: Mapped[int] = mapped_column(Integer, default=0)
 
 
 class PlanAnswerRecord(Base):

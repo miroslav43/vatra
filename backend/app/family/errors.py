@@ -10,6 +10,7 @@ class ErrorKind(StrEnum):
     FORBIDDEN = "forbidden"
     CONFLICT = "conflict"
     INVALID = "invalid"
+    TOO_MANY = "too_many"
 
 
 # Codul HTTP pentru fiecare tip de eroare (rutele construiesc HTTPException din el).
@@ -18,6 +19,7 @@ HTTP_STATUS: dict[ErrorKind, int] = {
     ErrorKind.FORBIDDEN: 403,
     ErrorKind.CONFLICT: 409,
     ErrorKind.INVALID: 422,
+    ErrorKind.TOO_MANY: 429,
 }
 
 
@@ -48,3 +50,7 @@ def conflict(message: str) -> FamilyError:
 
 def invalid(message: str) -> FamilyError:
     return FamilyError(ErrorKind.INVALID, message)
+
+
+def too_many(message: str) -> FamilyError:
+    return FamilyError(ErrorKind.TOO_MANY, message)

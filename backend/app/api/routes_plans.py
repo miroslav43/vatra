@@ -53,7 +53,7 @@ def post_plan(
     member: Member = Depends(current_member),
     db: Session = Depends(get_db),
 ) -> PlanOut:
-    """422 pentru mine însumi, 404 pentru un om din altă familie, 409 pentru dublură sau limită."""
+    """422 pentru mine însumi, 404 pentru altă familie, 409 dublură sau 5 active, 429 limita pe zi."""
     now = utcnow()
     plan = _run(db, lambda: plans.propose(db, member, body, now))
     return plan_out(db, plan, member.id, now)
@@ -83,16 +83,17 @@ def decline_plan(
     return OkResponse()
 
 
-@router.post("/me/plans/{plan_id}/end", response_model=PlanOut)
+@router.post("/me/plans/{plan_id}/end", response_model=OkResponse)
 def end_plan(
     plan_id: str,
     body: EmptyRequest | None = None,
     member: Member = Depends(current_member),
     db: Session = Depends(get_db),
-) -> PlanOut:
+) -> OkResponse:
+    """Un plan pornit devine ENDED pentru amândoi; o propunere (retrasă sau refuzată) se șterge."""
     now = utcnow()
-    plan = _run(db, lambda: plans.end(db, member, plan_id, now))
-    return plan_out(db, plan, member.id, now)
+    _run(db, lambda: plans.end(db, member, plan_id, now))
+    return OkResponse()
 
 
 @router.post("/me/plans/{plan_id}/answer", response_model=PlanOut)

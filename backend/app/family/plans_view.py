@@ -18,13 +18,11 @@ from sqlalchemy.orm import Session
 
 from app.config_plans import PLAN_QUESTION_DAYS
 from app.contracts import PersonRef, PlanAnswer, PlanKind, PlanState
-from app.contracts_plans import ENDED_PLANS_VISIBLE_DAYS, PlanOut
+from app.contracts_plans import ENDED_PLANS_VISIBLE_DAYS, MAX_ENDED_PLANS_LISTED, PlanOut
 from app.db import Member
 from app.db_plans import Plan, PlanAnswerRecord
 from app.family.helpers import member_names
 
-# Câte planuri întoarce lista (mult peste ce poate avea un om: 5 active plus propuneri și încheiate).
-MAX_LISTED_PLANS = 100
 _VISIBLE_ANSWERS = frozenset({PlanAnswer.HELPED.value, PlanAnswer.NOT_REALLY.value})
 _UNKNOWN_NAME = "Cineva din familie"
 
@@ -47,20 +45,30 @@ def other_participant(plan: Plan, member_id: str) -> str:
 
 
 def list_plans(db: Session, member: Member, now: datetime) -> list[PlanOut]:
-    """Planurile mele: propuse de mine, primite, active și încheiate în ultimele 30 de zile."""
-    cutoff = now - timedelta(days=ENDED_PLANS_VISIBLE_DAYS)
-    plans = tuple(
+    """Planurile mele: întâi toate cele deschise (propuse de mine, primite, active), apoi istoricul.
+
+    Cele deschise nu au tăietură: sunt mărginite de regulile „5 active pe om”, „unul nefinalizat pe
+    pereche și tip” și de limita de propuneri pe zi. Doar istoricul ENDED (ultimele 30 de zile) are
+    o limită, ca să nu poată împinge afară un plan deschis.
+    """
+    mine = or_(Plan.proposer_id == member.id, Plan.partner_id == member.id)
+    open_plans = tuple(
         db.scalars(
             select(Plan)
-            .where(
-                or_(Plan.proposer_id == member.id, Plan.partner_id == member.id),
-                or_(Plan.state != PlanState.ENDED.value, Plan.ended_at >= cutoff),
-            )
+            .where(mine, Plan.state != PlanState.ENDED.value)
             .order_by(Plan.created_at.desc(), Plan.id)
-            .limit(MAX_LISTED_PLANS)
         )
     )
-    return plans_out(db, plans, member.id, now)
+    cutoff = now - timedelta(days=ENDED_PLANS_VISIBLE_DAYS)
+    ended_plans = tuple(
+        db.scalars(
+            select(Plan)
+            .where(mine, Plan.state == PlanState.ENDED.value, Plan.ended_at >= cutoff)
+            .order_by(Plan.ended_at.desc(), Plan.id)
+            .limit(MAX_ENDED_PLANS_LISTED)
+        )
+    )
+    return plans_out(db, (*open_plans, *ended_plans), member.id, now)
 
 
 def plans_out(db: Session, plans: Iterable[Plan], member_id: str, now: datetime) -> list[PlanOut]:

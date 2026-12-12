@@ -19,6 +19,7 @@ from fastapi import FastAPI, Request, Response, status
 from fastapi.responses import JSONResponse
 
 from app.api import (
+    routes_availability,
     routes_companion,
     routes_family,
     routes_help,
@@ -98,6 +99,7 @@ for _module in (
     routes_help,
     routes_incidents,
     routes_me,
+    routes_availability,
     routes_companion,
     routes_shield,
     routes_web,

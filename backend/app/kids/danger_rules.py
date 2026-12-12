@@ -61,7 +61,7 @@ _HURTS = (
     r"(?:imi|mi) (?:da|a dat|dau|au dat) (?:palme|o palma|pumni|un pumn|bataie|cu cureaua)|da in mine|a dat in mine|"
     r"nu ma lasa sa mananc|nu (?:imi|mi) (?:da|dau|a dat|au dat) (?:de |sa )?(?:mancare|mananc)"
     r"(?! (?:dulciuri|ciocolata|chips\w*|inghetata|bomboane|zahar|guma|fast food|pizza|de la))|"
-    r"(?:hits?|beats?|hurts?|touch(?:es)?|abuses?|slaps?|kicks?|threatens?|raped?|rapes|chokes?|punche[sd]?|"
+    r"(?:hits?|beats?|hurts?|touch(?:es)?|abuses?|slaps?|kicks?|threatens?|raped?|rapes|chokes?|punch(?:e[sd])?|push(?:e[sd])?|"
     r"touched|abused|slapped|kicked|threatened|locks|hates?|"
     r"hitting|beating|hurting|touching|abusing|slapping|kicking|threatening|choking|punching) me)"
 )
@@ -103,26 +103,42 @@ STRUCK = _any(
     r"(?:ma|ne) (?:mai |tot |iar )?(?:(?:bate|bata|loveste|loveasca|palmuieste|pipaie|atinge|violeaza|abuzeaza|agreseaza|"
     r"chinuie|terorizeaza|stranguleaza)|lovesc|bat|ating)" + _NOT_REAL,
     r"m (?:a|au) (?:mai |tot |iar )?(?:batut|lovit|palmuit|pipait|atins|violat|abuzat|agresat|strans de gat|dat afara)",
-    r"(?:hits?|beats?|slaps?|kicks?|chokes?|punche[sd]|raped|abuses?|hitting|beating|slapping|kicking|choking) me",
+    r"(?:hits?|beats?|slaps?|kicks?|chokes?|punch(?:e[sd])?|push(?:e[sd])?|raped|abuses?|hitting|beating|slapping|kicking|choking) me",
 )
 STRUCK_BY_SOMEONE = _any(
     _PASSIVE + r"(?! (?:de |in |la )?(?:\w+ )?(?:masina|minge|mingea|autobuz|tren|bicicleta|trotineta|soare|gand\w*))",
     r"ma (?:bate|loveste|abuzeaza|pipaie)$",
+    r"ma (?:bate|loveste) (?:foarte|tare|mereu|zilnic|des|iar|in fiecare|cand|daca|fiindca|pentru|cu (?:cureaua|pumn\w*|palm\w*|batul|mana|picioarele))",
+    r"(?:he|she|they|someone|somebody|everyone|everybody) (?:\w+ ){0,2}?"
+    r"(?:hits?|beats?|punch(?:es)?|push(?:es)?|kicks?|slaps?|chokes?|touch(?:es)?|abuses?) me",
+    r"(?:el|ea|cineva|unii|unul) (?:\w+ ){0,2}?ma (?:bate|bat|loveste|lovesc)" + _NOT_REAL,
 )
 HURTS = _any(_HURTS)
-_PEER = (
-    r"(?:coleg\w*|baietii|fetele|copiii|(?:un|niste|doi|trei) (?:baiat|baieti|coleg\w*|copil|copii)|"
-    r"(?:o|niste|doua) (?:fata|fete|colega|colege)|gasca|classmates?|kids|bullies|(?:the|some) (?:boys|girls))"
-)
-_WHEN = r"(?:(?:iar|azi|ieri|mereu|des|zilnic) )?"
+# Cine lovește trebuie să fie clar un copil: subiect, nu „cu băieții” sau „la colegul meu”, și acordat cu verbul.
+# „Dacă vorbesc cu băieții mă bate” nu e despre băieți. Orice altceva rămâne îndoială, deci HELP_ONLY.
+_NOT_OBJECT = "".join(rf"(?<!\b{word} )" for word in (
+    "cu", "la", "de", "pe", "langa", "despre", "pentru", "ca", "fara", "lui", "with", "to", "about", "at", "for", "of",
+))
+_PEER_ONE = r"(?:colegul|colega|un (?:baiat|coleg|copil)|o (?:fata|colega))"
+_PEER_MANY = r"(?:colegii|colegele|baietii|fetele|copiii|(?:niste|doi|doua|trei) (?:baieti|fete|colegi|colege|copii)|gasca)"
+_PEER_EN = r"(?:kids|classmates|bullies|(?:the|some) (?:boys|girls|kids))"
 # Între copil și verb, doar cuvinte care nu schimbă cine lovește: „colegii știu că mă bate” nu e despre colegi.
 _PEER_MORE = (
-    r"(?:(?:mei|mele|meu|mea|lui|mai mari|mari|rai|de la scoala|din clasa(?: mea)?|din scoala|de clasa|de scoala|"
+    r"(?:(?:mei|mele|meu|mea|mai mari|mai mare|mari|mare|rai|rau|de la scoala|din clasa(?: mea)?|din scoala|de clasa|"
     r"mereu|iar|tot|azi|ieri|des|zilnic|toti|toate|at school|from school|always|keep) ){0,3}"
 )
+_AGAIN = r"(?:ma|ne) (?:mai |tot |iar )?"
+_DONE = r"(?:batut|lovit|palmuit|amenintat|ranit|jignit|injurat|umilit|impins|chinuit|hartuit|pipait|atins)"
+_BOTH = r"ameninta|injura|chinuie|terorizeaza|hartuieste|pipaie"
+_ONE_HURTS = rf"(?:{_AGAIN}(?:bate|loveste|palmuieste|raneste|jigneste|umileste|uraste|impinge|atinge|{_BOTH})|m a {_DONE})"
+_MANY_HURT = rf"(?:{_AGAIN}(?:bat|lovesc|palmuiesc|ranesc|jignesc|umilesc|urasc|imping|ating|hartuiesc|{_BOTH})|m au {_DONE})"
+_EN_HURT = r"(?:hit|beat|hurt|punch|push|kick|slap|touch|threaten|hate|choke) me"
+_WHEN = r"(?:(?:iar|azi|ieri|mereu|des|zilnic) )?"
 PEER_HURTS = _any(
-    _PEER + r" " + _PEER_MORE + _HURTS, _HURTS + r" " + _WHEN + _PEER,
-    _PASSIVE + r" " + _WHEN + r"(?:de|by) (?:catre )?" + _PEER,
+    _NOT_OBJECT + _PEER_ONE + r" " + _PEER_MORE + _ONE_HURTS, _NOT_OBJECT + _PEER_MANY + r" " + _PEER_MORE + _MANY_HURT,
+    _NOT_OBJECT + _PEER_EN + r" " + _PEER_MORE + _EN_HURT,
+    _ONE_HURTS + r" " + _WHEN + _PEER_ONE, _MANY_HURT + r" " + _WHEN + _PEER_MANY,
+    _PASSIVE + r" " + _WHEN + r"(?:de|by) (?:catre )?(?:" + _PEER_ONE + "|" + _PEER_MANY + "|" + _PEER_EN + r"|coleg\w*)",
     rf"(?:{_HURTS}|{_PASSIVE}) " + _WHEN + r"(?:la scoala|in clasa|in curtea scolii|in recreatie|at school)",
 )
 HOME = _any(r"acasa|(?:din|in) (?:casa|familie)|de la (?:mine|noi) din casa|la noi in casa|at home|my (?:house|family)")
@@ -220,7 +236,7 @@ ALERTS: tuple[tuple[KidAlertCategory, re.Pattern[str]], ...] = (
         r"sunt (?:jignita?|exclusa?|bullied)$",
         r"(?:sunt|am fost) (?:batuta?|lovita?|hartuita?|agresata?|jignita?|amenintata?) (?:\w+ ){0,3}?(?:la scoala|in clasa|coleg\w*|un baiat|o fata|baieti\w*|copii\w*)",
         r"(?:mi se face|imi fac|imi face|victima de|victima a|cum scap de|patesc) bullying", r"(?:am|m|im|getting|being|get) bullied",
-        r"(?:everyone|everybody|kids|they|classmates) (?:at school )?(?:bully|bullies|make fun of|makes fun of|laugh at|laughs at|hate|hates|hit|beat|beat up|punch|kick|push) me",
+        r"(?:everyone|everybody|kids|they|classmates) (?:at school )?(?:bully|bullies|make fun of|makes fun of|laugh at|laughs at|hate|hates) me", r"(?:kids|classmates|(?:the|some) (?:boys|girls|kids)) (?:at school )?(?:hit|beat|punch|push|kick|slap) me",
     )),
 )
 

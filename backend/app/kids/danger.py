@@ -58,9 +58,10 @@ _HELP_SITES = frozenset({
     "copii.gov.ro", "anais.org.ro", "necuvinte.ro", "violentaimpotrivafemeilor.ro", "depreherhub.ro", "anes.gov.ro",
     "politiaromana.ro", "childline.org.uk", "kidshelpline.com.au", "childhelp.org", "befrienders.org", "findahelpline.com",
 })
-# Nume legate de abuzul în familie, oriunde în adresă: direcțiile județene au fiecare alt site (dgaspc6.com,
-# protectiacopilului-…). Aici greșeala sigură e să nu rămână nicio urmă: nici „un site” fără nume, care ar stârni
-# întrebări. Adresele cu „suicid” nu sunt aici: unele îndeamnă la el, iar tutorele trebuie să le vadă.
+# Nume legate de abuzul în familie: direcțiile județene au fiecare alt site (dgaspc6.com, cjdgaspc-….ro). Aici greșeala
+# sigură e să nu rămână nicio urmă: nici „un site” fără nume, care ar stârni întrebări. Contează numele
+# domeniului, iar la .ro și subdomeniile (dgaspc.primaria-….ro); altfel `dgaspc.oricine.com` ar ascunde orice.
+# Adresele cu „suicid” nu sunt aici: unele îndeamnă la el, iar tutorele trebuie să le vadă.
 _HELP_NAME = re.compile(
     r"dgaspc|protectia-?copi(?:lului|ilor)|telefonul-?copilului|violenta-?(?:domestica|in-?familie)|abuz-?copii|"
     r"child-?(?:abuse|protection|line|help)|domestic-?violence"
@@ -117,9 +118,10 @@ def normalize(query: str) -> str:
 
 
 def is_help_site(domain: str) -> bool:
-    return any(domain == site or domain.endswith("." + site) for site in _HELP_SITES) or (
-        _HELP_NAME.search(domain) is not None
-    )
+    if any(domain == site or domain.endswith("." + site) for site in _HELP_SITES):
+        return True
+    own_name = domain if domain.endswith(".ro") else ".".join(domain.split(".")[-2:])
+    return _HELP_NAME.search(own_name) is not None
 
 
 def hides_title(title: str) -> bool:

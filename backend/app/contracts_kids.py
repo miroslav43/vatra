@@ -16,7 +16,7 @@ from pydantic import Field
 from app.contracts import AcceptResponse, Model, PersonRef
 
 GUARDIAN_CONSENT_VERSION = 1   # textul acordului dat de tutore
-NOTICE_VERSION = 2             # textul informării copilului; o versiune nouă cere din nou „Am înțeles”
+NOTICE_VERSION = 3             # textul informării copilului; o versiune nouă cere din nou „Am înțeles”
 PAIR_CODE_LENGTH = 6
 PAIR_TTL_MINUTES = 10
 PAIR_POLL_SECONDS = 3
@@ -43,6 +43,7 @@ class TargetKind(StrEnum):
     VIDEO = "VIDEO"
     CHANNEL = "CHANNEL"
     SITE = "SITE"
+    APP = "APP"          # o aplicație de pe telefonul copilului, după numele pachetului
 
 
 class Decision(StrEnum):
@@ -228,7 +229,7 @@ class ItemOut(Model):
     """O țintă, gata de afișat. La SITE `title` e domeniul."""
 
     kind: TargetKind
-    target: str                        # id de video, id de canal sau domeniu
+    target: str                        # id de video, id de canal, domeniu sau numele pachetului
     title: str
     channel_id: str | None = None
     channel_title: str | None = None
@@ -306,12 +307,21 @@ class HistoryResponse(Model):
     days: list[HistoryDay]
 
 
+class MessageAlertOut(Model):
+    """La o alertă dintr-un mesaj: aplicația, cine a scris și fragmentul (WP-K2)."""
+
+    app_title: str
+    sender: str
+    fragment: str
+
+
 class KidAlertOut(Model):
     id: str
     category: KidAlertCategory
     created_at: datetime
     seen: bool
     advice: list[str]                  # cum deschizi discuția, texte fixe
+    message: MessageAlertOut | None = None
 
 
 # ------------------------------------------------------------- copilul

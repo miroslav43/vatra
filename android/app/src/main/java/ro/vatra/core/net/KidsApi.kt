@@ -13,7 +13,7 @@ import ro.vatra.core.model.*
  * Rutele zonei copilului (docs/plans/WP-K0-copii.md), prin `Net.kids()`. Căile sunt relative, ca în [VatraApi].
  * Linkurile, căutările, codurile și ID-urile YouTube merg doar în corp, niciodată în cale.
  */
-interface KidsApi : KidAgentApi {
+interface KidsApi : KidAgentApi, KidPhoneApi {
 
     // ------------------------------------------------ conectarea (fără token)
 

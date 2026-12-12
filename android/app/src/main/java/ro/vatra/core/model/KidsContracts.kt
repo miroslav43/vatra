@@ -25,6 +25,9 @@ enum class TargetKind {
     @SerialName("VIDEO") VIDEO,
     @SerialName("CHANNEL") CHANNEL,
     @SerialName("SITE") SITE,
+
+    /** O aplicație de pe telefonul copilului, după numele pachetului (WP-K2). */
+    @SerialName("APP") APP,
 }
 
 @Serializable
@@ -246,6 +249,8 @@ data class KidAlertOut(
     @SerialName("created_at") val createdAt: String,
     val seen: Boolean,
     val advice: List<String>,
+    /** Doar la o alertă dintr-un mesaj primit pe telefonul copilului. */
+    val message: MessageAlertOut? = null,
 )
 
 // -------------------------------------------------------------- copilul

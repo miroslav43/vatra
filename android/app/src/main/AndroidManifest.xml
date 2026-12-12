@@ -20,6 +20,32 @@
     -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
 
+    <!--
+      Telefonul copilului (docs/plans/WP-K2-telefon.md): ce aplicație e în față și ecranul „oprit” peste ea. Amândouă
+      se dau doar de om, din setări, după informare. Pe telefonul unui adult aplicația nu le cere niciodată.
+    -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Scutul și aplicațiile oprite rămân la fel și după repornirea telefonului. Permisiune normală. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- Doar aplicațiile cu icoană, nu tot ce e instalat (QUERY_ALL_PACKAGES). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.DIAL" />
+        </intent>
+    </queries>
+
     <!-- allowBackup=false oprește backup-ul și pe Android 10–11; regulile acoperă transferul pe 12+. -->
     <application
         android:name=".app.VatraApp"
@@ -114,6 +140,46 @@
             android:exported="false">
             <intent-filter>
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+        <!-- „Aplicația e oprită”, peste un joc oprit (WP-K2). Stă singură: „Înapoi” duce la ecranul de pornire. -->
+        <activity
+            android:name=".guard.GateActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:taskAffinity="" />
+
+        <!-- Avertismentul copilului după un mesaj periculos, cu 116 111 (WP-K2). -->
+        <activity
+            android:name=".guard.messages.WarningActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:taskAffinity="" />
+
+        <receiver
+            android:name=".guard.GuardBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!--
+          Mesajele periculoase (WP-K2). Oprit în manifest: MessageGuard îl pornește doar pe telefonul unui copil, după ce
+          un tutore a cerut asta. Până atunci nici nu apare în setări, la accesul la notificări.
+        -->
+        <service
+            android:name=".guard.messages.MessageGuardService"
+            android:enabled="false"
+            android:exported="false"
+            android:label="@string/message_guard_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
 

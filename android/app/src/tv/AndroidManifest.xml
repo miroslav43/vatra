@@ -12,6 +12,9 @@
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" tools:node="remove" />
+    <!-- Televizorul nu se uită ce aplicații are și nu acoperă alte aplicații (WP-K2 e doar pentru telefon). -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:node="remove" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" tools:node="remove" />
     <!-- Scutul pornește și după repornirea televizorului (TvBootReceiver). Permisiune normală. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
@@ -58,6 +61,10 @@
         <service android:name="ro.vatra.sensors.call.VatraAccessibilityService" tools:node="remove" />
         <service android:name="ro.vatra.sensors.call.CallListenService" tools:node="remove" />
         <service android:name="ro.vatra.sensors.context.VatraCallScreeningService" tools:node="remove" />
+        <activity android:name="ro.vatra.guard.GateActivity" tools:node="remove" />
+        <activity android:name="ro.vatra.guard.messages.WarningActivity" tools:node="remove" />
+        <receiver android:name="ro.vatra.guard.GuardBootReceiver" tools:node="remove" />
+        <service android:name="ro.vatra.guard.messages.MessageGuardService" tools:node="remove" />
         <!-- Cererile de ajutor și propunerile sunt pentru telefon, nu pentru un ecran din sufragerie. -->
         <service android:name="ro.vatra.core.push.VatraMessagingService" tools:node="remove" />
     </application>

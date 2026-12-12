@@ -85,6 +85,59 @@ def add_deliveries(
     return tuple(created)
 
 
+def cancel_unseen(
+    db: Session, *, subject_id: str, signal_type: str, recipient_ids: Sequence[str], now: datetime
+) -> tuple[str, ...]:
+    """Livrările încă nevăzute (PENDING/SENT) ale semnalelor de acest tip ale titularului, către
+    acești destinatari, trec pe FAILED; rândurile lor PUSH PENDING trec pe CANCELLED.
+
+    Ordinea blocărilor ca la worker: întâi rândurile Outbox, apoi livrările (fără blocaj reciproc).
+    Întoarce id-urile livrărilor trecute pe FAILED.
+    """
+    if not recipient_ids:
+        return ()
+    signal_ids = select(Signal.signal_id).where(Signal.subject_id == subject_id, Signal.type == signal_type)
+    candidates = list(
+        db.scalars(
+            select(Delivery.id).where(
+                Delivery.recipient_id.in_(tuple(recipient_ids)),
+                Delivery.status.in_(NOT_YET_SEEN),
+                Delivery.signal_id.in_(signal_ids),
+            )
+        )
+    )
+    if not candidates:
+        return ()
+    db.execute(
+        select(Outbox.id)
+        .where(
+            Outbox.kind == OutboxKind.PUSH.value,
+            Outbox.status == OutboxStatus.PENDING.value,
+            Outbox.payload["delivery_id"].astext.in_(candidates),
+        )
+        .with_for_update()
+    )
+    failed = tuple(
+        db.scalars(
+            update(Delivery)
+            .where(Delivery.id.in_(candidates), Delivery.status.in_(NOT_YET_SEEN))
+            .values(status=DeliveryStatus.FAILED.value, updated_at=now)
+            .returning(Delivery.id)
+        )
+    )
+    if failed:
+        db.execute(
+            update(Outbox)
+            .where(
+                Outbox.kind == OutboxKind.PUSH.value,
+                Outbox.status == OutboxStatus.PENDING.value,
+                Outbox.payload["delivery_id"].astext.in_(failed),
+            )
+            .values(status=OutboxStatus.CANCELLED.value)
+        )
+    return failed
+
+
 def live_recipients(db: Session, signal_id: str) -> tuple[str, ...]:
     rows = db.scalars(
         select(Delivery.recipient_id)

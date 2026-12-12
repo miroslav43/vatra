@@ -1,6 +1,7 @@
 package ro.vatra.core.net
 
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.PUT
@@ -19,6 +20,8 @@ import ro.vatra.core.model.ConsentUpdate
 import ro.vatra.core.model.CreateFamilyRequest
 import ro.vatra.core.model.CreateInviteRequest
 import ro.vatra.core.model.DecisionResponse
+import ro.vatra.core.model.DnsTokenCreated
+import ro.vatra.core.model.DnsTokenStatus
 import ro.vatra.core.model.EmptyRequest
 import ro.vatra.core.model.HealthResponse
 import ro.vatra.core.model.HelpRequest
@@ -126,4 +129,17 @@ interface VatraApi {
 
     @POST("shield/status")
     suspend fun shieldStatus(@Body body: ShieldStatusRequest): DecisionResponse
+
+    // ------------------------------------------------- DNS-ul de familie
+
+    /** Adresă DoH nouă pentru mine; cea veche se oprește. URL-ul se arată o singură dată. */
+    @POST("shield/dns-token")
+    suspend fun createDnsToken(@Body body: EmptyRequest = EmptyRequest()): DnsTokenCreated
+
+    @GET("shield/dns-token")
+    suspend fun dnsTokenStatus(): DnsTokenStatus
+
+    /** Idempotentă: oprește adresa mea, dacă există. */
+    @DELETE("shield/dns-token")
+    suspend fun deleteDnsToken(): DnsTokenStatus
 }

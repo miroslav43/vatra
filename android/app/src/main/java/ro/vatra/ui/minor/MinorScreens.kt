@@ -124,6 +124,7 @@ fun MinorHomeScreen(nav: NavController) {
         Text(ShieldTexts.blockedToday(blockedToday), style = MaterialTheme.typography.titleMedium)
         BigButton("Ajutor acum", onClick = { HelpNowLauncher.open(nav) })
         if (helpsSomeone) BigOutlinedButton("Cererile de ajutor", onClick = { nav.navigate(Routes.helperInbox) })
+        BigOutlinedButton("Scutul și pe laptop", onClick = { nav.navigate(Routes.familyDns) })
         BigOutlinedButton("Familia mea", onClick = { nav.navigate(Routes.family) })
         BigOutlinedButton("Oamenii mei de sprijin", onClick = { nav.navigate(Routes.helpers) })
         BigOutlinedButton("Jurnal", onClick = { nav.navigate(Routes.journal) })

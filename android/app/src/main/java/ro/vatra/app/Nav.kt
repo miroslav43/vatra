@@ -22,6 +22,7 @@ import ro.vatra.app.onboarding.OnboardingScreen
 import ro.vatra.core.Session
 import ro.vatra.core.model.Role
 import ro.vatra.ui.consents.ConsentsScreen
+import ro.vatra.ui.dns.FamilyDnsScreen
 import ro.vatra.ui.elder.ElderHomeScreen
 import ro.vatra.ui.elder.HelpNowScreen
 import ro.vatra.ui.family.FamilyScreen
@@ -51,6 +52,7 @@ object Routes {
     const val consents = "consents"
     const val family = "family"
     const val helpers = "helpers"
+    const val familyDns = "familyDns"
 
     const val ARG_INCIDENT_ID = "incidentId"
     const val ARG_DOMAIN = "domain"
@@ -111,6 +113,7 @@ fun VatraNavHost(nav: NavHostController, startDestination: String, modifier: Mod
         composable(Routes.consents) { ConsentsScreen(nav) }
         composable(Routes.family) { FamilyScreen(nav) }
         composable(Routes.helpers) { HelpersScreen(nav) }
+        composable(Routes.familyDns) { FamilyDnsScreen(nav) }
     }
 }
 

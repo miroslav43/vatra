@@ -1,0 +1,369 @@
+{
+ "_nota": "Generat de backend/scripts/export_rules.py din app/companions/rules.py și thresholds.py. Nu se editează de mână: se schimbă rules.py și se rulează exportul.",
+ "format_version": 1,
+ "fold": {
+  "char_map": {
+   "‘": "'",
+   "’": "'",
+   "‛": "'",
+   "‐": "-",
+   "‑": "-",
+   "‒": "-",
+   "–": "-",
+   "—": "-",
+   " ": " "
+  },
+  "whitespace": [
+   9,
+   10,
+   11,
+   12,
+   13,
+   28,
+   29,
+   30,
+   31,
+   32,
+   133,
+   160,
+   5760,
+   8192,
+   8193,
+   8194,
+   8195,
+   8196,
+   8197,
+   8198,
+   8199,
+   8200,
+   8201,
+   8202,
+   8232,
+   8233,
+   8239,
+   8287,
+   12288
+  ]
+ },
+ "negation": {
+  "regex": "\\b(?:nu|n-|niciodata|nicicand|nimanui|nici)\\b",
+  "conditional": "\\bdaca nu\\b|\\baltfel\\b",
+  "clause_breaks": ".;:!?,",
+  "window_words": 5
+ },
+ "boost_window_chars": 60,
+ "rules": [
+  {
+   "pattern": "changed_number",
+   "confidence": 0.85,
+   "regex": "\\b(?:mi-?am|am|si-?a)\\s+schimbat\\s+(?:numarul|nr\\b|telefonul)|\\b(?:am|e|este)\\s+(?:un\\s+)?numar\\s+nou\\b|\\bnoul\\s+(?:meu\\s+)?numar\\b|\\bnumarul\\s+(?:meu\\s+)?nou\\b",
+   "context": null,
+   "boost": null,
+   "boosted": 0.0
+  },
+  {
+   "pattern": "changed_number",
+   "confidence": 0.7,
+   "regex": "\\bmi s-?a (?:stricat|furat) (?:telefonul|mobilul)\\b|\\b(?:am|mi-?am) (?:pierdut|spart|stricat) (?:telefonul|mobilul)\\b",
+   "context": null,
+   "boost": null,
+   "boosted": 0.0
+  },
+  {
+   "pattern": "urgent_money",
+   "confidence": 0.6,
+   "regex": "\\b(?:am nevoie|imi trebuie|trebuie sa dau|trimite(?:-mi|ti(?:-mi)?)?|da-?mi|dati-?mi|imprumuta(?:-mi)?|imprumutati-?mi|vireaza|virati|transfera(?:ti)?|depune(?:ti)?|plateste|platiti|achita(?:ti)?)\\b[^.!?]{0,40}?(?:\\d[\\d.,]*\\s*(?:de\\s+)?(?:lei|ron|euro|eur|€|dolari)|\\bbanii?\\b)",
+   "context": null,
+   "boost": "\\b(?:urgent\\w*|repede|imediat|acum|azi|astazi|in seara asta|cat mai curand|nu e timp)\\b",
+   "boosted": 0.8
+  },
+  {
+   "pattern": "code_request",
+   "confidence": 0.9,
+   "regex": "\\b(?:spune(?:ti)?|comunica(?:ti)?|dati|da-?mi|dicteaza|dictati|citeste|cititi|trimite(?:ti)?|cerem|cere|cerut|solicitam|furnizati|transmite(?:ti)?)(?:-mi|-ne|-l)?\\b(?:\\s+\\S+){0,3}?\\s+(?:codul|codurile|coduri|cod|pin(?:-ul|ul)?|parola|cvv|datele (?:cardului|de card))\\b",
+   "context": null,
+   "boost": null,
+   "boosted": 0.0
+  },
+  {
+   "pattern": "code_request",
+   "confidence": 0.85,
+   "regex": "\\b(?:introdu(?:ceti)?|completati|completeaza|actualizati|confirmati|verificati)\\b(?:\\s+\\S+){0,3}?\\s+(?:datele (?:cardului|de card|bancare)|cvv|pin-ul|pinul)\\b",
+   "context": null,
+   "boost": null,
+   "boosted": 0.0
+  },
+  {
+   "pattern": "safe_account",
+   "confidence": 0.9,
+   "regex": "\\bcont(?:ul)?\\s+(?:sigur|de siguranta|securizat|protejat|special|de protectie)\\b|\\b(?:mutati|muta|mutam|transferati|transferam|virati|retrageti|scoateti)\\s+(?:\\S+\\s+){0,2}?banii\\b",
+   "context": null,
+   "boost": null,
+   "boosted": 0.0
+  },
+  {
+   "pattern": "remote_access",
+   "confidence": 0.9,
+   "regex": "\\b(?:anydesk|any desk|teamviewer|team viewer|rustdesk|quick ?support|ultraviewer|acces la distanta|control de la distanta)\\b",
+   "context": null,
+   "boost": null,
+   "boosted": 0.0
+  },
+  {
+   "pattern": "remote_access",
+   "confidence": 0.45,
+   "regex": "\\b(?:instalati|instaleaza|descarcati|descarca)\\s+(?:\\S+\\s+){0,2}?(?:aplicatia|aplicatie|programul|un program)\\b",
+   "context": null,
+   "boost": null,
+   "boosted": 0.0
+  },
+  {
+   "pattern": "bank_impersonation",
+   "confidence": 0.7,
+   "regex": "\\b(?:sunt|suntem|va sun|va sunam|va contactam|va scriem|te sun|te sunam)\\s+(?:\\S+\\s+){0,4}?banc\\w*",
+   "context": "securi\\w*|suspect\\w*|fraud\\w*|\\bblocat\\w*|\\bblocar\\w*|deblocar\\w*|compromis\\w*|\\bfur(?:t|a|at|ate|ati)\\b|\\batac\\w*|hacker\\w*|neautorizat\\w*",
+   "boost": null,
+   "boosted": 0.0
+  },
+  {
+   "pattern": "bank_impersonation",
+   "confidence": 0.7,
+   "regex": "\\b(?:departamentul|serviciul|echipa)\\s+(?:de\\s+)?(?:securitate|antifrauda|fraude)\\b|\\b(?:contul|cardul)\\s+(?:dvs\\.?|dumneavoastra|tau)\\s+(?:a fost|este|va fi)\\s+(?:blocat|suspendat|restrictionat|compromis)\\w*",
+   "context": null,
+   "boost": null,
+   "boosted": 0.0
+  },
+  {
+   "pattern": "relative_in_trouble",
+   "confidence": 0.8,
+   "regex": "\\bam (?:facut|avut|produs) (?:un )?accident\\b|\\bsunt (?:la politie|arestat|retinut|in arest|la spital|in spital)\\b|\\b(?:nepotul|fiul|fiica|nepoata) (?:dumneavoastra|dvs\\.?|tau|ta) (?:a facut|a avut|este|e) (?:un accident|la politie|retinut|arestat|in spital)\\b|\\bcautiune\\b|\\bsa nu (?:intru|ajung) la inchisoare\\b|\\b(?:avocatul|politistul|procurorul)\\b[^.!?]{0,50}\\b(?:banii?|lei|euro)\\b",
+   "context": null,
+   "boost": null,
+   "boosted": 0.0
+  },
+  {
+   "pattern": "courier_fee",
+   "confidence": 0.8,
+   "regex": "\\b(?:taxa|taxe|taxei)\\b[^.!?]{0,40}?(?:vamal\\w*|suplimentar\\w*|de livrare|de reexpediere|de depozitare|de procesare|neachitat\\w*)",
+   "context": "\\b(?:colet\\w*|curier\\w*|livrar\\w*|awb|expeditie\\w*|posta)\\b",
+   "boost": null,
+   "boosted": 0.0
+  },
+  {
+   "pattern": "courier_fee",
+   "confidence": 0.7,
+   "regex": "\\b(?:coletul|expeditia|livrarea)\\s+(?:dvs\\.?\\s+|dumneavoastra\\s+|tau\\s+)?(?:este\\s+|a fost\\s+)?(?:retinut|blocat|suspendat|oprit|in asteptare)\\w*",
+   "context": null,
+   "boost": null,
+   "boosted": 0.0
+  },
+  {
+   "pattern": "prize",
+   "confidence": 0.75,
+   "regex": "\\b(?:ati|ai|esti|sunteti) (?:castigat|fost (?:selectat|ales|desemnat|extras))\\w*|\\bcastigatorul\\b",
+   "context": null,
+   "boost": null,
+   "boosted": 0.0
+  },
+  {
+   "pattern": "prize",
+   "confidence": 0.6,
+   "regex": "\\b(?:premiu|premiul|premiile|voucher(?:ul)?|tombola|extragerea?)\\b",
+   "context": null,
+   "boost": null,
+   "boosted": 0.0
+  }
+ ],
+ "links": {
+  "regex": "(?:https?://|www\\.)[^\\s<>\\\"'«»]+|\\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+(?:ro|com|net|org|eu|info|top|xyz|click|online|site|live|icu|ly|me|io|biz|link|shop|app)\\b(?:/[^\\s<>\\\"'«»]*)?",
+  "web_scheme": "https?://",
+  "strip_trailing": ".,;:!?)»\"'",
+  "call_to_action": "\\b(?:accesati|acceseaza|click|apasati|apasa|intrati|intra pe|completati|deschideti|aici)\\b",
+  "confidence": {
+   "high": 0.85,
+   "medium": 0.7
+  },
+  "cta_confidence": 0.55,
+  "shorteners": [
+   "bit.ly",
+   "cutt.ly",
+   "goo.gl",
+   "is.gd",
+   "ow.ly",
+   "rb.gy",
+   "s.id",
+   "shorturl.at",
+   "t.co",
+   "t.ly",
+   "tiny.cc",
+   "tinyurl.com"
+  ],
+  "risky_tlds": [
+   "bid",
+   "buzz",
+   "cfd",
+   "click",
+   "icu",
+   "info",
+   "link",
+   "live",
+   "loan",
+   "online",
+   "rest",
+   "sbs",
+   "shop",
+   "site",
+   "top",
+   "win",
+   "xyz"
+  ],
+  "brand_tokens": [
+   "bcr",
+   "brd",
+   "cec",
+   "dpd",
+   "fan",
+   "gls",
+   "ing",
+   "olx"
+  ],
+  "brand_parts": [
+   "banca",
+   "bank",
+   "raiffeisen",
+   "transilvania",
+   "revolut",
+   "posta",
+   "curier",
+   "courier",
+   "colet",
+   "livrare",
+   "sameday",
+   "cargus",
+   "emag",
+   "anaf",
+   "ghiseul",
+   "politia"
+  ],
+  "official": [
+   "anaf.ro",
+   "bancatransilvania.ro",
+   "bcr.ro",
+   "brd.ro",
+   "cargus.ro",
+   "cec.ro",
+   "dnsc.ro",
+   "dpd.ro",
+   "emag.ro",
+   "fancourier.ro",
+   "ghiseul.ro",
+   "gov.ro",
+   "ing.ro",
+   "olx.ro",
+   "politiaromana.ro",
+   "posta-romana.ro",
+   "raiffeisen.ro",
+   "revolut.com",
+   "sameday.ro"
+  ],
+  "second_level": [
+   "co",
+   "com",
+   "gov",
+   "org"
+  ],
+  "points": {
+   "shortener": 2,
+   "risky_tld": 1,
+   "brand": 2,
+   "hyphens": 1
+  },
+  "score": {
+   "high": 3,
+   "medium": 2
+  },
+  "min_hyphens": 2
+ },
+ "thresholds": {
+  "warn_soft": 0.5,
+  "warn_firm": 0.8,
+  "distinct_patterns_high": 2
+ },
+ "explainer": {
+  "priority": [
+   "code_request",
+   "safe_account",
+   "remote_access",
+   "changed_number",
+   "relative_in_trouble",
+   "phishing_link",
+   "urgent_money",
+   "courier_fee",
+   "prize",
+   "bank_impersonation"
+  ],
+  "patterns": {
+   "code_request": {
+    "observed": "cerere de cod",
+    "headline": "Nu da niciun cod. Nici băncii, nici altcuiva.",
+    "detail": "Banca nu îți cere niciodată codul primit prin SMS, PIN-ul sau parola."
+   },
+   "safe_account": {
+    "observed": "„cont sigur”",
+    "headline": "Nu muta banii. „Contul sigur” este o înșelătorie.",
+    "detail": "Nicio bancă nu îți cere să muți banii ca să-i protejeze."
+   },
+   "remote_access": {
+    "observed": "cerere să instalezi o aplicație",
+    "headline": "Nu instala nimic la cererea cuiva de la telefon.",
+    "detail": "Aplicațiile de acces la distanță îi lasă pe hoți în telefonul tău."
+   },
+   "changed_number": {
+    "observed": "număr schimbat",
+    "headline": "Atenție: cineva spune că are număr nou. Verifică întâi.",
+    "detail": "Sună persoana la numărul vechi, pe care îl știi."
+   },
+   "relative_in_trouble": {
+    "observed": "rudă la necaz",
+    "headline": "Nu trimite bani. Sună-ți ruda la numărul știut.",
+    "detail": "Povestea cu accidentul sau poliția este o înșelătorie des întâlnită."
+   },
+   "phishing_link": {
+    "observed": "link suspect",
+    "headline": "Nu deschide linkul din mesaj.",
+    "detail": "Linkul poate duce pe un site fals, care îți fură datele sau banii."
+   },
+   "urgent_money": {
+    "observed": "cerere de bani",
+    "headline": "Cineva îți cere bani. Nu trimite nimic încă.",
+    "detail": "Graba este semnul obișnuit al înșelătoriilor."
+   },
+   "courier_fee": {
+    "observed": "taxă de curier",
+    "headline": "Nu plăti taxa. Curierii nu cer bani prin link.",
+    "detail": "Mesajele despre colete reținute și taxe mici sunt o înșelătorie frecventă."
+   },
+   "prize": {
+    "observed": "premiu promis",
+    "headline": "Nu ai câștigat nimic. Nu da date și nici bani.",
+    "detail": "Premiile pentru care plătești sau îți dai datele sunt înșelătorii."
+   },
+   "bank_impersonation": {
+    "observed": "cineva care se dă drept bancă",
+    "headline": "S-ar putea să nu fie banca. Închide și sună tu.",
+    "detail": "Sună la numărul de pe spatele cardului ca să verifici."
+   }
+  },
+  "none": {
+   "headline": "Nu am observat nimic suspect",
+   "detail": "Mesajul nu seamănă cu înșelătoriile cunoscute. Dacă ai totuși o îndoială, întreabă pe cineva apropiat.",
+   "button_label": "Am înțeles"
+  },
+  "button_label": {
+   "high": "Cere ajutor",
+   "medium": "Sun pe cineva cunoscut"
+  },
+  "detail_template": "{detail} Am observat: {observed}.",
+  "observed_separator": ", "
+ }
+}

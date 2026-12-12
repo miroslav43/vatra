@@ -86,8 +86,14 @@ def set_helpers(db: Session, member: Member, helper_ids: Sequence[str], now: dat
             .values(active=False)
         )
     revoked = revoke_grants_to(db, member.id, removed, now)
+    # și cele deja văzute: adăugat din nou, omul de sprijin nu redeschide cererile vechi
     help_now_failed = cancel_unseen(
-        db, subject_id=member.id, signal_type=SignalType.HELP_NOW.value, recipient_ids=removed, now=now
+        db,
+        subject_id=member.id,
+        signal_type=SignalType.HELP_NOW.value,
+        recipient_ids=removed,
+        now=now,
+        include_seen=True,
     )
     log.info(
         "support.helpers_set member_id=%s helpers=%d removed=%d grants_revoked=%d help_now_failed=%d",

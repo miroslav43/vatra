@@ -27,6 +27,7 @@ DELIVERY_RANK: dict[str, int] = {
     DeliveryStatus.ACKNOWLEDGED.value: 4,
 }
 NOT_YET_SEEN: tuple[str, ...] = (DeliveryStatus.PENDING.value, DeliveryStatus.SENT.value)
+_NOT_FAILED: tuple[str, ...] = tuple(s.value for s in DeliveryStatus if s != DeliveryStatus.FAILED)
 
 
 def insert_signal(db: Session, record: SignalRecord) -> bool:
@@ -86,10 +87,20 @@ def add_deliveries(
 
 
 def cancel_unseen(
-    db: Session, *, subject_id: str, signal_type: str, recipient_ids: Sequence[str], now: datetime
+    db: Session,
+    *,
+    subject_id: str,
+    signal_type: str,
+    recipient_ids: Sequence[str],
+    now: datetime,
+    include_seen: bool = False,
 ) -> tuple[str, ...]:
     """Livrările încă nevăzute (PENDING/SENT) ale semnalelor de acest tip ale titularului, către
     acești destinatari, trec pe FAILED; rândurile lor PUSH PENDING trec pe CANCELLED.
+
+    `include_seen=True` trece pe FAILED și livrările deja văzute (DELIVERED/ACKNOWLEDGED): citirea
+    cere o livrare ne-eșuată, deci un om de sprijin scos din listă și adăugat din nou nu mai poate
+    redeschide cererile vechi.
 
     Ordinea blocărilor ca la worker: întâi rândurile Outbox, apoi livrările (fără blocaj reciproc).
     Întoarce id-urile livrărilor trecute pe FAILED.
@@ -97,11 +108,12 @@ def cancel_unseen(
     if not recipient_ids:
         return ()
     signal_ids = select(Signal.signal_id).where(Signal.subject_id == subject_id, Signal.type == signal_type)
+    statuses = _NOT_FAILED if include_seen else NOT_YET_SEEN
     candidates = list(
         db.scalars(
             select(Delivery.id).where(
                 Delivery.recipient_id.in_(tuple(recipient_ids)),
-                Delivery.status.in_(NOT_YET_SEEN),
+                Delivery.status.in_(statuses),
                 Delivery.signal_id.in_(signal_ids),
             )
         )
@@ -120,7 +132,7 @@ def cancel_unseen(
     failed = tuple(
         db.scalars(
             update(Delivery)
-            .where(Delivery.id.in_(candidates), Delivery.status.in_(NOT_YET_SEEN))
+            .where(Delivery.id.in_(candidates), Delivery.status.in_(statuses))
             .values(status=DeliveryStatus.FAILED.value, updated_at=now)
             .returning(Delivery.id)
         )

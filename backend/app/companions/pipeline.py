@@ -160,9 +160,9 @@ async def check_message(subject_id: str, text: str, sender: str | None = None) -
     analyzed = f"{sender}\n{text}" if sender else text
     findings = [
         f.model_copy(update={"source_event_ids": [check_id]})
-        for f in filter_findings(
-            _merge_by_pattern([*found, *hints, *findings_from_report(report, text, sender)]),
-            analyzed,
+        # întâi dovezile (o constatare fără citat exact se aruncă), abia apoi unirea pe tipar
+        for f in _merge_by_pattern(
+            filter_findings([*found, *hints, *findings_from_report(report, text, sender)], analyzed)
         )
     ]
     response = await _decide(check_id, findings, report, budget)

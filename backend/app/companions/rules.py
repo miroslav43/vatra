@@ -15,7 +15,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 from typing import Literal
-from urllib.parse import urlsplit
+from urllib.parse import SplitResult, urlsplit
 
 from app.contracts import Finding, Pattern, Risk
 
@@ -241,13 +241,24 @@ def _clean_url(url: str) -> str:
     return _CONTROL_CHARS.sub("", url.replace("\\", "/"))
 
 
-def link_host(url: str) -> str:
+_WEB_SCHEME = re.compile(r"https?://", re.IGNORECASE)
+
+
+def _split(url: str) -> SplitResult | None:
+    """Un singur parser pentru link_host și assess_link; None dacă adresa e stricată."""
     cleaned = _clean_url(url)
-    candidate = cleaned if "://" in cleaned else "http://" + cleaned
+    candidate = cleaned if _WEB_SCHEME.match(cleaned) else "http://" + cleaned
     try:
-        host = (urlsplit(candidate).hostname or "").lower()
+        parts = urlsplit(candidate)
+        _ = parts.port  # un port gol sau nenumeric ridică ValueError
     except ValueError:
-        return ""
+        return None
+    return parts
+
+
+def link_host(url: str) -> str:
+    parts = _split(url)
+    host = (parts.hostname or "").lower() if parts else ""
     return host[4:] if host.startswith("www.") else host
 
 
@@ -265,12 +276,13 @@ def _looks_like_brand(host: str) -> bool:
 
 def assess_link(url: str) -> LinkAssessment:
     """Analiză locală, fără rețea: scurtătoare, terminații riscante, imitații de branduri."""
+    parts = _split(url)
+    if parts is None:
+        return LinkAssessment("", "high", ("adresă stricată, făcută să încurce",))
     host = link_host(url)
     if not host:
         return LinkAssessment("", "medium", ("adresă neclară",))
-    cleaned = _clean_url(url)
-    netloc = urlsplit(cleaned if "://" in cleaned else "http://" + cleaned).netloc
-    if "@" in netloc or "\\" in url:
+    if "@" in parts.netloc or "\\" in url or parts.netloc.endswith(":"):
         # user@host sau „\\”: adresa arată un site și deschide altul; nu contează lista oficială
         return LinkAssessment(host, "high", ("adresă care ascunde site-ul real",))
     registered = _registered(host)

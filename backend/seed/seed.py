@@ -9,11 +9,12 @@ Valorile enumerărilor se scriu ca `.value` (text), cum le citește restul codul
 from __future__ import annotations
 
 import argparse
+import secrets
 from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import text
+from sqlalchemy import delete, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -64,28 +65,45 @@ CONSENT_GRANTS: tuple[dict[str, Any], ...] = tuple(
     for recipient in ("andrei", "ioana")
 )
 
-# Reutilizabile (max_uses null), legate de membrii de mai sus.
-INVITES: tuple[dict[str, Any], ...] = tuple(
-    {
-        "code": code,
-        "family_id": FAMILY_ID,
-        "role": member["role"],
-        "display_name": member["display_name"],
-        "member_id": member["id"],
-        "expires_at": None,
-        "max_uses": None,
-        "uses": 0,
-    }
-    for code, member in zip(("MARIA1", "ANDREI1", "IOANA1"), MEMBERS, strict=True)
-)
+# Codurile fixe de demo merg doar local. Pe serverul public: `--codes random`, care
+# generează coduri greu de ghicit și le afișează o singură dată operatorului.
+DEMO_CODES: tuple[str, ...] = ("MARIA1", "ANDREI1", "IOANA1")
+_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # fără 0/O și 1/I, ca să se tasteze ușor
+_RANDOM_CODE_LENGTH = 10
 
-_TABLES: tuple[tuple[type[Base], tuple[dict[str, Any], ...]], ...] = (
-    (Family, FAMILIES),
-    (Member, MEMBERS),
-    (SupportLink, SUPPORT_LINKS),
-    (ConsentGrant, CONSENT_GRANTS),
-    (Invite, INVITES),
-)
+
+def random_codes() -> tuple[str, ...]:
+    return tuple(
+        "".join(secrets.choice(_CODE_ALPHABET) for _ in range(_RANDOM_CODE_LENGTH))
+        for _ in MEMBERS
+    )
+
+
+def invites(codes: Sequence[str]) -> tuple[dict[str, Any], ...]:
+    """Reutilizabile (max_uses null, pentru reinstalări), legate de membrii de mai sus."""
+    return tuple(
+        {
+            "code": code,
+            "family_id": FAMILY_ID,
+            "role": member["role"],
+            "display_name": member["display_name"],
+            "member_id": member["id"],
+            "expires_at": None,
+            "max_uses": None,
+            "uses": 0,
+        }
+        for code, member in zip(codes, MEMBERS, strict=True)
+    )
+
+
+def _tables(codes: Sequence[str]) -> tuple[tuple[type[Base], tuple[dict[str, Any], ...]], ...]:
+    return (
+        (Family, FAMILIES),
+        (Member, MEMBERS),
+        (SupportLink, SUPPORT_LINKS),
+        (ConsentGrant, CONSENT_GRANTS),
+        (Invite, invites(codes)),
+    )
 
 
 def reset_all(db: Session) -> None:
@@ -94,12 +112,12 @@ def reset_all(db: Session) -> None:
     db.execute(text(f"TRUNCATE TABLE {names} RESTART IDENTITY CASCADE"))
 
 
-def seed_family(db: Session) -> dict[str, int]:
+def seed_family(db: Session, codes: Sequence[str] = DEMO_CODES) -> dict[str, int]:
     """Inserează rândurile care lipsesc; cele existente rămân neatinse. Întoarce câte au intrat."""
     now = utcnow()
     conn = db.connection()
     inserted: dict[str, int] = {}
-    for model, rows in _TABLES:
+    for model, rows in _tables(codes):
         table = model.__table__
         values = [_with_timestamps(model, row, now) for row in rows]
         # RETURNING numără rândurile inserate (rowcount este -1 cu psycopg 3 aici).
@@ -123,17 +141,32 @@ def main(argv: Sequence[str] | None = None) -> None:
         action="store_true",
         help="golește toate tabelele (inclusiv domain_verdicts), apoi reface seed-ul",
     )
+    parser.add_argument(
+        "--codes",
+        choices=("demo", "random"),
+        default="demo",
+        help="demo = MARIA1/ANDREI1/IOANA1 (doar local); random = coduri noi, pentru serverul public",
+    )
     args = parser.parse_args(argv)
+    codes = random_codes() if args.codes == "random" else DEMO_CODES
 
     init_db()
     with session_scope() as db:
         if args.reset:
             reset_all(db)
-        inserted = seed_family(db)
+        elif args.codes == "random":
+            # codurile vechi (inclusiv cele de demo) nu mai trebuie să meargă
+            db.execute(delete(Invite))
+        inserted = seed_family(db, codes)
 
     summary = ", ".join(f"{table} +{count}" for table, count in inserted.items())
     prefix = "seed --reset" if args.reset else "seed"
     print(f"{prefix}: {summary}")
+    if args.codes == "random":
+        names = ", ".join(
+            f"{member['display_name']}: {code}" for member, code in zip(MEMBERS, codes, strict=True)
+        )
+        print(f"coduri de invitație (notează-le acum, nu se mai afișează): {names}")
 
 
 if __name__ == "__main__":

@@ -47,7 +47,7 @@ sudo chown 10001:10001 secrets/fcm.json && chmod 400 secrets/fcm.json   # contai
 docker compose up -d --build
 docker compose ps                                   # postgres healthy, api healthy, worker running
 curl -s localhost:8000/v1/health                    # {"status":"ok"}
-docker compose exec api python -m seed.seed --reset
+docker compose exec api python -m seed.seed --reset --codes random   # pe VM: coduri noi, afișate o singură dată
 docker compose exec api python -m scripts.haiku_smoke   # JSON cu "specialists" (cere cheia)
 ```
 
@@ -84,7 +84,7 @@ Pe telefoane: APK-ul construit cu `-Pvatra.baseUrl=https://cluj.solemtrix.ro`.
 ```bash
 cd ~/vatra && git pull
 cd infra && docker compose up -d --build
-docker compose exec api python -m seed.seed --reset
+docker compose exec api python -m seed.seed --reset --codes random   # pe VM: coduri noi, afișate o singură dată
 docker compose logs -f --tail=100 api worker       # doar identificatori și durate
 ```
 

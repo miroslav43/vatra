@@ -7,6 +7,7 @@ Logurile conțin doar identificatori și durate, niciodată text, transcrieri sa
 from __future__ import annotations
 
 import logging
+import re
 import time
 import traceback
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -37,6 +38,28 @@ logging.basicConfig(level=logging.INFO, format=LOG_FORMAT)
 for _name in _QUIET_LOGGERS:
     logging.getLogger(_name).setLevel(logging.WARNING)
 log = logging.getLogger("vatra.api")
+
+# Codul de invitație stă în cale (/v1/invites/{code}/accept): nu ajunge în logul de acces.
+_INVITE_PATH = re.compile(r"(/invites/)[^/?\s]+")
+
+
+class _RedactInviteCodes(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple):
+            record.args = tuple(
+                _INVITE_PATH.sub(r"\1***", arg) if isinstance(arg, str) else arg
+                for arg in record.args
+            )
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(_RedactInviteCodes())
+
+
+def _route_template(request: Request) -> str:
+    """Șablonul rutei (/v1/invites/{code}/accept), nu calea cu valorile din ea."""
+    route = request.scope.get("route")
+    return getattr(route, "path", "<nepotrivită>")
 
 
 @asynccontextmanager
@@ -85,7 +108,7 @@ async def hide_unhandled_errors(
         log.error(
             "api.unhandled_error method=%s path=%s type=%s\n%s",
             request.method,
-            request.url.path,
+            _route_template(request),
             type(exc).__name__,
             "".join(traceback.format_tb(exc.__traceback__)),
         )

@@ -17,17 +17,19 @@ object KidRules {
 
     /**
      * 1. DENY pe video → nu. 2. ALLOW pe video → da. 3. DENY pe canal → nu. 4. ALLOW pe canal → da.
-     * 5. Altfel: treapta 3 → da, treptele 1–2 → nu. Limita de minute: [limitReached].
+     * 5. Canal necunoscut, dar există canale blocate → nu (poate fi unul dintre ele).
+     * 6. Altfel: treapta 3 → da, treptele 1–2 → nu. Limita de minute: [limitReached].
      */
     fun videoAllowed(policy: KidPolicy, videoId: String, channelId: String?): Boolean = when {
         videoId in policy.deniedVideos -> false
         policy.videos.any { it.target == videoId } -> true
         channelId != null && channelId in policy.deniedChannels -> false
         channelId != null && policy.channels.any { it.target == channelId } -> true
+        channelId == null && policy.deniedChannels.isNotEmpty() -> false
         else -> policy.tier >= OPEN_TIER
     }
 
-    /** Un canal se poate răsfoi când video-urile lui ar porni (regulile 3–5). */
+    /** Un canal se poate răsfoi când video-urile lui ar porni (regulile 3, 4 și 6). */
     fun channelAllowed(policy: KidPolicy, channelId: String): Boolean = when {
         channelId in policy.deniedChannels -> false
         policy.channels.any { it.target == channelId } -> true

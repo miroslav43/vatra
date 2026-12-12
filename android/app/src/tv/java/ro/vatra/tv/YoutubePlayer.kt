@@ -46,7 +46,7 @@ class YoutubePlayer(context: Context, private val videoId: String, private val l
     private var web: WebView? = null
     private var done = false
     private var ready = false
-    private var currentId = videoId
+    private var strangeSince: Long? = null
     private var lastClickAt = -CLICK_WINDOW_MS
     private var nativeKeysUntil = 0L
 
@@ -193,14 +193,19 @@ class YoutubePlayer(context: Context, private val videoId: String, private val l
     }
 
     /**
-     * Sugestiile din player pot porni alt video în același loc. O reclamă poate schimba și ea ID-ul, dar singură:
-     * oprim doar schimbarea care vine imediat după o apăsare a copilului în player.
+     * Sugestiile din player pot porni alt video în același loc. Comparăm mereu cu [videoId]: după o apăsare în
+     * player, alt ID oprește redarea pe loc; fără apăsare poate fi o reclamă, deci îl lăsăm cel mult
+     * [STRANGE_GRACE_MS]. Cât rulează ceva, pagina trimite ID-ul în fiecare secundă.
      */
     private fun leftTheVideo(id: String?): Boolean {
-        if (id == null || id == currentId) return false
-        val wasOurs = currentId == videoId
-        currentId = id
-        return wasOurs && SystemClock.elapsedRealtime() - lastClickAt < CLICK_WINDOW_MS
+        if (id == null) return false
+        if (id == videoId) {
+            strangeSince = null
+            return false
+        }
+        val now = SystemClock.elapsedRealtime()
+        val since = strangeSince ?: now.also { strangeSince = it }
+        return since - lastClickAt < CLICK_WINDOW_MS || now - since > STRANGE_GRACE_MS
     }
 
     /** Se vede și din cadrul YouTube, deci primește doar numere și un ID, pe care le verificăm. */
@@ -264,7 +269,8 @@ class YoutubePlayer(context: Context, private val videoId: String, private val l
         private const val SEEK_SECONDS = 10
         private const val SEEK_REPEAT = 4
         private const val START_TIMEOUT_MS = 25_000L
-        private const val CLICK_WINDOW_MS = 4_000L
+        private const val CLICK_WINDOW_MS = 10_000L   // și pe o rețea lentă
+        private const val STRANGE_GRACE_MS = 45_000L
         private const val NATIVE_KEYS_MS = 6_000L
 
         private val KEYS = setOf(

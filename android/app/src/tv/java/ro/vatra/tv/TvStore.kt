@@ -26,7 +26,7 @@ class TvStore(context: Context) {
 
     fun policy(): KidPolicy? = prefs.getString(KEY_POLICY, null)?.let { decode(KidPolicy.serializer(), it) }
 
-    /** Ziua (a televizorului) în care serverul a numărat `minutes_today`. */
+    /** Ziua (după ora serverului) în care serverul a numărat `minutes_today`. */
     fun policyDay(): LocalDate? = prefs.getString(KEY_DAY, null)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
 
     fun savePolicy(policy: KidPolicy, day: LocalDate) = prefs.edit {

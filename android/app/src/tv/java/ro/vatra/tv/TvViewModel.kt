@@ -25,6 +25,7 @@ import ro.vatra.core.model.KidRequestCreate
 import ro.vatra.core.model.NoticeSeen
 import ro.vatra.core.model.TargetKind
 import ro.vatra.core.net.Net
+import ro.vatra.core.net.TrustedClock
 import ro.vatra.shield.ShieldController
 import ro.vatra.shield.ShieldRules
 import ro.vatra.ui.theme.UiResult
@@ -79,6 +80,9 @@ class TvViewModel : ViewModel() {
     var playerKeys: ((KeyEvent) -> Boolean)? = null
 
     private var policyDay: LocalDate? = null
+
+    /** Ultima discuție cu serverul a reușit: minutele de azi le spune el, nu ziua televizorului. */
+    private var confirmed = false
     private var shieldTried = false
 
     /** Ziua și limita la care s-a ajuns: serverul rotunjește minutele, iar „Gata pe azi” nu trebuie să pâlpâie. */
@@ -150,6 +154,7 @@ class TvViewModel : ViewModel() {
         browse.clear()
         policy = null
         policyDay = null
+        confirmed = false
         pausedUntil = null
         limitHit = null
         help = null
@@ -178,6 +183,7 @@ class TvViewModel : ViewModel() {
                 is UiResult.Ok -> accept(result.value)
                 is UiResult.Error -> if (!handledDisconnect(result)) {
                     offline = true
+                    confirmed = false
                     problem = if (result.httpCode == CONFLICT) {
                         "Zona copilului nu e pornită. Cere-i unui părinte să deschidă „Copiii mei” în Vatra."
                     } else {
@@ -193,8 +199,10 @@ class TvViewModel : ViewModel() {
         offline = false
         problem = null
         policy = next
-        policyDay = LocalDate.now()
-        store.savePolicy(next, LocalDate.now())
+        val today = TrustedClock.today()
+        policyDay = today
+        confirmed = true
+        store.savePolicy(next, today)
         val playing = (page as? TvPage.Player)?.item
         if (playing != null && !KidRules.allowed(next, playing)) {
             back()
@@ -211,7 +219,8 @@ class TvViewModel : ViewModel() {
                 is UiResult.Ok -> {
                     queue.remove(batch)
                     policy = policy?.copy(minutesToday = result.value.minutesToday)
-                    policyDay = LocalDate.now()
+                    policyDay = TrustedClock.today()
+                    confirmed = true
                     result.value.help?.let(::showHelp)
                 }
                 is UiResult.Error -> {
@@ -242,19 +251,20 @@ class TvViewModel : ViewModel() {
     /** Ce se schimbă doar pentru că trece timpul: pauza, minutele de azi, limita. */
     private fun refreshClock() {
         val current = policy ?: return
-        val now = Instant.now()
+        val now = TrustedClock.now()
         val until = current.pausedUntil?.let(::instantOrNull)?.let { minOf(it, now.plus(MAX_PAUSE)) }
         pausedUntil = until?.takeIf { it > now }
         ShieldRules.pauseUntil(app, pausedUntil?.toEpochMilli() ?: 0)
 
-        val today = LocalDate.now()
-        val counted = if (policyDay == today) current.minutesToday * 60 else 0
-        usedSeconds = counted + queue.secondsOn(today) + meter.liveSeconds
+        // O zi nouă începe când o spune serverul; fără rețea, după ultima oră primită de la el.
+        val day = policyDay?.takeIf { confirmed } ?: TrustedClock.today()
+        val counted = if (policyDay == day) current.minutesToday * 60 else 0
+        usedSeconds = counted + queue.secondsOn(day) + meter.liveSeconds
         val hit = limitHit
         if (KidRules.limitReached(current, usedSeconds)) {
             if (hit == null) goHome()
-            limitHit = today to current.dailyMinutes
-        } else if (hit != null && hit != today to current.dailyMinutes) {
+            limitHit = day to current.dailyMinutes
+        } else if (hit != null && hit != day to current.dailyMinutes) {
             limitHit = null
         }
     }

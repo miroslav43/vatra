@@ -5,7 +5,7 @@ import ro.vatra.core.model.ItemOut
 import ro.vatra.core.model.KidEventIn
 import ro.vatra.core.model.KidEventKind
 import ro.vatra.core.model.WATCH_CHUNK_SECONDS
-import java.time.Instant
+import ro.vatra.core.net.TrustedClock
 import java.util.UUID
 
 /**
@@ -63,7 +63,7 @@ class WatchMeter(private val emit: (KidEventIn) -> Unit) {
             KidEventIn(
                 eventId = UUID.randomUUID().toString(),
                 kind = KidEventKind.WATCH,
-                at = Instant.now().toString(),
+                at = TrustedClock.now().toString(),
                 seconds = seconds,
                 videoId = video.target,
                 channelId = video.channelId?.takeIf(CHANNEL_ID::matches),

@@ -88,9 +88,6 @@ fun ElderHomeScreen(nav: NavController) {
             MessageBox("Nu ai ales încă oamenii tăi de sprijin. Fără ei, cererea de ajutor nu are cui să plece.", MessageKind.INFO)
             BigButton(text = "Alege oamenii de sprijin", color = VatraColors.Calm, onClick = { nav.navigate(Routes.helpers) })
         }
-        ConnectionSuggestion()  // agentul Legătură: doar pentru omul de pe acest telefon
-        FamilySignalsSection()  // propunerile „ar vrea să vorbiți” și rezumatele primite
-
         if (listening) {
             SecondaryButton(text = "Oprește ascultarea", onClick = { CallListenService.stop(context) })
         } else {
@@ -108,6 +105,9 @@ fun ElderHomeScreen(nav: NavController) {
             micDenied -> MessageBox(NO_MIC_TEXT, MessageKind.ERROR)
         }
 
+        // Sub „Ascultă apelul”, ca butonul de apel să nu fie împins în jos de carduri.
+        ConnectionSuggestion()  // agentul Legătură: doar pentru omul de pe acest telefon
+        FamilySignalsSection()  // propunerile „ar vrea să vorbiți” și rezumatele primite
         PlansHomeCard(nav)
 
         if (!protectionReady) SmallLink("Pornește protecția la apeluri", onClick = { showProtection = true })

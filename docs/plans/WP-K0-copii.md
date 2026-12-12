@@ -1,11 +1,13 @@
 # WP-K0: zona copilului (TV, extensie de browser, istoric, profil)
 
 Vatra de azi trimite familiei semnale, fără conținut. Zona copilului e **excepția declarată**, doar pentru
-`is_minor`: părintele vede ce a văzut copilul pe YouTube, ce a căutat și un profil săptămânal. Copilul știe
+`is_minor`: părintele vede ce a văzut copilul pe YouTube, ce a căutat și un profil făcut din cifre. Copilul știe
 tot ce se colectează și nimic nu pornește înainte să vadă informarea. Pentru bunică și adulți nu se schimbă nimic.
 
 Contractul: `backend/app/contracts_kids.py` (modelele, cu ruta în docstring), `backend/app/db_kids.py`
 (tabelele), `android/.../core/model/KidsContracts.kt` și `core/net/KidsApi.kt` (oglinda și toate rutele).
+
+Din decembrie 2026, AI-ul poate hotărî singur cazurile clare, în limitele puse de părinte: `WP-K1-agent.md`.
 
 ## Treptele
 
@@ -45,9 +47,10 @@ serverului, nu din ceasul aparatului, pe care copilul îl poate muta.
    - restul → istoric, cu text doar dacă modelul a apucat să verifice căutarea. Model oprit, timeout sau eroare:
      în istoric rămâne „O căutare”, fără text, ca o căutare despre abuz nerecunoscută de reguli să nu ajungă la
      tutore. Cu `LLM_ENABLED=false` părintele nu vede deci textul niciunei căutări.
-4. **Fără diagnostice, scoruri sau note** în profil. Fiecare observație trimite la cifrele din care vine.
+4. **Fără diagnostice, scoruri sau note** în profil. Fiecare observație trimite la cifrele din care vine. Singura
+   excepție: cele șase trăsături pe o scală puțin–mult din `WP-K1-agent.md`, care nu sunt note.
 5. **YouTube:** fără elemente peste player, fără blocarea reclamelor, cu `Referer` corect. Nu spunem că un
-   video e „sigur” și nu-i deducem categoria; tema o alege părintele. Datele din API: cel mult 30 de zile.
+   video e „sigur” și nu-i deducem categoria; tema o alege părintele. Agentul spune doar dacă se potrivește unui copil. Datele din API: cel mult 30 de zile.
    `made_for_kids` True sau necunoscut → în istoric doar minutele și tema, fără video. Titlurile nu intră în
    analiza AI cât `KIDS_TITLE_ANALYSIS=false`.
 6. **Logurile** au doar id-uri interne, numere și durate. Niciodată titluri, căutări, domenii, ID-uri YouTube,

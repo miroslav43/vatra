@@ -28,10 +28,14 @@ import ro.vatra.ui.theme.VatraScreen
 private const val WEEK_DAYS = 7
 private const val ALL_DAYS = 30
 
-/** Istoricul pe zile (ultima săptămână sau toate cele 30 de zile) și ștergerea lui. */
+/**
+ * Istoricul pe zile (ultima săptămână sau toate cele 30 de zile) și ștergerea lui. [heavyOnly]: doar căutările pe
+ * teme grele, deschis din profil, ca tutorele să vadă din ce vin cifrele de acolo.
+ */
 @Composable
-fun KidHistoryView(kid: KidOut, onBack: () -> Unit) {
+fun KidHistoryView(kid: KidOut, onBack: () -> Unit, heavyOnly: Boolean = false) {
     var range by rememberSaveable { mutableIntStateOf(WEEK_DAYS) }
+    var onlyHeavy by rememberSaveable { mutableStateOf(heavyOnly) }
     var days by remember { mutableStateOf<List<HistoryDay>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
@@ -65,12 +69,20 @@ fun KidHistoryView(kid: KidOut, onBack: () -> Unit) {
         )
         error?.let { MessageBox(it, MessageKind.ERROR) }
         ActionMessages(actions)
+        SmallLink(
+            if (onlyHeavy) "Arată tot istoricul" else "Doar căutările pe teme grele",
+            onClick = { onlyHeavy = !onlyHeavy },
+        )
         val current = days
+        val shown = if (onlyHeavy) current?.map { day -> day.copy(items = day.items.filter { it.theme != null }) } else current
         when {
-            current == null -> if (error == null) LoadingBlock()
-            current.all { it.items.isEmpty() && it.watchMinutes == 0 } ->
+            shown == null -> if (error == null) LoadingBlock()
+            onlyHeavy && shown.all { it.items.isEmpty() } ->
+                Text("Nicio căutare pe teme grele în perioada aceasta.", style = MaterialTheme.typography.bodyLarge)
+            shown.all { it.items.isEmpty() && it.watchMinutes == 0 } ->
                 Text("Nimic în perioada aceasta.", style = MaterialTheme.typography.bodyLarge)
-            else -> current.filter { it.items.isNotEmpty() || it.watchMinutes > 0 }.forEach { DayCard(it) }
+            onlyHeavy -> shown.filter { it.items.isNotEmpty() }.forEach { DayCard(it, showMinutes = false) }
+            else -> shown.filter { it.items.isNotEmpty() || it.watchMinutes > 0 }.forEach { DayCard(it) }
         }
         if (range == WEEK_DAYS) SmallLink("Arată toate cele 30 de zile", onClick = { range = ALL_DAYS })
         if (!current.isNullOrEmpty()) {
@@ -80,10 +92,10 @@ fun KidHistoryView(kid: KidOut, onBack: () -> Unit) {
 }
 
 @Composable
-private fun DayCard(day: HistoryDay) {
+private fun DayCard(day: HistoryDay, showMinutes: Boolean = true) {
     InfoCard {
         Text(KidTexts.day(day.day), style = MaterialTheme.typography.titleLarge)
-        Text("YouTube: ${KidTexts.minutes(day.watchMinutes)}", style = MaterialTheme.typography.bodyMedium)
+        if (showMinutes) Text("YouTube: ${KidTexts.minutes(day.watchMinutes)}", style = MaterialTheme.typography.bodyMedium)
         day.items.forEach { entry ->
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
@@ -91,6 +103,9 @@ private fun DayCard(day: HistoryDay) {
                     style = MaterialTheme.typography.bodyLarge,
                     color = if (entry.kind == KidEventKind.BLOCKED) VatraColors.Danger else VatraColors.Ink,
                 )
+                entry.theme?.let {
+                    Text("Temă grea: ${it.label}", style = MaterialTheme.typography.bodySmall, color = VatraColors.Attention)
+                }
                 Text(KidTexts.historyDetail(entry), style = MaterialTheme.typography.bodySmall)
             }
         }

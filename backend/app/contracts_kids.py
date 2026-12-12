@@ -93,8 +93,8 @@ class KidAlertCategory(StrEnum):
 
 class SearchTheme(StrEnum):
     """Tema grea a unei căutări verificate de model, chiar dacă e doar curiozitate. Nu e o alertă: ajunge la
-    tutore doar ca număr în profilul săptămânal („Căutări despre violență: 7, față de 2”). Stă în
-    `kid_events.topic` al rândului SEARCH; nu face parte din contractul clienților."""
+    tutore ca număr în profilul săptămânal („Căutări despre violență: 7, față de 2”) și ca semn lângă căutare în
+    istoric (`HistoryItem.theme`). Stă în `kid_events.topic` al rândului SEARCH."""
 
     VIOLENCE = "VIOLENCE"
     WEAPONS = "WEAPONS"
@@ -283,6 +283,7 @@ class HistoryItem(Model):
     item: ItemOut | None = None
     query: str | None = None
     device_label: str | None = None
+    theme: SearchTheme | None = None   # doar la SEARCH: tema grea, ca părintele să vadă din ce vin cifrele profilului
 
 
 class HistoryDay(Model):

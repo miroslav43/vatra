@@ -20,16 +20,19 @@ import ro.vatra.ui.theme.LoadingBlock
 import ro.vatra.ui.theme.MessageBox
 import ro.vatra.ui.theme.MessageKind
 import ro.vatra.ui.theme.SecondaryButton
+import ro.vatra.ui.theme.SmallLink
 import ro.vatra.ui.theme.UiResult
 import ro.vatra.ui.theme.VatraColors
 import ro.vatra.ui.theme.VatraScreen
 
 private const val NOT_FOUND = 404
 private const val SOURCE_RULES = "RULES"
+private const val THEME_FACT = "theme:"            // ca THEME_PREFIX din backend/app/kids/profile_facts.py
+private const val VIDEO_THEME_FACT = "theme:video:"
 
 /** Profilul săptămânii, cum îl vede tutorele, cu canalele propuse și răspunsul copilului. */
 @Composable
-fun KidProfileView(kid: KidOut, onBack: () -> Unit) {
+fun KidProfileView(kid: KidOut, onBack: () -> Unit, onHeavySearches: (() -> Unit)? = null) {
     var profile by remember { mutableStateOf<KidProfileOut?>(null) }
     var missing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -57,7 +60,7 @@ fun KidProfileView(kid: KidOut, onBack: () -> Unit) {
                 style = MaterialTheme.typography.bodyLarge,
             )
         } else {
-            ProfileContent(current)
+            ProfileContent(current, onHeavySearches)
             current.kidReply?.let { reply ->
                 ColorCard(VatraColors.CalmContainer) {
                     Text("Răspunsul ${RomanianNames.genitive(kid.displayName)}", style = MaterialTheme.typography.titleMedium)
@@ -96,7 +99,7 @@ fun KidProfileView(kid: KidOut, onBack: () -> Unit) {
 
 /** Conținutul comun: la treapta 3, copilul vede exact același lucru ca tutorele. */
 @Composable
-fun ProfileContent(profile: KidProfileOut) {
+fun ProfileContent(profile: KidProfileOut, onHeavySearches: (() -> Unit)? = null) {
     val facts = profile.content.facts.associate { it.id to it.text }
     InfoCard {
         Text("Săptămâna din ${KidTexts.day(profile.weekStart).lowercase()}", style = MaterialTheme.typography.titleMedium)
@@ -117,6 +120,9 @@ fun ProfileContent(profile: KidProfileOut) {
         InfoCard {
             Text("Cifrele", style = MaterialTheme.typography.titleLarge)
             Bullets(facts.values.toList())
+            // Căutările pe teme grele (nu și minutele de video): istoricul arată exact care au fost.
+            val heavy = facts.keys.any { it.startsWith(THEME_FACT) && !it.startsWith(VIDEO_THEME_FACT) }
+            if (heavy && onHeavySearches != null) SmallLink("Vezi căutările pe teme grele", onClick = onHeavySearches)
         }
     }
 }

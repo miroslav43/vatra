@@ -43,6 +43,7 @@ fun KidScreen(nav: NavController, kidId: String) {
     var error by remember { mutableStateOf<String?>(null) }
     var gone by remember { mutableStateOf(false) }
     var section by rememberSaveable { mutableStateOf(KidSection.HOME) }
+    var heavyHistory by rememberSaveable { mutableStateOf(false) }   // istoricul deschis din profil: doar temele grele
 
     val reload: suspend () -> Unit = {
         var failed: String? = null
@@ -114,15 +115,21 @@ fun KidScreen(nav: NavController, kidId: String) {
                 }
             }
             SecondaryButton("Profilul săptămânii", onClick = { section = KidSection.PROFILE })
-            SecondaryButton("Istoric", onClick = { section = KidSection.HISTORY })
+            SecondaryButton("Istoric", onClick = {
+                heavyHistory = false
+                section = KidSection.HISTORY
+            })
             SecondaryButton("Aprobat și blocat", onClick = { section = KidSection.APPROVALS })
             SecondaryButton("Televizor și browser", onClick = { section = KidSection.DEVICES })
             SecondaryButton("Setări și tutori", onClick = { section = KidSection.SETTINGS })
         }
         KidSection.DEVICES -> KidDevicesView(current, reload, back)
         KidSection.APPROVALS -> KidApprovalsView(current, back)
-        KidSection.HISTORY -> KidHistoryView(current, back)
-        KidSection.PROFILE -> KidProfileView(current, back)
+        KidSection.HISTORY -> KidHistoryView(current, back, heavyOnly = heavyHistory)
+        KidSection.PROFILE -> KidProfileView(current, back, onHeavySearches = {
+            heavyHistory = true
+            section = KidSection.HISTORY
+        })
         KidSection.SETTINGS -> KidSettingsView(current, reload, onLeave = { nav.popBackStack() }, onBack = back)
     }
 }

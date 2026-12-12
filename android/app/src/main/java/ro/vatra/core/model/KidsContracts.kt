@@ -76,6 +76,17 @@ enum class KidAlertCategory(val label: String) {
     @SerialName("OTHER") OTHER("Ceva grav"),
 }
 
+/** Tema grea a unei căutări (SearchTheme pe server), cu numele din „Căutări despre …” din profil. */
+@Serializable
+enum class SearchTheme(val label: String) {
+    @SerialName("VIOLENCE") VIOLENCE("violență"),
+    @SerialName("WEAPONS") WEAPONS("arme"),
+    @SerialName("EXTREMISM") EXTREMISM("terorism și extremism"),
+    @SerialName("DRUGS") DRUGS("droguri"),
+    @SerialName("GAMBLING") GAMBLING("pariuri și jocuri de noroc"),
+    @SerialName("ADULT") ADULT("sex și conținut pentru adulți"),
+}
+
 // -------------------------------------------------------------- conectarea
 
 @Serializable
@@ -225,6 +236,8 @@ data class HistoryItem(
     val item: ItemOut? = null,
     val query: String? = null,
     @SerialName("device_label") val deviceLabel: String? = null,
+    /** Doar la SEARCH; o temă necunoscută (adăugată mai târziu pe server) devine null (coerceInputValues). */
+    val theme: SearchTheme? = null,
 )
 
 @Serializable

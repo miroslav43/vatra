@@ -66,3 +66,95 @@ WP-A3 durează 3 h, WP-C3 6 h.
 ## Note de la agent
 
 _Aici agentul notează ce lipsește din contracte, ce a rămas de verificat pe telefon și orice abatere._
+
+### Ce s-a construit
+
+Fișierele sunt în `android/app/src/main/java/ro/vatra/shield/` și `ui/minor/`. Listele stau în `app/src/main/assets/shield/` (`onjn.txt`, `gambling_test.txt`, `adult_test.txt`) și sunt copiate din `docs/research/`. În memorie intră 3.058 de domenii unice.
+
+| Fișier | Ce face |
+| --- | --- |
+| `DnsPacket.kt` | Kotlin pur. Citește IPv4/UDP/DNS (id, nume, tip) și construiește NXDOMAIN, SERVFAIL și răspunsul reîmpachetat, cu sumele de control IP și UDP. `clampTtl` limitează TTL-urile |
+| `ShieldRules.kt` | Listele din assets plus Room, cu potrivire pe sufix. Decizia: BLOCK doar pentru `MINOR_BLOCKED_CATEGORIES`, altfel ALLOW, cu marcaj „suspect” |
+| `DnsTunnel.kt` | Bucla pe un fir dedicat (`Os.poll` 500 ms, apoi `read`). BLOCK primește NXDOMAIN pe loc, ALLOW pleacă la serverul real pe IO |
+| `DnsForwarder.kt` | Un `DatagramSocket` cu `protect()`. Întâi DNS-ul rețelei de dedesubt, apoi 1.1.1.1, câte 1,5 s fiecare (≈3 s). Fără răspuns → SERVFAIL |
+| `ShieldClassifier.kt` | `classify` în fundal, o dată pe domeniu și pe sesiune; după o eroare reîncearcă peste 60 s. BLOCK cu `source` nenul se salvează în Room; WARN dă o notificare |
+| `ShieldVpnService.kt` | Configurează Builder-ul și prim-planul, tratează `onRevoke`/`onDestroy` și deduplică blocările (30 s pe domeniu) |
+| `ShieldNotifications.kt`, `ShieldTexts.kt`, `ShieldStats.kt` | Notificările, textele în română și contorul zilnic |
+| `ShieldStatusWorker.kt`, `ShieldSyncWorker.kt` | Starea scutului (`APPEND_OR_REPLACE`, fără retrimiterea aceleiași stări) și lista dinamică (acum și la fiecare 15 min) |
+| `ui/minor/MinorScreens.kt`, `MinorParts.kt` | `MinorHomeScreen` și `BlockScreen`, plus componentele lor |
+
+**Configurația VPN:** `addAddress(10.111.222.1/32)`, `addDnsServer(10.111.222.2)`, `addRoute(10.111.222.2/32)`, `allowFamily(AF_INET6)`, `setMtu(1500)`, `setBlocking(true)`, `setMetered(false)`, `addDisallowedApplication(ro.vatra)`.
+- `allowFamily(AF_INET6)`: IPv6-ul telefonului nu e blocat și nu trece prin tunel.
+- `setMetered(false)`: VPN-ul moștenește de la rețeaua de dedesubt dacă e „cu date limitate”.
+- `addDisallowedApplication(ro.vatra)`: apelurile Vatra la server nu trec prin filtru.
+
+`startForeground(…, SYSTEM_EXEMPTED)` se cheamă doar după `establish()`, în `try/catch`. Dacă sistemul refuză, rămâne o notificare permanentă simplă.
+
+### Convenții noi (pentru integrator)
+
+1. **Extra-ul de rută:** notificarea de blocare deschide `MainActivity` cu extra-ul String `"ro.vatra.route"`, cu valoarea `Routes.block(domain, category.wire)`. Constanta este `ShieldNotifications.EXTRA_ROUTE`. Intent-ul are flagurile `NEW_TASK | CLEAR_TOP | SINGLE_TOP`, iar PendingIntent-ul are `FLAG_IMMUTABLE | FLAG_UPDATE_CURRENT` și un requestCode diferit pe domeniu. MainActivity îl citește în `onCreate` și în `onNewIntent`. Textul notificării nu conține domeniul.
+2. **`ShieldController.lastError`:** `StateFlow<String?>`, adăugat fără să schimbe semnăturile existente. Ține motivul ultimei porniri eșuate, în română.
+3. **Chei noi în `ShieldMetaKeys`:**
+   - `BLOCKED_TODAY`, cu valoarea `aaaa-ll-zz|n`: contorul zilnic, singura urmă locală, fără domenii;
+   - `STATUS_SENT`: ultima stare trimisă cu succes, ca aceeași stare să nu plece de două ori.
+
+   `Daos.kt` nu s-a schimbat.
+4. **„Ajutor acum”** pe `MinorHomeScreen`: `nav.navigate(Routes.helpNow) { launchSingleTop = true }`, cu `// TODO(integrare): HelpNowLauncher.open(nav)` (cerut de coordonator).
+5. **Intrările de pe `MinorHomeScreen`:** „Ajutor acum”, „Cererile de ajutor” (→ `helperInbox`, doar dacă `Session.supported()` nu e gol), „Jurnal” și „Ce se trimite despre mine” (→ `consents`).
+6. **Pornirea automată:** dacă acordul pentru VPN există deja, `MinorHomeScreen` pornește scutul singur, fiindcă la minori scutul e mereu activ. Serviciul primește `START_STICKY` și acceptă și `android.net.VpnService` („VPN permanent” din setări).
+7. **Regulile scutului de pe server**, aplicate după mesajul coordonatorului:
+   - `since=0` întoarce instantaneul complet: se șterg rândurile AI/REVIEW și se pun cele din `add`;
+   - o versiune mai mică decât cea salvată (după `seed --reset`) duce tot la instantaneul complet;
+   - workerii nu cheamă serverul dacă `Session.member()?.isMinor != true`, iar un 403 la liste se trece în liniște;
+   - un `classify` cu `source: null` nu se salvează și poate fi reîncercat.
+
+### Abateri și decizii
+
+- **Domeniul suspect:** e PERMIS, iar răspunsul lui primește un TTL de cel mult 5 s, ca după verdict cererea următoare să ajungă iar la VPN. Chrome are însă cache-ul lui de nume (în jur de un minut) și refolosește conexiunile deschise. La demo, a doua deschidere se face într-un tab incognito sau după un minut.
+- **Fără istoric de domenii:**
+  - pe telefon nu rămân verdictele ALLOW sau WARN;
+  - în Room ajung doar verdictele BLOCK (din `classify` sau din liste);
+  - deduplicarea și harta „clasificat în sesiune” stau doar în memorie;
+  - logurile nu conțin domenii, doar tipuri de erori, acțiuni și durate.
+- **Ce se aruncă din tunel:** TCP spre portul 53 sau 853 și fragmentele IP. Rezolvatorul Android revine la UDP. Un răspuns mai mare decât MTU-ul se scrie întreg, nefragmentat, în tun (merge cu tun-ul din Linux).
+- **Filtrul pe nume:** `bet`, `casino`, `slot`, `pariu`, `777`, plus `cazino`, `poker`, `jackpot`, `roulette`, `ruleta`, `pacanele`, `bingo` și, pentru adulți, `porn`, `xxx`, `hentai`, `nsfw`, `escort`. Numele `.arpa`, `.local`, `.lan`, `.home` și `.internal` nu se clasifică niciodată.
+- **Pictograma notificărilor:** `android.R.drawable.ic_lock_lock`, din sistem, fiindcă `res/drawable` nu e al acestui WP.
+- **`Session.member()` fără `isMinor`:** pe telefonul pornit cu „Sunt minor, am scutul”, fără invitație, scutul merge local, dar starea și lista dinamică nu pleacă.
+
+### Ce am verificat efectiv
+
+- `cd android && ./gradlew assembleDebug lintDebug`: trec, lint fără nicio problemă (din `local.properties` local).
+- **`DnsPacket`** pe JVM, într-un proiect separat din scratchpad, nu în repo. Pachetele de test le-a construit Python, iar ieșirea am verificat-o cu dnspython și cu sume de control calculate independent:
+  - citirea id/nume/tip, cu litere mici;
+  - respinse: fragment, TCP, portul 853, QR=1, pachet scurt; pointer de compresie și caractere invalide → nume null;
+  - NXDOMAIN și SERVFAIL, cu întrebarea copiată și flagurile RD/RA;
+  - sumele de control IP și UDP;
+  - un răspuns real de la 1.1.1.1 reîmpachetat identic;
+  - `clampTtl` (3452/152 → 5), cu OPT/EDNS neatins.
+- **Pe un emulator Android 16 (API 36, arm64, AVD temporar):**
+  - scutul pornește: dialogul de acord, „Cancel” afișează mesajul de refuz, „OK” pornește scutul;
+  - serviciul e în prim-plan cu tipul `0x400` (`systemExempted`), notificarea permanentă „Scutul este activ”;
+  - VPN-ul are doar ruta `10.111.222.2/32` și DNS-ul `10.111.222.2`;
+  - `google.com` și `wikipedia.org` se rezolvă; `www.bet365.com`, `m.superbet.ro` și `pornhub.com` dau „unknown host” (sub 50 ms, fără rețea);
+  - notificarea „Am blocat un site · conținut pentru adulți / jocuri de noroc”, fără domeniu; contorul de pe ecran: „Azi am blocat 3 site-uri.”;
+  - cu un server fals pentru `classify`: `alphabet.com` (suspect, cuvântul „bet”) se deschide prima dată, verdictul BLOCK vine în 96 ms, apoi `alphabet.com` și `abc.alphabet.com` sunt blocate, inclusiv după reinstalare;
+  - un BLOCK cu `source: null` nu se salvează și nu blochează;
+  - „Uită VPN” din setări: `onRevoke` → „Scutul s-a oprit”, bucla se oprește, starea `false` intră în coadă (sărită aici, fiindcă emulatorul nu avea sesiune), notificarea dispare, internetul merge mai departe fără scut;
+  - avertismentul „DNS privat” apare când modul e „nume de server”. Pe emulator, cu `dns.google` setat, blocarea a mers mai departe în primele secunde. Rezultatul nu e concludent, deci pe telefon DNS-ul privat se oprește oricum.
+
+### Ce rămâne de verificat pe telefonul lui Andrei
+
+Pregătire pentru demo:
+- Setări → Rețea și internet → **DNS privat → Dezactivat**;
+- Chrome → Setări → Confidențialitate și securitate → **„Folosește DNS securizat” dezactivat**, sau cel puțin fără un furnizor ales de mână (android-facts.md, C3).
+
+Nu porniți „Blochează conexiunile fără VPN” pentru Vatra. VPN-ul rutează doar DNS-ul, așa că modul acesta ar tăia tot internetul. „VPN permanent” fără blocare e în regulă.
+
+1. Instalare, invitația `ANDREI1`, „Pornește scutul” (notificări + acord VPN), apoi notificarea permanentă.
+2. Chrome → un domeniu din `gambling_test.txt` (de exemplu `superbet.ro`): pagina dă eroare DNS, iar notificarea spune „Am blocat un site · jocuri de noroc”. Atingerea notificării deschide `BlockScreen`, care depinde de MainActivity de pe main (n-am putut-o încerca aici).
+3. „Cred că e o greșeală”, cu motiv sau fără: răspunsul e „Am trimis. Până se verifică, regula rămâne activă.”. Verificați rândul din `domain_appeals`.
+4. `casino-test.solemtrix.ro`, dacă există (azi nu se rezolvă): prima dată se deschide, a doua oară (tab incognito sau după un minut) e blocat. Pe server ar trebui să apară un singur `classify`.
+5. Setări → VPN → Vatra → deconectare sau „Uită”: Ioana primește doar „O protecție s-a oprit”.
+6. De confirmat:
+   - `startForeground(systemExempted)` pe telefonul real (pe emulator a mers);
+   - dacă rețeaua operatorului dă doar DNS IPv6 (forwarder-ul îl folosește direct, cu 1.1.1.1 ca rezervă).

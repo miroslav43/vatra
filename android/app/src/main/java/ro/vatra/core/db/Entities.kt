@@ -89,4 +89,10 @@ data class ShieldMeta(
 object ShieldMetaKeys {
     /** Ultima versiune primită de la `GET /shield/lists?since=N`. */
     const val LISTS_VERSION = "lists_version"
+
+    /** Contorul zilnic de blocări (WP-C3): `aaaa-ll-zz|n`. Fără domenii, fără istoric (ShieldStats). */
+    const val BLOCKED_TODAY = "blocked_today"
+
+    /** Ultima stare trimisă cu succes la `POST /shield/status`: "true" sau "false" (ShieldStatusWorker). */
+    const val STATUS_SENT = "status_sent"
 }

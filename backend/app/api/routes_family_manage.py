@@ -39,7 +39,7 @@ def cancel_invite(
 def update_me(
     body: MeUpdate, member: Member = Depends(adult_or_elder), db: Session = Depends(get_db)
 ) -> MemberOut:
-    """Numele și rolul meu. 409 dacă sunt tutore sau singurul adult și vreau să trec pe „bunic”."""
+    """Numele și rolul meu. Singur trec doar pe „bunic”: 409 dacă sunt tutore sau singurul adult."""
 
     def action() -> None:
         if body.display_name is not None:
@@ -61,10 +61,18 @@ def leave_family(
 
     def action() -> None:
         leaving.release(db, member)
-        manage.leave(db, member)
+        manage.leave(db, member, utcnow())
 
     run(db, action)
     return OkResponse()
+
+
+@router.post("/families/{family_id}/members/{member_id}/adult", response_model=MemberOut)
+def make_adult(
+    family_id: str, member_id: str, caller: Member = Depends(current_member), db: Session = Depends(get_db)
+) -> MemberOut:
+    """Un adult îi dă unui „bunic” rolul de „adult”: poate invita și poate fi tutore."""
+    return member_out(run(db, lambda: manage.make_adult(db, caller, family_id, member_id, utcnow())))
 
 
 @router.delete("/families/{family_id}/members/{member_id}", response_model=OkResponse)
@@ -75,9 +83,10 @@ def remove_member(
 
     def action() -> None:
         manage.require_adult_of(caller, family_id)
-        member = manage.removable(db, caller, member_id, utcnow())
+        now = utcnow()
+        member = manage.removable(db, caller, member_id, now)
         leaving.release(db, member)
-        manage.remove(db, caller, member)
+        manage.remove(db, caller, member, now)
 
     run(db, action)
     return OkResponse()

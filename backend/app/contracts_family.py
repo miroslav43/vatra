@@ -19,7 +19,7 @@ class InviteItem(Model):
 
 
 class MeUpdate(Model):
-    """`PATCH /me`: doar câmpurile trimise se schimbă. Rolul, doar între ADULT și ELDER."""
+    """`PATCH /me`: doar câmpurile trimise se schimbă. Rolul, doar spre ELDER: pe ADULT îl dă un adult."""
 
     display_name: str | None = Field(default=None, min_length=1, max_length=100)
     role: Role | None = None

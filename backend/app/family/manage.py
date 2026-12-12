@@ -18,6 +18,7 @@ from app.db import Device, Family, Incident, Invite, JournalEntry, Member, Signa
 from app.db_plans import Plan
 from app.family import errors
 from app.family.membership import clean_name
+from app.family.push import FamilyPush, notify_members
 
 log = logging.getLogger(__name__)
 
@@ -26,7 +27,9 @@ INACTIVE_AFTER = timedelta(days=7)
 _ONLY_ADULTS = "Doar un adult din această familie poate face asta."
 _NO_INVITE = "Invitația nu mai există. Poate a fost folosită între timp."
 _NO_MEMBER = "Nu am găsit acest om în familia ta."
+_ASK_ADULT = "Rolul de „adult” îl dă un adult din familie, din „Familia mea”."
 _BAD_ROLE = "Poți alege doar între „adult” și „bunic”."
+_ONLY_ELDERS = "Doar un „bunic” poate primi rolul de „adult”."
 _LAST_ADULT = "Ești singurul adult din familie. Invită întâi alt adult."
 _SELF = "Pentru tine, folosește „Ies din familie”."
 _IS_KID = "Pe un copil îl scoate tutorele lui, din „Copiii mei”."
@@ -77,20 +80,42 @@ def rename(member: Member, display_name: str) -> None:
 
 
 def change_role(db: Session, member: Member, role: Role) -> None:
+    """Singur trec doar pe „bunic”. Un adult poate invita oameni, deci un escroc la telefon ar cere tocmai rolul ăsta."""
     if member.is_minor or role not in (Role.ADULT, Role.ELDER):
         raise errors.invalid(_BAD_ROLE)
     if role.value == member.role:
         return
-    if role is Role.ELDER:
-        _lock_family(db, member.family_id)
-        if not _other_adults(db, member):
-            raise errors.conflict(_LAST_ADULT)
+    if role is Role.ADULT:
+        raise errors.forbidden(_ASK_ADULT)
+    _lock_family(db, member.family_id)
+    if not _other_adults(db, member):
+        raise errors.conflict(_LAST_ADULT)
+    _set_role(db, member, role)
+
+
+def make_adult(db: Session, caller: Member, family_id: str, member_id: str, now: datetime) -> Member:
+    """Un adult îi dă unui „bunic” rolul de „adult”, de exemplu ca să poată fi tutore. El și ceilalți adulți află."""
+    require_adult_of(caller, family_id)
+    member = db.get(Member, member_id)
+    if member is None or member.family_id != family_id:
+        raise errors.not_found(_NO_MEMBER)
+    if member.role == Role.ADULT.value:
+        return member
+    if member.is_minor or member.role != Role.ELDER.value:
+        raise errors.conflict(_ONLY_ELDERS)
+    others = [adult for adult in _adult_ids(db, family_id) if adult != caller.id]
+    _set_role(db, member, Role.ADULT)
+    notify_members(db, [*others, member.id], FamilyPush.FAMILY_ROLE, now)
+    return member
+
+
+def _set_role(db: Session, member: Member, role: Role) -> None:
     member.role = role.value
     db.flush()
     log.info("member.role_changed member_id=%s role=%s", member.id, role.value)
 
 
-def leave(db: Session, member: Member) -> None:
+def leave(db: Session, member: Member, now: datetime) -> None:
     """Șterge profilul meu, cu tot ce ține de el. Ultimul om ia cu el și familia."""
     _lock_family(db, member.family_id)
     others = db.scalar(
@@ -99,7 +124,9 @@ def leave(db: Session, member: Member) -> None:
     if others and member.role == Role.ADULT.value and not _other_adults(db, member):
         raise errors.conflict(_LAST_ADULT)
     _delete(db, member)
-    if not others:
+    if others:
+        notify_members(db, _adult_ids(db, member.family_id), FamilyPush.FAMILY_LEFT, now)
+    else:
         db.execute(delete(Family).where(Family.id == member.family_id))
     log.info("member.left member_id=%s family_deleted=%d", member.id, not others)
 
@@ -108,7 +135,8 @@ def leave(db: Session, member: Member) -> None:
 
 
 def removable(db: Session, caller: Member, member_id: str, now: datetime) -> Member:
-    """Omul pe care îl pot scoate, după toate verificările."""
+    """Omul pe care îl pot scoate, după toate verificările. Contează și dispozitivele din care a ieșit: cine s-a
+    deconectat ieri nu e un profil părăsit."""
     if caller.role != Role.ADULT.value:
         raise errors.forbidden(_ONLY_ADULTS)
     member = db.get(Member, member_id)
@@ -122,18 +150,19 @@ def removable(db: Session, caller: Member, member_id: str, now: datetime) -> Mem
         select(Device.id)
         .where(
             Device.member_id == member.id,
-            Device.revoked_at.is_(None),
             func.coalesce(Device.last_seen_at, Device.created_at) > now - INACTIVE_AFTER,
         )
         .limit(1)
     )
-    if active is not None:
+    if active is not None or member.created_at > now - INACTIVE_AFTER:
         raise errors.conflict(_ACTIVE)
     return member
 
 
-def remove(db: Session, caller: Member, member: Member) -> None:
+def remove(db: Session, caller: Member, member: Member, now: datetime) -> None:
     _delete(db, member)
+    others = [adult for adult in _adult_ids(db, caller.family_id) if adult != caller.id]
+    notify_members(db, others, FamilyPush.FAMILY_LEFT, now)
     log.info("member.removed member_id=%s by=%s", member.id, caller.id)
 
 
@@ -158,6 +187,12 @@ def _other_adults(db: Session, member: Member) -> int:
             )
         )
         or 0
+    )
+
+
+def _adult_ids(db: Session, family_id: str) -> list[str]:
+    return list(
+        db.scalars(select(Member.id).where(Member.family_id == family_id, Member.role == Role.ADULT.value))
     )
 
 

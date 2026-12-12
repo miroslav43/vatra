@@ -19,6 +19,8 @@ class FamilyPush(StrEnum):
     """`data.kind` din FCM. Cele cu „KID_” deschid „Copiii mei” pe telefon."""
 
     FAMILY_JOINED = "FAMILY_JOINED"    # cineva a acceptat o invitație
+    FAMILY_LEFT = "FAMILY_LEFT"        # cineva a ieșit sau a fost scos
+    FAMILY_ROLE = "FAMILY_ROLE"        # un „bunic” a primit rolul de „adult”
     KID_OFFER = "KID_OFFER"            # cineva îmi propune să fiu tutore
     KID_GUARDIANS = "KID_GUARDIANS"    # s-au schimbat tutorii unui copil
     KID_GONE = "KID_GONE"              # zona unui copil a fost ștearsă

@@ -42,6 +42,8 @@ BODIES: dict[str, str] = {
     KidPush.KID_AGENT.value: "Vezi ce a hotărât Vatra azi",
     # schimbări în familie
     FamilyPush.FAMILY_JOINED.value: "Cineva a intrat în familie",
+    FamilyPush.FAMILY_LEFT.value: "Cineva nu mai e în familie",
+    FamilyPush.FAMILY_ROLE.value: "S-a schimbat un rol în familie",
     FamilyPush.KID_OFFER.value: "Cineva te roagă să ai grijă de un copil",
     FamilyPush.KID_GUARDIANS.value: "S-au schimbat tutorii unui copil",
     FamilyPush.KID_GONE.value: "Zona unui copil a fost ștearsă",

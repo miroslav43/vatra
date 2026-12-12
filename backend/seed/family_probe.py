@@ -16,14 +16,14 @@ import httpx
 from sqlalchemy import select, update
 
 from app.contracts_kids import NOTICE_VERSION
-from app.db import Device, Outbox, OutboxKind, session_scope, utcnow
+from app.db import Device, Member, Outbox, OutboxKind, session_scope, utcnow
 from app.db_kids import KidApproval
 from seed import kids_probe as base
 from seed.accounts_probe import client_address, entered, login, unique_name
 from seed.kids_probe import CONFLICT, FORBIDDEN, NOT_FOUND, PIN, SITE, UNAUTHORIZED, WRONG_PIN, Caller, check
 
 PASSWORD, NEW_PASSWORD = "parola copilului", "parola lui nouă"
-INVALID = 422
+INVALID, TOO_MANY = 422, 429
 
 
 def card(parent: Caller, kid_id: str) -> dict[str, Any]:
@@ -103,6 +103,19 @@ def probe_phone_logout(http: httpx.Client, parent: Caller, kid_id: str, name: st
     check("cu PIN iese, iar tutorii află", after == UNAUTHORIZED and pushed(kid_id, "KID_REMOVED") >= 1, after)
     cleared = parent.ask("PUT", f"kids/{kid_id}/settings", {"clear_pin": True, "display_name": "  Nume nou "})
     check("PIN scos, nume schimbat", not cleared["has_pin"] and cleared["display_name"] == "Nume nou", cleared["has_pin"])
+
+
+def probe_pin_guessing(http: httpx.Client, parent: Caller, kid_id: str, name: str) -> None:
+    """Contul lui îi dă oricâte dispozitive, dar nu și oricâte încercări la PIN."""
+    parent.ask("PUT", f"kids/{kid_id}/settings", {"pin": PIN})
+    codes: list[int] = []
+    for _ in range(7):
+        phone = entered(http, name, PASSWORD)
+        codes += [phone.status("POST", "me/kid/logout", {"pin": WRONG_PIN}) for _ in range(5)]
+    check("PIN ghicit de pe dispozitive noi → 429", codes[0] == FORBIDDEN and codes[-1] == TOO_MANY, codes.count(FORBIDDEN))
+    parent.ask("PUT", f"kids/{kid_id}/settings", {"pin": "9753"})
+    fresh = entered(http, name, PASSWORD).status("POST", "me/kid/logout", {"pin": "9753"})
+    check("PIN nou de la părinte → merge din nou", fresh == 200, fresh)
 
 
 def probe_password_reset(http: httpx.Client, parent: Caller, kid_id: str, name: str) -> None:
@@ -185,10 +198,18 @@ def probe_family(http: httpx.Client, parent: Caller, stranger: Caller, kid_id: s
     last = parent.status("PATCH", "me", {"role": "ELDER"})
     check("nume schimbat; singurul adult rămâne adult", renamed == "Mama mare" and last == CONFLICT, (renamed, last))
     target = f"families/{parent.family_id}/members/{elder.member_id}"
+    alone, granted = elder.status("PATCH", "me", {"role": "ADULT"}), parent.ask("POST", f"{target}/adult")["role"]
+    back = elder.ask("PATCH", "me", {"role": "ELDER"})["role"]
+    roles = (alone, granted, back)
+    check("rolul de „adult” îl dă doar un adult", roles == (FORBIDDEN, "ADULT", "ELDER"), roles)
     active, by_elder = parent.status("DELETE", target), elder.status("DELETE", target)
     check("un om activ nu poate fi dat afară", (active, by_elder) == (CONFLICT, FORBIDDEN), (active, by_elder))
+    elder.ask("POST", "devices/logout", {})
+    out = parent.status("DELETE", target)
+    check("cine s-a deconectat azi nu e un profil părăsit", out == CONFLICT, out)
     with session_scope() as db:
         long_ago = utcnow() - timedelta(days=8)
+        db.execute(update(Member).where(Member.id == elder.member_id).values(created_at=long_ago))
         db.execute(
             update(Device).where(Device.member_id == elder.member_id).values(last_seen_at=long_ago, created_at=long_ago)
         )
@@ -231,6 +252,7 @@ def run(http: httpx.Client, families: list[str], kids: list[str]) -> None:
     name, phone = probe_kid_account(http, parent, other, kid_id)
     probe_new_phone(http, parent, kid_id, name, phone)
     probe_phone_logout(http, parent, kid_id, name)
+    probe_pin_guessing(http, parent, kid_id, name)
     probe_password_reset(http, parent, kid_id, name)
     probe_preview(http, parent, kid_id)
     probe_ask_again(parent, entered(http, name, NEW_PASSWORD))

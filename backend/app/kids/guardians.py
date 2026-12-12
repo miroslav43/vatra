@@ -43,7 +43,7 @@ from app.db_kids import (
 from app.family import errors
 from app.family.membership import clean_name
 from app.family.push import FamilyPush, notify_members
-from app.kids import advice_store, guardian_offers, usage
+from app.kids import advice_store, guardian_offers, pause, usage
 from app.kids import devices as kid_devices
 from app.kids.access import KidAccess, guardian_ids, lock_guardians, lock_kid
 from app.kids.agent import ledger
@@ -242,6 +242,7 @@ def update_settings(db: Session, access: KidAccess, body: KidSettingsUpdate, now
         settings.pin_hash = None
     elif pin_hash is not None:
         settings.pin_hash = pin_hash
+        pause.pin_changed(kid_id)
     if name is not None:
         access.kid.display_name = name
     settings.updated_at = now

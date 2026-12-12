@@ -25,6 +25,7 @@ object HelpNotifications {
     private const val TITLE = "Vatra"
     private const val HELP_NOTIFICATION_ID = 5101
     private const val SHIELD_NOTIFICATION_ID = 5102
+    private const val PROPOSAL_NOTIFICATION_ID = 5103
 
     fun show(context: Context, kind: String?) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -35,8 +36,18 @@ object HelpNotifications {
             return
         }
         val isShield = kind == SignalType.SHIELD_STATUS.wire
-        val notificationId = if (isShield) SHIELD_NOTIFICATION_ID else HELP_NOTIFICATION_ID
-        val body = if (isShield) "O protecție s-a oprit" else "Ai o cerere de ajutor"
+        val isProposal = kind == SignalType.PROPOSAL.wire
+        val notificationId = when {
+            isShield -> SHIELD_NOTIFICATION_ID
+            isProposal -> PROPOSAL_NOTIFICATION_ID
+            else -> HELP_NOTIFICATION_ID
+        }
+        // Fără nume în notificare (ca pe server): numele se vede doar în aplicație.
+        val body = when {
+            isShield -> "O protecție s-a oprit"
+            isProposal -> "Cineva din familie vrea să vorbiți"
+            else -> "Ai o cerere de ajutor"
+        }
         val openInbox = PendingIntent.getActivity(
             context,
             notificationId,

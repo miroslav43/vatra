@@ -7,6 +7,8 @@ import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 import ro.vatra.core.model.AcceptResponse
+import ro.vatra.core.model.AllGoodRequest
+import ro.vatra.core.model.AllGoodResponse
 import ro.vatra.core.model.AppealRequest
 import ro.vatra.core.model.AppealResponse
 import ro.vatra.core.model.CheckRequest
@@ -35,6 +37,9 @@ import ro.vatra.core.model.PushTokenRequest
 import ro.vatra.core.model.ShieldListsResponse
 import ro.vatra.core.model.ShieldStatusRequest
 import ro.vatra.core.model.StateResponse
+import ro.vatra.core.model.SuggestionActionResponse
+import ro.vatra.core.model.SuggestionResponse
+import ro.vatra.core.model.TalkedResponse
 
 /**
  * Toate rutele REST din 00-MASTER §3. Căile sunt RELATIVE, fără prefixul /v1: baseUrl-ul Retrofit este
@@ -126,4 +131,34 @@ interface VatraApi {
 
     @POST("shield/status")
     suspend fun shieldStatus(@Body body: ShieldStatusRequest): DecisionResponse
+
+    // ------------------------------------- coloana „Țintă”: rezumat, propuneri, Legătura
+
+    @POST("companion/all-good")
+    suspend fun allGood(@Body body: AllGoodRequest): AllGoodResponse
+
+    @POST("signals/{id}/talked")
+    suspend fun talked(@Path("id") signalId: String, @Body body: EmptyRequest = EmptyRequest()): TalkedResponse
+
+    /** Doar sugestia mea (principiul 5): nicio rută nu arată sugestia altcuiva. */
+    @GET("me/suggestion")
+    suspend fun suggestion(): SuggestionResponse
+
+    @POST("me/suggestion/{id}/done")
+    suspend fun suggestionDone(
+        @Path("id") suggestionId: String,
+        @Body body: EmptyRequest = EmptyRequest(),
+    ): SuggestionActionResponse
+
+    @POST("me/suggestion/{id}/notify")
+    suspend fun suggestionNotify(
+        @Path("id") suggestionId: String,
+        @Body body: EmptyRequest = EmptyRequest(),
+    ): SuggestionActionResponse
+
+    @POST("me/suggestion/{id}/dismiss")
+    suspend fun suggestionDismiss(
+        @Path("id") suggestionId: String,
+        @Body body: EmptyRequest = EmptyRequest(),
+    ): SuggestionActionResponse
 }

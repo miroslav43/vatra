@@ -11,6 +11,7 @@ import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import kotlinx.coroutines.flow.Flow
+import ro.vatra.core.connection.WeeklyCounters
 import ro.vatra.core.db.OutboxItem
 import ro.vatra.core.db.VatraDb
 import ro.vatra.core.model.DeliveryStatus
@@ -50,7 +51,11 @@ object HelpQueue {
         require(kind != HelpKind.HELP_REQUEST || situation != null) { "HELP_REQUEST cere o situație" }
         val inserted = VatraDb.get(context).outbox()
             .insert(OutboxItem(requestId = requestId, kind = kind, situation = situation))
-        if (inserted == -1L) Log.i(TAG, "Cererea $requestId era deja în coadă")
+        if (inserted == -1L) {
+            Log.i(TAG, "Cererea $requestId era deja în coadă")
+        } else {
+            WeeklyCounters.record(context, WeeklyCounters.Counter.HELP_REQUESTS)  // rezumatul: doar numărul
+        }
         schedule(context, requestId)
         return requestId
     }

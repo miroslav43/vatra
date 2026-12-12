@@ -26,6 +26,7 @@ import ro.vatra.core.model.DeliveryStatus
 import ro.vatra.core.model.HelpKind
 import ro.vatra.core.model.Pattern
 import ro.vatra.core.model.Risk
+import ro.vatra.core.connection.WeeklyCounters
 import ro.vatra.core.model.Situation
 import ro.vatra.core.net.Net
 import ro.vatra.core.net.NetErrors
@@ -133,6 +134,9 @@ class ShareViewModel(application: Application) : AndroidViewModel(application) {
         } catch (e: SerializationException) {
             checkLocally(text, reason = "răspuns neînțeles")
         }
+        // Rezumatul săptămânal (ALL_GOOD): doar numărul verificărilor și al avertizărilor, fără conținut.
+        WeeklyCounters.record(getApplication(), WeeklyCounters.Counter.MESSAGES_CHECKED)
+        if (outcome.risk != Risk.NONE) WeeklyCounters.record(getApplication(), WeeklyCounters.Counter.WARNINGS)
         return ShareUiState.Done(outcome, HelperActions.firstHelper()?.displayName, HelpState.Idle)
     }
 

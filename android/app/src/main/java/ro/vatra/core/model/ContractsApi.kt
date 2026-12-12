@@ -116,7 +116,10 @@ data class ConsentCreate(
 ) {
     init {
         require(recipientId.length in 1..MEMBER_ID_MAX_LENGTH) { "recipient_id: 1–$MEMBER_ID_MAX_LENGTH caractere" }
-        require(signalType == SignalType.HELP_REQUEST) { "signal_type: doar HELP_REQUEST" }
+        require(signalType == SignalType.HELP_REQUEST || signalType == SignalType.ALL_GOOD) {
+            "signal_type: doar HELP_REQUEST sau ALL_GOOD"
+        }
+        require(signalType != SignalType.ALL_GOOD || autoSend) { "ALL_GOOD pleacă automat: auto_send=true" }
     }
 }
 
@@ -226,6 +229,13 @@ data class InboxItem(
     val active: Boolean? = null,
     val state: IncidentState? = null,
     @SerialName("created_at") val createdAt: String,
+    // PROPOSAL și ALL_GOOD (fără incident): semnalul, propunerea din catalog, numerele rezumatului
+    @SerialName("signal_id") val signalId: String? = null,
+    @SerialName("proposal_kind") val proposalKind: ProposalKind? = null,
+    @SerialName("period_days") val periodDays: Int? = null,
+    @SerialName("messages_checked") val messagesChecked: Int? = null,
+    val warnings: Int? = null,
+    @SerialName("help_requests") val helpRequests: Int? = null,
 )
 
 @Serializable

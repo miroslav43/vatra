@@ -1,8 +1,5 @@
 package ro.vatra.ui.connection
 
-import ro.vatra.R
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -13,17 +10,22 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
+import ro.vatra.R
 import ro.vatra.core.Session
 import ro.vatra.core.model.InboxItem
 import ro.vatra.core.model.PersonRef
 import ro.vatra.core.model.SignalType
 import ro.vatra.core.net.Net
 import ro.vatra.sensors.share.RomanianNames
+import ro.vatra.ui.theme.Avatar
 import ro.vatra.ui.theme.BigButton
+import ro.vatra.ui.theme.GroupedList
 import ro.vatra.ui.theme.InfoCard
+import ro.vatra.ui.theme.ListRow
 import ro.vatra.ui.theme.MessageBox
 import ro.vatra.ui.theme.MessageKind
 import ro.vatra.ui.theme.NO_DIALER_MESSAGE
+import ro.vatra.ui.theme.PersonHeader
 import ro.vatra.ui.theme.PhoneDialog
 import ro.vatra.ui.theme.PollWhileVisible
 import ro.vatra.ui.theme.SecondaryButton
@@ -54,8 +56,7 @@ fun ProposalCard(item: InboxItem, onTalked: () -> Unit) {
     val dial: (String) -> Unit = { phone -> error = if (openDialer(context, phone)) null else NO_DIALER_MESSAGE }
 
     InfoCard {
-        Text(proposalHeadline(item.subjectName), style = MaterialTheme.typography.titleLarge)
-        Text(formatLocalTime(item.createdAt), style = MaterialTheme.typography.bodyMedium)
+        PersonHeader(item.subjectName, item.subjectId, proposalHeadline(item.subjectName), formatLocalTime(item.createdAt))
         error?.let { MessageBox(it, MessageKind.ERROR) }
         BigButton(text = RomanianNames.callNow(item.subjectName), icon = R.drawable.ic_call_fill, onClick = {
             scope.launch {
@@ -95,9 +96,12 @@ fun ProposalCard(item: InboxItem, onTalked: () -> Unit) {
 /** Rezumatul săptămânal: doar numere, fără butoane (nu cere nimic de la omul de sprijin). */
 @Composable
 fun AllGoodCard(item: InboxItem) {
-    InfoCard {
-        Text(allGoodText(item), style = MaterialTheme.typography.titleMedium)
-        Text(formatLocalTime(item.createdAt), style = MaterialTheme.typography.bodyMedium)
+    GroupedList {
+        ListRow(
+            title = allGoodText(item),
+            detail = formatLocalTime(item.createdAt),
+            leading = { Avatar(item.subjectName, item.subjectId) },
+        )
     }
 }
 

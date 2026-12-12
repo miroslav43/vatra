@@ -13,7 +13,7 @@ import ro.vatra.core.model.*
  * Rutele zonei copilului (docs/plans/WP-K0-copii.md), prin `Net.kids()`. Căile sunt relative, ca în [VatraApi].
  * Linkurile, căutările, codurile și ID-urile YouTube merg doar în corp, niciodată în cale.
  */
-interface KidsApi {
+interface KidsApi : KidAgentApi {
 
     // ------------------------------------------------ conectarea (fără token)
 
@@ -101,7 +101,8 @@ interface KidsApi {
     @GET("kids/{id}/profile")
     suspend fun profile(@Path("id") kidId: String): KidProfileOut
 
-    /** Îl face acum; 409 dacă încă nu sunt destule date. */
+    /** Îl face acum, apoi îl compară cu al părintelui (până la ~70 s); 409 dacă încă nu sunt destule date. */
+    @ReadTimeout(seconds = 90)
     @POST("kids/{id}/profile")
     suspend fun buildProfile(@Path("id") kidId: String, @Body body: EmptyRequest = EmptyRequest()): KidProfileOut
 
@@ -124,6 +125,8 @@ interface KidsApi {
     @POST("me/kid/events")
     suspend fun sendEvents(@Body body: KidEventsRequest): KidEventsResponse
 
+    /** Poate dura ~15 s: dacă e pornit, agentul familiei răspunde pe loc. */
+    @ReadTimeout(seconds = 30)
     @POST("me/kid/requests")
     suspend fun ask(@Body body: KidRequestCreate): KidRequestOut
 

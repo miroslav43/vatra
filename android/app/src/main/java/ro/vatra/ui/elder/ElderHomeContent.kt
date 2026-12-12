@@ -74,13 +74,18 @@ fun ElderHomeContent(state: ElderHomeState, actions: ElderHomeActions, notices: 
                 BigButton("Alege oamenii", onClick = actions.onChooseHelpers)
             }
         }
-        if (state.listening) ListeningCard(actions.onStopListening)
+        if (state.listening) ListeningCard()
         if (state.micDenied) {
             MessageBox("Fără microfon nu pot asculta apelul. Îl poți permite din setările telefonului.", MessageKind.ERROR)
         }
         Tiles(
-            listOfNotNull(
-                Tile("Ascultă apelul", R.drawable.ic_hearing, actions.onListen).takeIf { !state.listening },
+            listOf(
+                // Același loc pornește și oprește, deci plăcile nu se mută când ascultă.
+                if (state.listening) {
+                    Tile("Oprește ascultarea", R.drawable.ic_hearing, actions.onStopListening, strong = true)
+                } else {
+                    Tile("Ascultă apelul", R.drawable.ic_hearing, actions.onListen)
+                },
                 Tile("Verifică un mesaj", R.drawable.ic_chat, actions.onCheckMessage),
                 Tile("Sună pe cineva", R.drawable.ic_call_fill, actions.onCallSomeone),
                 Tile("Setări", R.drawable.ic_settings_fill, actions.onSettings),
@@ -98,18 +103,17 @@ fun ElderHomeContent(state: ElderHomeState, actions: ElderHomeActions, notices: 
 }
 
 @Composable
-private fun ListeningCard(onStop: () -> Unit) {
+private fun ListeningCard() {
     InfoCard(
         color = MaterialTheme.colorScheme.primaryContainer,
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
     ) {
         Text("Ascult apelul", style = MaterialTheme.typography.titleLarge)
         Text("Pune telefonul pe difuzor.", style = MaterialTheme.typography.bodyLarge)
-        BigButton("Oprește ascultarea", onClick = onStop)
     }
 }
 
-private class Tile(val label: String, @DrawableRes val icon: Int, val onClick: () -> Unit)
+private class Tile(val label: String, @DrawableRes val icon: Int, val onClick: () -> Unit, val strong: Boolean = false)
 
 @Composable
 private fun Tiles(tiles: List<Tile>) {
@@ -128,8 +132,8 @@ private fun Tiles(tiles: List<Tile>) {
 private fun TileCard(tile: Tile, modifier: Modifier) {
     Surface(
         onClick = tile.onClick,
-        color = VatraColors.Paper,
-        contentColor = VatraColors.Ink,
+        color = if (tile.strong) MaterialTheme.colorScheme.primary else VatraColors.Paper,
+        contentColor = if (tile.strong) VatraColors.Paper else VatraColors.Ink,
         shape = MaterialTheme.shapes.large,
         modifier = modifier.heightIn(min = 132.dp).semantics { role = Role.Button },
     ) {
@@ -141,7 +145,7 @@ private fun TileCard(tile: Tile, modifier: Modifier) {
             Icon(
                 painterResource(tile.icon),
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = if (tile.strong) VatraColors.Paper else MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(40.dp),
             )
             Text(tile.label, style = MaterialTheme.typography.titleMedium)

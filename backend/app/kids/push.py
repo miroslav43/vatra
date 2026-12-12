@@ -23,6 +23,7 @@ class KidPush(StrEnum):
     KID_REQUEST = "KID_REQUEST"    # „Cineva din familie îți cere voie”
     KID_ALERT = "KID_ALERT"        # pleacă imediat, și în orele de liniște
     KID_REMOVED = "KID_REMOVED"    # extensia a fost scoasă
+    KID_AGENT = "KID_AGENT"        # ce a hotărât agentul, cel mult una pe zi, seara
     KID_THEMES = "KID_THEMES"      # profilul săptămânii: temele grele au crescut mult (doar cine a cerut-o)
 
 

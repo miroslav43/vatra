@@ -1,10 +1,10 @@
 # Vatra: extensia pentru browserul copilului
 
 Merge în Chrome și Edge (versiunea 111 sau mai nouă). Arată copilului video-urile aprobate, oprește site-urile
-nepotrivite și ține minutele de YouTube, după treapta aleasă de tine în aplicația Vatra. Căutările de pe YouTube și
-de pe Google, Bing și celelalte motoare de căutare trec prin filtrul de pericol; în profilul săptămânal vezi câte au
-fost despre teme grele (violență, arme, extremism, droguri, pariuri, sex). Mesajele nu se citesc. Căutarea sigură e
-impusă pe Google, Bing, DuckDuckGo, Yahoo și Brave: rezultatele explicite nu apar.
+nepotrivite și ține minutele de YouTube, după treapta copilului din aplicația Vatra. Căutările de pe YouTube și
+de pe Google, Bing și celelalte motoare de căutare trec prin filtrul de pericol; în profil vezi câte au fost despre
+teme grele (violență, arme, extremism, droguri, pariuri, sex). Mesajele nu se citesc. Căutarea sigură e impusă pe
+Google, Bing, DuckDuckGo, Yahoo și Brave: rezultatele explicite nu apar.
 
 ## Instalare
 
@@ -17,7 +17,10 @@ impusă pe Google, Bing, DuckDuckGo, Yahoo și Brave: rezultatele explicite nu a
 5. Se deschide o pagină cu un cod mare. Pe telefonul tău, în Vatra, la „Copiii mei”, alege copilul și scrie codul.
    Codul merge 10 minute.
 6. Copilul citește ce se vede și apasă „Am înțeles”. Până atunci nu pleacă nimic din browserul acesta, chiar dacă a
-   citit deja pe televizor. Când mărești treapta, informarea apare din nou.
+   citit deja pe televizor. Când crește treapta sau se schimbă textul, informarea apare din nou.
+
+Dacă scrie „Actualizează Vatra ca să continui”, copiază directorul nou peste cel vechi și apasă „Reîncarcă” la Vatra, în
+`chrome://extensions`.
 
 Cât nu e conectată, extensia nu blochează nimic. Semnul de pe iconiță spune starea: `?` neconectată,
 `!` deconectată de un părinte, `i` informarea necitită, `II` pauză pentru adulți.

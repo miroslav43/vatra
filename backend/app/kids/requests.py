@@ -17,6 +17,7 @@ from app.db_kids import KidApproval, KidRequest
 from app.family import errors
 from app.kids import approvals, youtube
 from app.kids.access import KidAccess
+from app.kids.agent import ledger
 
 log = logging.getLogger(__name__)
 
@@ -91,3 +92,4 @@ def _allow_channel(db: Session, access: KidAccess, video_id: str, body: RequestA
             KidApproval.decision == Decision.DENY.value,
         )
     )
+    ledger.human_decided(db, access.kid.id, TargetKind.VIDEO, video_id, access.caller.id, now)

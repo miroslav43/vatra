@@ -20,17 +20,22 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import kotlinx.coroutines.launch
+import ro.vatra.R
 import ro.vatra.core.db.JournalDao
+import ro.vatra.core.db.JournalEntryEntity
 import ro.vatra.core.db.VatraDb
 import ro.vatra.core.db.toEntity
 import ro.vatra.core.net.Net
 import ro.vatra.ui.theme.BackLink
+import ro.vatra.ui.theme.EmptyState
 import ro.vatra.ui.theme.LoadingBlock
 import ro.vatra.ui.theme.MessageBox
 import ro.vatra.ui.theme.MessageKind
+import ro.vatra.ui.theme.ScreenTitle
 import ro.vatra.ui.theme.SecondaryButton
 import ro.vatra.ui.theme.UiResult
 import ro.vatra.ui.theme.VatraDimens
@@ -69,37 +74,57 @@ fun JournalScreen(nav: NavController) {
         refreshing = false
     }
 
+    JournalContent(
+        entries = entries,
+        refreshing = refreshing,
+        error = refreshError,
+        exporting = exporting,
+        exportOutcome = exportOutcome,
+        onBack = { nav.popBackStack() },
+        onExport = { exportOutcome = null; exportLauncher.launch(journalFileName()) },
+    )
+}
+
+@Composable
+internal fun JournalContent(
+    entries: List<JournalEntryEntity>?,
+    refreshing: Boolean,
+    error: String?,
+    exporting: Boolean,
+    exportOutcome: ExportOutcome?,
+    onBack: () -> Unit,
+    onExport: () -> Unit,
+) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(VatraDimens.ScreenPadding),
+        contentPadding = PaddingValues(start = VatraDimens.ScreenPadding, end = VatraDimens.ScreenPadding, top = 4.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(VatraDimens.Gap),
     ) {
-        item { BackLink(onBack = { nav.popBackStack() }) }
-        item { Text("Jurnal", style = MaterialTheme.typography.headlineMedium) }
+        item { BackLink(onBack = onBack) }
+        item { ScreenTitle("Jurnal") }
         item {
             Text(
-                "Aici vezi tot ce a plecat despre tine: către cine, când și ce câmpuri. Conținutul nu pleacă niciodată.",
+                "Tot ce a plecat despre tine: către cine, când și ce câmpuri. Conținutul nu pleacă niciodată.",
                 style = MaterialTheme.typography.bodyLarge,
             )
         }
-        refreshError?.let { message -> item { MessageBox(message, MessageKind.ERROR) } }
-        item {
-            SecondaryButton(
-                text = if (exporting) "Salvez jurnalul…" else "Exportă jurnalul",
-                onClick = { exportOutcome = null; exportLauncher.launch(journalFileName()) },
-                enabled = !exporting,
-            )
+        error?.let { message -> item { MessageBox(message, MessageKind.ERROR) } }
+        when {
+            entries == null || (entries.isEmpty() && refreshing) -> item { LoadingBlock() }
+            entries.isEmpty() -> item { EmptyState(R.drawable.ic_history, "Nu a plecat încă nimic despre tine") }
+            else -> {
+                items(entries, key = { it.id }) { entry -> JournalEntryCard(entry) }
+                item {
+                    SecondaryButton(
+                        text = if (exporting) "Salvez jurnalul…" else "Exportă jurnalul",
+                        onClick = onExport,
+                        enabled = !exporting,
+                    )
+                }
+            }
         }
         exportOutcome?.let { outcome ->
             item { MessageBox(outcome.message, if (outcome.isError) MessageKind.ERROR else MessageKind.SUCCESS) }
-        }
-        val list = entries
-        when {
-            list == null || (list.isEmpty() && refreshing) -> item { LoadingBlock() }
-            list.isEmpty() -> item {
-                Text("Nu a plecat încă nimic despre tine.", style = MaterialTheme.typography.bodyLarge)
-            }
-            else -> items(list, key = { it.id }) { entry -> JournalEntryCard(entry) }
         }
     }
 }

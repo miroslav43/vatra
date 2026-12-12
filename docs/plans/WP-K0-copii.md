@@ -1,11 +1,13 @@
 # WP-K0: zona copilului (TV, extensie de browser, istoric, profil)
 
 Vatra de azi trimite familiei semnale, fără conținut. Zona copilului e **excepția declarată**, doar pentru
-`is_minor`: părintele vede ce a văzut copilul pe YouTube, ce a căutat și un profil săptămânal. Copilul știe
+`is_minor`: părintele vede ce a văzut copilul pe YouTube, ce a căutat și un profil făcut din cifre. Copilul știe
 tot ce se colectează și nimic nu pornește înainte să vadă informarea. Pentru bunică și adulți nu se schimbă nimic.
 
 Contractul: `backend/app/contracts_kids.py` (modelele, cu ruta în docstring), `backend/app/db_kids.py`
 (tabelele), `android/.../core/model/KidsContracts.kt` și `core/net/KidsApi.kt` (oglinda și toate rutele).
+
+Din decembrie 2026, AI-ul poate hotărî singur cazurile clare, în limitele puse de părinte: `WP-K1-agent.md`.
 
 ## Treptele
 
@@ -52,13 +54,15 @@ serverului, nu din ceasul aparatului, pe care copilul îl poate muta.
      ajunge la tutore doar ca număr în profil, nu ca alertă. Ca textul, doar pentru căutările verificate de model.
    - căutările vin de pe YouTube (TV, extensie) și, în extensie, de pe Google, Bing, DuckDuckGo, Yahoo, Ecosia,
      Brave, Yandex și Startpage (`SEARCH_ENGINES` din `extension/background/sites.js`). Mesajele nu se citesc.
-4. **Fără diagnostice, scoruri sau note** în profil. Fiecare observație trimite la cifrele din care vine.
-   Temele grele apar ca cifre („Căutări despre violență: 7, față de 2”) și, pentru cele din săptămâna aceasta,
+4. **Fără diagnostice, scoruri sau note** în profil. Fiecare observație trimite la cifrele din care vine. Singura
+   excepție: cele șase trăsături pe o scală puțin–mult din `WP-K1-agent.md`, care nu sunt note.
+   Temele grele apar ca cifre („Căutări despre violență: 7, față de 2”) și, pentru cele din ultimele 7 zile,
    cu o idee de discuție fixă, pusă de cod și când modelul nu o pune. Notificarea „Profilul săptămânii are ceva de
    discutat” e oprită implicit și o pornește fiecare tutore pentru el (`kid_theme_notify`): pleacă doar din profilul
-   făcut de worker, când o temă grea cel puțin se dublează (3 căutări, 15 minute de video), după orele de liniște.
+   făcut de worker, cel mult o dată la 7 zile pe tutore, când o temă grea cel puțin se dublează (3 căutări, 15
+   minute de video), după orele de liniște.
 5. **YouTube:** fără elemente peste player, fără blocarea reclamelor, cu `Referer` corect. Nu spunem că un
-   video e „sigur” și nu-i deducem categoria; tema o alege părintele. Datele din API: cel mult 30 de zile.
+   video e „sigur” și nu-i deducem categoria; tema o alege părintele. Agentul spune doar dacă se potrivește unui copil. Datele din API: cel mult 30 de zile.
    `made_for_kids` True sau necunoscut → în istoric doar minutele și tema, fără video. Titlurile nu intră în
    analiza AI cât `KIDS_TITLE_ANALYSIS=false`. Cu el pornit, titlurile săptămânii dau și minutele pe teme grele din
    profil („Video-uri despre violență: 40 de minute”, `kids/title_themes.py`): modelul, cu regulile ca prag minim.

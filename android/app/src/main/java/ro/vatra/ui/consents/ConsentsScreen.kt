@@ -1,9 +1,7 @@
 package ro.vatra.ui.consents
 
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -13,17 +11,28 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.navigation.NavController
 import kotlinx.coroutines.launch
+import ro.vatra.R
 import ro.vatra.app.Routes
 import ro.vatra.core.model.ConsentOut
 import ro.vatra.core.model.ConsentUpdate
 import ro.vatra.core.net.Net
 import ro.vatra.ui.minor.rememberKidZone
-import ro.vatra.ui.theme.InfoCard
+import ro.vatra.ui.theme.Bullets
+import ro.vatra.ui.theme.ConfirmDialog
+import ro.vatra.ui.theme.Expandable
+import ro.vatra.ui.theme.GroupedList
+import ro.vatra.ui.theme.IconTile
+import ro.vatra.ui.theme.ListRow
 import ro.vatra.ui.theme.LoadingBlock
+import ro.vatra.ui.theme.MenuRow
 import ro.vatra.ui.theme.MessageBox
 import ro.vatra.ui.theme.MessageKind
-import ro.vatra.ui.theme.SmallLink
+import ro.vatra.ui.theme.RowDivider
+import ro.vatra.ui.theme.SecondaryText
+import ro.vatra.ui.theme.SectionNote
+import ro.vatra.ui.theme.SectionTitle
 import ro.vatra.ui.theme.UiResult
+import ro.vatra.ui.theme.VatraColors
 import ro.vatra.ui.theme.VatraScreen
 import ro.vatra.ui.theme.signalTypeLabel
 import ro.vatra.ui.theme.uiCall
@@ -65,59 +74,86 @@ fun ConsentsScreen(nav: NavController) {
         }
     }
 
-    VatraScreen(title = "Ce se trimite despre mine", onBack = { nav.popBackStack() }) {
+    ConsentsContent(
+        consents = consents,
+        error = error,
+        busyId = busyId,
+        hasKidZone = kidZone != null,
+        onBack = { nav.popBackStack() },
+        onAutoSend = { consent, value -> update(ConsentUpdate(grantId = consent.id, autoSend = value)) },
+        onStop = { consent -> confirmStop = consent },
+        onOpen = { route -> nav.navigate(route) },
+        onDeviceCheck = { OnDeviceCheckCard() },
+    )
+
+    confirmStop?.let { consent ->
+        ConfirmDialog(
+            title = "Oprești acest semnal?",
+            text = "${signalTypeLabel(consent.signalType)} nu va mai pleca spre ${consent.recipientName}.",
+            confirm = "Oprește",
+            onConfirm = { update(ConsentUpdate(grantId = consent.id, revoked = true)) },
+            onDismiss = { confirmStop = null },
+            destructive = true,
+        )
+    }
+}
+
+@Composable
+fun ConsentsContent(
+    consents: List<ConsentOut>?,
+    error: String?,
+    busyId: String?,
+    hasKidZone: Boolean,
+    onBack: () -> Unit,
+    onAutoSend: (ConsentOut, Boolean) -> Unit,
+    onStop: (ConsentOut) -> Unit,
+    onOpen: (String) -> Unit,
+    onDeviceCheck: @Composable () -> Unit,
+) {
+    VatraScreen(title = "Ce se trimite despre mine", onBack = onBack) {
         Text(
             "Tu alegi ce semnale pleacă despre tine. " +
-                if (kidZone == null) "Conținutul nu pleacă niciodată." else "Semnalele nu au niciodată conținut.",
+                if (hasKidZone) "Semnalele nu au niciodată conținut." else "Conținutul nu pleacă niciodată.",
             style = MaterialTheme.typography.bodyLarge,
         )
-        if (kidZone != null) {
-            MessageBox(
-                "Separat de semnale, tutorele tău a pornit zona copilului. Ce vede el scrie în „Ce știe Vatra despre mine”.",
-            )
+        if (hasKidZone) {
+            MessageBox("Separat de semnale, tutorele tău a pornit zona copilului. Ce vede el scrie în „Ce știe Vatra despre mine”.")
         }
-        Text(
-            "„Ajutor acum” ajunge mereu la toți oamenii tăi de sprijin.",
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        SignalFieldsExplanation()
         error?.let { MessageBox(it, MessageKind.ERROR) }
-        val list = consents
+        SectionTitle("Ce pleacă și către cine")
         when {
-            list == null -> if (error == null) LoadingBlock()
-            list.isEmpty() -> Text(
-                "Nu pleacă niciun alt semnal despre tine. Cererile de ajutor le permiți din „Oamenii mei de sprijin”.",
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            else -> list.forEach { consent ->
+            consents == null -> if (error == null) LoadingBlock()
+            consents.isEmpty() -> GroupedList {
+                ListRow(
+                    title = "Niciun semnal pornit",
+                    detail = "Cererile de ajutor le permiți din „Oamenii mei de sprijin”.",
+                    leading = { IconTile(R.drawable.ic_lock, VatraColors.Safe) },
+                )
+            }
+            else -> consents.forEach { consent ->
                 ConsentCard(
                     consent = consent,
                     busy = busyId == consent.id,
-                    onAutoSendChange = { value -> update(ConsentUpdate(grantId = consent.id, autoSend = value)) },
-                    onStop = { confirmStop = consent },
+                    onAutoSendChange = { value -> onAutoSend(consent, value) },
+                    onStop = { onStop(consent) },
                 )
             }
         }
-        OnDeviceCheckCard()
-        SmallLink("Oamenii mei de sprijin", onClick = { nav.navigate(Routes.helpers) })
-        SmallLink("Jurnal: ce a plecat despre mine", onClick = { nav.navigate(Routes.journal) })
-    }
-
-    confirmStop?.let { consent ->
-        AlertDialog(
-            onDismissRequest = { confirmStop = null },
-            title = { Text("Oprești acest semnal?") },
-            text = {
-                Text("${signalTypeLabel(consent.signalType)} nu va mai pleca spre ${consent.recipientName}.")
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmStop = null
-                    update(ConsentUpdate(grantId = consent.id, revoked = true))
-                }) { Text("Oprește") }
-            },
-            dismissButton = { TextButton(onClick = { confirmStop = null }) { Text("Renunț") } },
-        )
+        SectionNote("„Ajutor acum” ajunge mereu la toți oamenii tăi de sprijin.")
+        SignalFieldsExplanation()
+        SectionTitle("Pe acest telefon")
+        onDeviceCheck()
+        GroupedList {
+            MenuRow(
+                "Jurnal",
+                R.drawable.ic_history,
+                { onOpen(Routes.journal) },
+                detail = "Tot ce a plecat despre tine",
+                tint = VatraColors.InkSecondary,
+            )
+            RowDivider()
+            MenuRow("Oamenii mei de sprijin", R.drawable.ic_favorite, { onOpen(Routes.helpers) }, tint = VatraColors.Danger)
+        }
     }
 }
 
@@ -127,19 +163,16 @@ fun ConsentsScreen(nav: NavController) {
  */
 @Composable
 private fun SignalFieldsExplanation() {
-    InfoCard {
-        Text("Ce conține fiecare semnal", style = MaterialTheme.typography.titleMedium)
-        Text(
-            "• Cerere de ajutor: situația dintr-o listă (de exemplu „posibilă fraudă bancară”) și urgența.\n" +
-                "• Ajutor acum: doar că ai apăsat butonul.\n" +
-                "• Propunere „hai să vorbim”: doar propunerea, pleacă numai când apeși tu.\n" +
-                "• Rezumat săptămânal: perioada în zile, câte mesaje ai verificat, câte avertizări și " +
-                "câte cereri de ajutor. Doar numere.",
-            style = MaterialTheme.typography.bodyMedium,
+    Expandable("Ce conține fiecare semnal") {
+        Bullets(
+            listOf(
+                "Cerere de ajutor: situația dintr-o listă (de exemplu „posibilă fraudă bancară”) și urgența.",
+                "Ajutor acum: doar că ai apăsat butonul.",
+                "Propunere „hai să vorbim”: doar propunerea, pleacă numai când apeși tu.",
+                "Rezumat săptămânal: perioada în zile, câte mesaje ai verificat, câte avertizări și câte cereri de " +
+                    "ajutor. Doar numere.",
+            ),
         )
-        Text(
-            "Toate au și un cod, codul tău și ora. Mesajele, numele celor care te sună și conversațiile nu pleacă niciodată.",
-            style = MaterialTheme.typography.bodySmall,
-        )
+        SecondaryText("Toate au și un cod, codul tău și ora. Mesajele, numele celor care te sună și conversațiile nu pleacă niciodată.")
     }
 }

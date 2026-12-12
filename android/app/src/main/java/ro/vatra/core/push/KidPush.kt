@@ -16,6 +16,9 @@ object KidPush {
     /** Extensia a fost scoasă din browser. */
     const val REMOVED = "KID_REMOVED"
 
+    /** Ce a hotărât agentul familiei azi: poate aștepta. */
+    const val AGENT = "KID_AGENT"
+
     /** Profilul săptămânii: temele grele au crescut mult. Doar pentru tutorele care a cerut-o; poate aștepta. */
     const val THEMES = "KID_THEMES"
 

@@ -10,17 +10,11 @@ import android.content.Intent
 import android.os.Build
 import android.os.PersistableBundle
 import android.util.Log
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,14 +23,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role as SemanticsRole
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import ro.vatra.R
 import ro.vatra.core.model.CreateInviteRequest
 import ro.vatra.core.model.InviteOut
 import ro.vatra.core.model.NAME_MAX_LENGTH
@@ -45,24 +41,31 @@ import ro.vatra.core.net.Net
 import ro.vatra.sensors.share.RomanianNames
 import ro.vatra.sensors.share.ShareActivity
 import ro.vatra.ui.theme.BigButton
+import ro.vatra.ui.theme.Choice
+import ro.vatra.ui.theme.ChoiceGroup
+import ro.vatra.ui.theme.GroupedList
+import ro.vatra.ui.theme.IconTile
 import ro.vatra.ui.theme.InfoCard
+import ro.vatra.ui.theme.ListRow
 import ro.vatra.ui.theme.LoadingBlock
 import ro.vatra.ui.theme.MessageBox
 import ro.vatra.ui.theme.MessageKind
 import ro.vatra.ui.theme.SecondaryButton
+import ro.vatra.ui.theme.SecondaryText
+import ro.vatra.ui.theme.SectionTitle
 import ro.vatra.ui.theme.SmallLink
 import ro.vatra.ui.theme.UiResult
-import ro.vatra.ui.theme.VatraDimens
+import ro.vatra.ui.theme.VatraField
 import ro.vatra.ui.theme.uiCall
 
 private const val TAG = "VatraInvite"
 private const val HTTP_FORBIDDEN = 403
 
 /** Rolurile care se pot invita, cu explicația pe înțeles. */
-private val INVITE_ROLES: List<Pair<Role, String>> = listOf(
-    Role.ELDER to "Primește avertizări la apeluri și mesaje și are butonul „Ajutor acum”.",
-    Role.MINOR to "Are scutul pentru site-urile de pariuri și pentru adulți.",
-    Role.ADULT to "Poate ajuta pe ceilalți și poate invita alți membri.",
+private val INVITE_ROLES: List<Choice<Role>> = listOf(
+    Choice(Role.ELDER, roleLabel(Role.ELDER), "Primește avertizări la apeluri și mesaje și are butonul „Ajutor acum”."),
+    Choice(Role.MINOR, roleLabel(Role.MINOR), "Are scutul pentru site-urile de pariuri și pentru adulți."),
+    Choice(Role.ADULT, roleLabel(Role.ADULT), "Poate ajuta pe ceilalți și poate invita alți membri."),
 )
 
 /**
@@ -88,7 +91,14 @@ fun InviteSection(familyId: String, startOpen: Boolean = false, onInvited: () ->
     val current = invite
     when {
         current != null -> InviteCodeCard(current, onAnother = reset)
-        !open -> BigButton(text = "Invită pe cineva", onClick = { open = true })
+        !open -> GroupedList {
+            ListRow(
+                title = "Invită pe cineva",
+                detail = "Faci un cod, iar omul îl scrie pe telefonul lui",
+                onClick = { open = true },
+                leading = { IconTile(R.drawable.ic_person_add) },
+            )
+        }
         else -> InviteForm(
             role = role,
             name = name,
@@ -133,64 +143,49 @@ private fun InviteForm(
     onCancel: () -> Unit,
     onCreate: () -> Unit,
 ) {
-    InfoCard {
-        Text("Pe cine inviți?", style = MaterialTheme.typography.titleLarge)
-        Column(modifier = Modifier.selectableGroup()) {
-            INVITE_ROLES.forEach { (option, help) ->
-                RoleOption(label = roleLabel(option), help = help, selected = role == option, onSelect = { onRole(option) })
-            }
-        }
-        OutlinedTextField(
-            value = name,
-            onValueChange = onName,
-            label = { Text("Numele lui sau al ei") },
-            singleLine = true,
-            textStyle = MaterialTheme.typography.bodyLarge,
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        error?.let { MessageBox(it, MessageKind.ERROR) }
-        if (creating) {
-            LoadingBlock("Fac codul…")
-        } else {
-            BigButton(text = "Fă codul de invitație", onClick = onCreate, enabled = role != null && name.isNotBlank())
-            SecondaryButton(text = "Renunț", onClick = onCancel)
-        }
+    SectionTitle("Pe cine inviți?")
+    ChoiceGroup(INVITE_ROLES, selected = role, onSelect = onRole)
+    VatraField(
+        value = name,
+        onValueChange = onName,
+        label = "Numele lui sau al ei",
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+    )
+    error?.let { MessageBox(it, MessageKind.ERROR) }
+    if (creating) {
+        LoadingBlock("Fac codul…")
+    } else {
+        BigButton(text = "Fă codul de invitație", onClick = onCreate, enabled = role != null && name.isNotBlank())
+        SmallLink("Renunț", onClick = onCancel)
     }
 }
 
 @Composable
-private fun RoleOption(label: String, help: String, selected: Boolean, onSelect: () -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = VatraDimens.ButtonHeight)
-            .selectable(selected = selected, role = SemanticsRole.RadioButton, onClick = onSelect),
-    ) {
-        RadioButton(selected = selected, onClick = null)
-        Column(modifier = Modifier.weight(1f).padding(start = 8.dp)) {
-            Text(label, style = MaterialTheme.typography.titleMedium)
-            Text(help, style = MaterialTheme.typography.bodySmall)
-        }
-    }
-}
-
-@Composable
-private fun InviteCodeCard(invite: InviteOut, onAnother: () -> Unit) {
+internal fun InviteCodeCard(invite: InviteOut, onAnother: () -> Unit) {
     val context = LocalContext.current
     var notice by remember { mutableStateOf<String?>(null) }
     InfoCard {
-        Text("Codul pentru ${invite.displayName}", style = MaterialTheme.typography.titleLarge)
         Text(
-            spacedCode(invite.code),
-            style = MaterialTheme.typography.displaySmall,
-            fontFamily = FontFamily.Monospace,
+            "Codul pentru ${invite.displayName}",
+            style = MaterialTheme.typography.titleLarge,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
         )
-        Text(
-            "Codul se introduce o singură dată, pe telefonul ${RomanianNames.genitive(invite.displayName)}. " +
-                "Merge $INVITE_VALID_DAYS zile.",
-            style = MaterialTheme.typography.bodyLarge,
+        Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.small) {
+            Text(
+                spacedCode(invite.code),
+                style = MaterialTheme.typography.headlineMedium,
+                fontFamily = FontFamily.Monospace,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 18.dp, horizontal = 8.dp)
+                    // TalkBack îl citește literă cu literă, ca să se poată dicta
+                    .semantics { contentDescription = invite.code.toList().joinToString(" ") },
+            )
+        }
+        SecondaryText(
+            "Se scrie o singură dată, pe telefonul ${RomanianNames.genitive(invite.displayName)}. Merge $INVITE_VALID_DAYS zile.",
         )
         BigButton(text = "Trimite codul", onClick = {
             notice = if (shareCode(context, invite.code)) null else "Telefonul nu are o aplicație prin care să trimită codul."

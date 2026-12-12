@@ -114,6 +114,7 @@ fun PairScreen(vm: TvViewModel) {
 /** Salutul și informarea. [onClose] e null până se citește, și din nou când crește treapta: se apasă „Am înțeles”. */
 @Composable
 fun NoticeScreen(vm: TvViewModel, policy: KidPolicy, onClose: (() -> Unit)? = null) {
+    if (onClose == null && KidNotice.isOutdated(policy.noticeVersion)) return OutdatedScreen()
     TvReadScreen(
         title = if (onClose == null) "Salut, ${policy.displayName}! Uite cum funcționează Vatra" else "Cum funcționează Vatra",
         buttons = { first ->
@@ -131,6 +132,23 @@ fun NoticeScreen(vm: TvViewModel, policy: KidPolicy, onClose: (() -> Unit)? = nu
             Text(section.title, style = MaterialTheme.typography.headlineSmall)
             section.lines.forEach { TvBullet(it) }
         }
+    }
+}
+
+/** Serverul cere o informare mai nouă decât textul din aplicație: aici nu e nimic de confirmat. */
+@Composable
+private fun OutdatedScreen() {
+    TvReadScreen(title = KidNotice.UPDATE_FIRST, buttons = {}) {
+        Text(
+            "S-a schimbat textul despre ce se vede, iar aplicația de pe televizor e veche și nu îl are. Roagă un om mare " +
+                "să o actualizeze.",
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Text(
+            "Până atunci, de pe televizorul acesta nu se trimite nimic despre tine.",
+            style = MaterialTheme.typography.bodyLarge,
+            color = TvColors.TextSoft,
+        )
     }
 }
 
@@ -181,7 +199,7 @@ fun SettingsScreen(vm: TvViewModel) {
         if (!running) Text(WHY_VPN, style = MaterialTheme.typography.bodyLarge)
         TvNote(problem ?: lastError.takeIf { !running })
         Text(
-            "Lista, limita de minute și deconectarea televizorului se schimbă din Vatra, pe telefonul părintelui.",
+            "Lista, limita de minute și deconectarea televizorului se pot schimba oricând din Vatra, pe telefonul părintelui.",
             style = MaterialTheme.typography.bodyMedium,
             color = TvColors.TextSoft,
         )

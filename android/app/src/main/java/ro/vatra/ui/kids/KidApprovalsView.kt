@@ -1,9 +1,14 @@
 package ro.vatra.ui.kids
 
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -11,8 +16,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import ro.vatra.R
 import ro.vatra.core.model.ApprovalCreate
 import ro.vatra.core.model.ApprovalOut
 import ro.vatra.core.model.Decision
@@ -20,14 +29,19 @@ import ro.vatra.core.model.KidOut
 import ro.vatra.core.model.LookupRequest
 import ro.vatra.core.model.LookupResponse
 import ro.vatra.ui.theme.BigButton
+import ro.vatra.ui.theme.GroupedList
 import ro.vatra.ui.theme.InfoCard
 import ro.vatra.ui.theme.LoadingBlock
 import ro.vatra.ui.theme.MessageBox
 import ro.vatra.ui.theme.MessageKind
+import ro.vatra.ui.theme.RowDivider
 import ro.vatra.ui.theme.SecondaryButton
-import ro.vatra.ui.theme.SmallLink
+import ro.vatra.ui.theme.SecondaryText
+import ro.vatra.ui.theme.SectionNote
+import ro.vatra.ui.theme.SectionTitle
 import ro.vatra.ui.theme.UiResult
-import ro.vatra.ui.theme.VatraColors
+import ro.vatra.ui.theme.VatraDimens
+import ro.vatra.ui.theme.VatraField
 import ro.vatra.ui.theme.VatraScreen
 
 private const val URL_MAX_LENGTH = 2000
@@ -58,27 +72,21 @@ fun KidApprovalsView(kid: KidOut, onBack: () -> Unit) {
         ActionMessages(actions)
         InfoCard {
             Text("Adaugă cu un link", style = MaterialTheme.typography.titleLarge)
-            Text(
-                "Un video sau un canal YouTube, ori adresa unui site. Poți și apăsa „Partajează” în YouTube și alege Vatra.",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            OutlinedTextField(
+            SecondaryText("Un video sau un canal YouTube, ori adresa unui site. Poți și apăsa „Partajează” în YouTube și alege Vatra.")
+            VatraField(
                 value = url,
                 onValueChange = {
                     url = it.take(URL_MAX_LENGTH)
                     found = null
                 },
-                label = { Text("Linkul") },
-                singleLine = true,
+                label = "Linkul",
                 keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri),
-                modifier = Modifier.fillMaxWidth(),
             )
             val result = found
             if (result == null) {
                 BigButton(
                     text = if (actions.busy) "Caut…" else "Caută",
                     enabled = url.trim().length >= URL_MIN_LENGTH && !actions.busy,
-                    color = VatraColors.Calm,
                     onClick = { actions.run(null, { kidCall("linkul") { lookup(LookupRequest(url.trim())) } }) { found = it } },
                 )
             } else {
@@ -106,20 +114,41 @@ fun KidApprovalsView(kid: KidOut, onBack: () -> Unit) {
         val remove: (ApprovalOut) -> Unit = { approval ->
             actions.run("Am șters din listă.", { kidCall("ștergerea din listă") { removeApproval(kid.id, approval.id) } })
         }
-        ApprovalList("Aprobate", "Încă nu ai aprobat nimic.", allowed, remove)
-        ApprovalList("Blocate", "Nimic blocat de tine.", denied, remove)
+        ApprovalList("Aprobate", "Încă nu ai aprobat nimic.", allowed, actions.busy, remove)
+        ApprovalList("Blocate", "Nimic blocat de tine.", denied, actions.busy, remove)
     }
 }
 
 @Composable
-private fun ApprovalList(title: String, empty: String, approvals: List<ApprovalOut>, onRemove: (ApprovalOut) -> Unit) {
-    Text(title, style = MaterialTheme.typography.titleLarge)
-    if (approvals.isEmpty()) Text(empty, style = MaterialTheme.typography.bodyMedium)
-    approvals.forEach { approval ->
-        InfoCard {
-            ItemRow(approval.item)
-            approval.topic?.let { Text("Tema: ${it.label}", style = MaterialTheme.typography.bodySmall) }
-            SmallLink("Șterge din listă", onClick = { onRemove(approval) })
+internal fun ApprovalList(title: String, empty: String, approvals: List<ApprovalOut>, busy: Boolean, onRemove: (ApprovalOut) -> Unit) {
+    SectionTitle(title)
+    if (approvals.isEmpty()) {
+        SectionNote(empty)
+        return
+    }
+    GroupedList {
+        approvals.forEachIndexed { index, approval ->
+            if (index > 0) RowDivider(inset = false)
+            Row(
+                modifier = Modifier.padding(start = VatraDimens.Gap, end = 4.dp, top = 12.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val notes = listOfNotNull(
+                        approval.topic?.let { "Tema: ${it.label}" },
+                        "Hotărât de Vatra".takeIf { approval.byAgent },
+                    )
+                    ItemRow(approval.item, note = notes.joinToString(" · ").ifEmpty { null })
+                }
+                IconButton(onClick = { onRemove(approval) }, enabled = !busy, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        painterResource(R.drawable.ic_close),
+                        contentDescription = "Șterge din listă: ${approval.item.title}",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
         }
     }
 }

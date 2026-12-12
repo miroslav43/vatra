@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Vatra: zona copilului",
   "version": "0.1.0",
-  "description": "YouTube și site-uri pe treapta aleasă de părinte. Copilul știe tot ce se vede.",
+  "description": "YouTube și site-uri pe treapta copilului. Copilul știe tot ce se vede.",
   "minimum_chrome_version": "111",
   "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
   "action": { "default_popup": "pages/popup.html", "default_title": "Vatra" },

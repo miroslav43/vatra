@@ -111,7 +111,7 @@ fun <T> moved(list: List<T>, index: Int, delta: Int): List<T> {
 
 /** Numele rolului, pe înțelesul bunicii. */
 fun roleLabel(role: Role): String = when (role) {
-    Role.ELDER -> "Bunica sau bunicul sprijinit(ă)"
+    Role.ELDER -> "Bunică sau bunic"
     Role.MINOR -> "Copil"
     Role.ADULT -> "Adult"
 }

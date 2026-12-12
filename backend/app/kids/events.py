@@ -27,7 +27,7 @@ from app.contracts_kids import (
 )
 from app.db import new_id
 from app.db_kids import KidAlert, KidDevice, KidEvent, KidSettings
-from app.kids import danger, help_cards, youtube
+from app.kids import danger, help_cards, help_targets, youtube
 from app.kids.access import KidAccess, guardian_ids, require_notice, still_open
 from app.kids.danger import Assessment, DangerAction
 from app.kids.decisions import Rules, load_rules
@@ -113,20 +113,31 @@ def _rows(
     rules = load_rules(db, access.kid.id, access.settings.tier)
     videos = {(TargetKind.VIDEO, event.video_id) for event in events if event.video_id}
     facts = youtube.known(db, videos, now)
+    domains = {(TargetKind.SITE, verdict_key(event.domain)) for event in events if event.domain}
+    owners = {event.video_id: _channel_of(event, facts) for event in events if event.video_id}
+    channels = {(TargetKind.CHANNEL, channel) for channel in owners.values() if channel}
+    private = help_targets.known(db, access.kid.id, videos | domains | channels)
     rows: list[dict[str, Any]] = []
     for event in events:
         fields: dict[str, Any] | None = None
         if event.kind is KidEventKind.SEARCH:
             fields = search_fields(event.query, checked[event.query]) if event.query else None
         elif event.kind is KidEventKind.SITE:
-            fields = _site_fields(event.domain)
+            fields = _site_fields(event.domain, private)
         elif event.video_id and (event.kind is KidEventKind.BLOCKED or event.seconds > 0):
-            fields = _video_fields(event, facts.get((TargetKind.VIDEO, event.video_id)), rules)
+            key = (TargetKind.VIDEO, event.video_id)
+            hidden = key in private or (TargetKind.CHANNEL, owners[event.video_id]) in private
+            fields = _video_fields(event, facts.get(key), rules, hidden)
         elif event.kind is KidEventKind.BLOCKED:
-            fields = _site_fields(event.domain)
+            fields = _site_fields(event.domain, private)
         if fields is not None:
             rows.append(event_row(access.kid.id, device, event.event_id, event.kind, event.at, **fields))
     return rows
+
+
+def _channel_of(event: KidEventIn, facts: dict[tuple[TargetKind, str], youtube.YtData]) -> str | None:
+    found = facts.get((TargetKind.VIDEO, event.video_id or ""))
+    return (found.channel_id if found else None) or event.channel_id
 
 
 def search_fields(query: str, checked: Assessment) -> dict[str, Any] | None:
@@ -139,20 +150,22 @@ def search_fields(query: str, checked: Assessment) -> dict[str, Any] | None:
     return {"query": None} if checked.action is DangerAction.UNCHECKED else None
 
 
-def _site_fields(raw: str | None) -> dict[str, Any] | None:
+def _site_fields(raw: str | None, private: set[help_targets.Key]) -> dict[str, Any] | None:
     domain = verdict_key(raw or "")
-    if not is_valid_domain(domain) or danger.is_help_site(domain):
+    if not is_valid_domain(domain) or danger.is_help_site(domain) or (TargetKind.SITE, domain) in private:
         return None
     return {"domain": domain}
 
 
-def _video_fields(event: KidEventIn, facts: youtube.YtData | None, rules: Rules) -> dict[str, Any] | None:
+def _video_fields(
+    event: KidEventIn, facts: youtube.YtData | None, rules: Rules, private: bool
+) -> dict[str, Any] | None:
     """Un video „Made for Kids” (sau despre care nu știm) lasă în istoric doar minutele și tema.
 
     La fel unul al cărui titlu spune că un copil caută ajutor: altfel ce am ascuns la căutare ajunge la tutore
     prin istoric. Dacă a fost oprit, nu rămâne niciun rând.
     """
-    hidden = facts is not None and bool(facts.title) and danger.hides_title(facts.title)
+    hidden = private or (facts is not None and bool(facts.title) and danger.hides_title(facts.title))
     if hidden and event.kind is KidEventKind.BLOCKED:
         return None
     channel_id = (facts.channel_id if facts else None) or event.channel_id

@@ -3,7 +3,6 @@ package ro.vatra.app.onboarding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -12,8 +11,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -23,6 +20,7 @@ import ro.vatra.ui.theme.BigButton
 import ro.vatra.ui.theme.LoadingBlock
 import ro.vatra.ui.theme.MessageBox
 import ro.vatra.ui.theme.MessageKind
+import ro.vatra.ui.theme.VatraField
 import ro.vatra.ui.theme.VatraScreen
 
 /** Codul de invitație primit de la familie. */
@@ -50,12 +48,11 @@ fun InviteCodeStep(onAccepted: () -> Unit, onBack: (() -> Unit)? = null) {
             "Scrie codul primit de la cineva din familie.",
             style = MaterialTheme.typography.bodyLarge,
         )
-        OutlinedTextField(
+        VatraField(
             value = code,
             onValueChange = { code = normalizeInviteCode(it); error = null },
-            label = { Text("Codul de invitație") },
-            singleLine = true,
-            textStyle = MaterialTheme.typography.headlineSmall,
+            label = "Codul de invitație",
+            large = true,
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Characters,
                 keyboardType = KeyboardType.Ascii,
@@ -63,7 +60,6 @@ fun InviteCodeStep(onAccepted: () -> Unit, onBack: (() -> Unit)? = null) {
                 imeAction = ImeAction.Done,
             ),
             keyboardActions = KeyboardActions(onDone = { submit() }),
-            modifier = Modifier.fillMaxWidth(),
         )
         error?.let { MessageBox(it, MessageKind.ERROR) }
         if (loading) {

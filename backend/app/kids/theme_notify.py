@@ -1,7 +1,8 @@
 """Notificarea săptămânală opțională: „Profilul săptămânii are ceva de discutat”.
 
 Oprită implicit; fiecare tutore o pornește doar pentru el (`kid_theme_notify`). Pleacă doar din profilul făcut
-de worker, o dată pe săptămână, când o temă grea a crescut mult față de săptămâna dinainte
+de worker (care se reface cel mult o dată pe zi), cel mult o dată la 7 zile pe tutore (`last_sent_at`), când o temă
+grea a crescut mult față de săptămâna dinainte
 (`profile_agent.rising_themes`). Textul e generic, fără numele copilului și fără temă, și așteaptă sfârșitul
 orelor de liniște. Profilul refăcut de mână („Fă-l din nou acum”) nu trimite nimic: tutorele e deja în el.
 Principiul 9: nicio notificare care aduce omul înapoi fără motiv.
@@ -10,9 +11,9 @@ Principiul 9: nicio notificare care aduce omul înapoi fără motiv.
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -23,6 +24,8 @@ from app.kids.profile_facts import WeekStats
 from app.kids.push import KidPush, notify_guardians
 
 log = logging.getLogger("vatra.kids.theme_notify")
+
+EVERY = timedelta(days=7)
 
 
 def is_on(db: Session, access: KidAccess) -> bool:
@@ -53,7 +56,18 @@ def notify_if_rising(db: Session, kid_id: str, stats: WeekStats, now: datetime) 
     """După profilul săptămânal: anunță tutorii care au cerut-o, dacă o temă grea a crescut mult."""
     if not rising_themes(stats):
         return 0
-    wanted = set(db.scalars(select(KidThemeNotify.guardian_id).where(KidThemeNotify.kid_id == kid_id)))
-    sent = notify_guardians(db, kid_id, KidPush.KID_THEMES, now, only=wanted) if wanted else 0
+    due = (
+        KidThemeNotify.kid_id == kid_id,
+        or_(KidThemeNotify.last_sent_at.is_(None), KidThemeNotify.last_sent_at <= now - EVERY),
+    )
+    wanted = set(db.scalars(select(KidThemeNotify.guardian_id).where(*due).with_for_update()))
+    if not wanted:
+        return 0
+    sent = notify_guardians(db, kid_id, KidPush.KID_THEMES, now, only=wanted)
+    db.execute(
+        update(KidThemeNotify)
+        .where(KidThemeNotify.kid_id == kid_id, KidThemeNotify.guardian_id.in_(wanted))
+        .values(last_sent_at=now)
+    )
     log.info("kids.theme_notify_sent kid_id=%s guardians=%d", kid_id, sent)
     return sent

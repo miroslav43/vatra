@@ -90,7 +90,7 @@ Zece reguli de design au prioritate în fața oricărei funcții; un plan sau un
 5. **Adulții nu sunt monitorizați.** Însoțitorul unui adult lucrează pentru el: avertizarea îi apare lui, iar cererea de ajutor pleacă în numele lui, după o regulă aleasă de el. Google Play nu permite urmărirea altui adult nici cu acordul lui (politica pentru aplicații de monitorizare).
 6. **La minori scutul este mereu activ**, iar familia vede doar dacă protecția funcționează. Cu „Zona copilului” pornită, tutorii văd și încercările blocate; restul familiei, nu.
 7. **Textul venit din afară este dată, nu instrucțiune.** Mesajele, transcrierile și paginile web pot conține încercări de a păcăli modelul; răspunsul fiecărui agent se validează pe schemă înainte de orice acțiune.
-8. **Niciun agent nu mută bani, nu blochează apeluri și nu schimbă setările altcuiva.**
+8. **Niciun agent nu mută bani, nu blochează apeluri și nu schimbă setările altcuiva.** Singura excepție: agentul familiei, la minori, în limitele puse de tutore.
 9. **Fără feed, serii de zile sau notificări care aduc omul înapoi în aplicație.** Ținta este sub două minute pe zi petrecute în ea.
 10. **Fiecare om vede într-un jurnal tot ce a plecat despre el** și poate opri oricând un tip de semnal. În „Zona copilului” istoricul îl oprește și îl șterge tutorele; copilul vede pe ecranul lui ce se colectează.
 
@@ -232,7 +232,7 @@ Un domeniu trece prin trei verificări, de la cea mai ieftină la cea mai scump�
 
 ## Zona copilului
 
-Adăugată după hackathon, pentru pilotul cu familii reale: Vatra pe **Android TV / Google TV** și în **Chrome/Edge**, cu YouTube limitat la ce aprobă părintele, istoric și un profil săptămânal. Detaliile, regulile și treptele sunt în [`docs/plans/WP-K0-copii.md`](plans/WP-K0-copii.md); aici stau doar hotărârile care ating restul documentului.
+Adăugată după hackathon, pentru pilotul cu familii reale: Vatra pe **Android TV / Google TV** și în **Chrome/Edge**, cu YouTube limitat la ce aprobă părintele, istoric și un profil al copilului. Detaliile, regulile și treptele sunt în [`docs/plans/WP-K0-copii.md`](plans/WP-K0-copii.md), iar agentul familiei în [`docs/plans/WP-K1-agent.md`](plans/WP-K1-agent.md); aici stau doar hotărârile care ating restul documentului.
 
 ```text
 TV (varianta de build „tv”) ─┐
@@ -247,7 +247,8 @@ Bunica, adulții ─────────────▶ companions/ ─▶ g
 - **Nimic pe ascuns:** serverul refuză evenimentele (409) până când copilul a văzut informarea pe dispozitiv.
 - **Ce nu ajunge la tutore:** căutările după o linie de ajutor și cele care sugerează abuz în familie. Copilul vede 116 111 și 112; nu se salvează nimic.
 - **Ceva grav** produce o alertă cu categoria și ora, fără textul căutării, și ajutor pe loc pentru copil.
-- **Profilul** descrie cifre și schimbări, fără diagnostice sau note. Treapta o propune sistemul, o confirmă tutorele.
+- **Două profiluri:** unul scris de părinte, unul făcut de AI din cifre, fără diagnostice sau note. Copilul nu îl poate citi pe cel al părintelui.
+- **Agentul familiei** hotărăște singur cazurile clare, doar după ce părintele îl pornește și în limitele puse de el. Modelul răspunde la întrebări despre conținut, regulile hotărăsc (principiul 3); îndoiala ajunge la părinte. Orice decizie e în jurnal și se poate întoarce, iar decizia unui om nu se suprascrie niciodată.
 - **Granița în cod:** `app/kids/` nu importă `gate/` și `companions/`, iar `family/` nu importă `kids/`.
 
 **Înainte de prima familie din afara echipei:** un jurist (acordul părintelui sub 16 ani, evaluarea de impact, informările), răspunsul YouTube la întrebările din WP-K0, un psiholog pentru alerte și profil, ștergerea completă verificată în bază.
@@ -452,7 +453,9 @@ Fiecare tip de dată are un singur loc unde stă și o durată de viață scurt�
 | Verdictele pe domenii | PostgreSQL, scut | Până la expirarea verdictului | Serviciul; fără legătură cu vreun om |
 | Domeniile cerute de un minor, fără zona copilului | Doar pe telefonul lui | Contoare zilnice, fără istoric | Doar minorul |
 | Zona copilului: video-uri, căutări, site-uri, încercări blocate | PostgreSQL, tabelele `kid_*` | 30 de zile sau până le șterge tutorele | Tutorii; copilul, după treaptă |
-| Zona copilului: profilul | PostgreSQL | Până îl șterge tutorele | Tutorii; copilul la treapta 3 |
+| Zona copilului: profilul făcut de AI | PostgreSQL | 30 de zile sau până îl șterge tutorele | Tutorii; copilul la treapta 3 |
+| Zona copilului: profilul scris de părinte | PostgreSQL | Până la ștergerea zonei copilului | Doar tutorii; copilul știe că există |
+| Zona copilului: deciziile agentului | PostgreSQL | Motivul, 30 de zile; decizia, până la ștergerea zonei | Tutorii |
 
 **Reguli de securitate:**
 
@@ -489,7 +492,7 @@ vatra/
       gate/                 poarta de consimțământ
       family/               graf, coordonator, incidente, jurnal
       shield/               verdicte, clasificare, contestații
-      kids/                 zona copilului: aprobări, istoric, pericol, profil
+      kids/                 zona copilului: aprobări, istoric, pericol, profil, agentul familiei
       worker/               outbox, temporizări
     seed/                   familia de demo, liste de test, scenarii
     eval/                   opțional: script care rulează scenariile

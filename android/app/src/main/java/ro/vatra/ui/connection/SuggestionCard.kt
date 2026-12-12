@@ -1,8 +1,5 @@
 package ro.vatra.ui.connection
 
-import ro.vatra.R
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,6 +10,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import ro.vatra.R
 import ro.vatra.core.Session
 import ro.vatra.core.model.SuggestionActionResponse
 import ro.vatra.core.model.SuggestionOut
@@ -23,6 +21,7 @@ import ro.vatra.ui.theme.InfoCard
 import ro.vatra.ui.theme.MessageBox
 import ro.vatra.ui.theme.MessageKind
 import ro.vatra.ui.theme.NO_DIALER_MESSAGE
+import ro.vatra.ui.theme.PersonHeader
 import ro.vatra.ui.theme.PhoneDialog
 import ro.vatra.ui.theme.SecondaryButton
 import ro.vatra.ui.theme.SmallLink
@@ -86,7 +85,7 @@ fun ConnectionSuggestion() {
     }
 
     InfoCard {
-        Text(suggestionText(current.candidateName), style = MaterialTheme.typography.titleLarge)
+        PersonHeader(current.candidateName, current.candidateId, suggestionText(current.candidateName))
         error?.let { MessageBox(it, MessageKind.ERROR) }
         BigButton(text = RomanianNames.callNow(current.candidateName), icon = R.drawable.ic_call_fill, enabled = !busy, onClick = {
             scope.launch {

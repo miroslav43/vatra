@@ -10,7 +10,7 @@ import logging
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.contracts_kids import (
@@ -23,6 +23,7 @@ from app.contracts_kids import (
     TargetKind,
 )
 from app.db import Member
+from app.db_agent import KidAgentAction, KidProfileCompare
 from app.db_kids import KidAlert, KidDevice, KidEvent, KidProfile
 from app.kids import youtube
 from app.kids.access import family_zone
@@ -126,11 +127,16 @@ def _item(
 
 
 def clear(db: Session, kid_id: str) -> None:
-    """„Șterge istoricul”: evenimentele, alertele și profilurile făcute din ele, plus urmele notificărilor."""
+    """„Șterge istoricul”: evenimentele, alertele și tot ce s-a făcut din ele, plus urmele notificărilor.
+
+    Deciziile agentului rămân, ca orice aprobare, dar fără motive: ele spun ce a văzut copilul.
+    """
     db.execute(select(Member.id).where(Member.id == kid_id).with_for_update())   # ca la delete_zone: vezi access.still_open
     forget_pushes(db, kid_id)
     counts = [
         db.execute(delete(table).where(table.kid_id == kid_id)).rowcount or 0
         for table in (KidEvent, KidAlert, KidProfile)
     ]
+    db.execute(delete(KidProfileCompare).where(KidProfileCompare.kid_id == kid_id))
+    db.execute(update(KidAgentAction).where(KidAgentAction.kid_id == kid_id).values(reason=None))
     log.info("kids.history_cleared kid_id=%s events=%d alerts=%d profiles=%d", kid_id, *counts)

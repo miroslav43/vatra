@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import ro.vatra.app.VatraApp
+import ro.vatra.core.KidNotice
 import ro.vatra.core.Session
 import ro.vatra.core.model.AcceptResponse
 import ro.vatra.core.model.AdultPauseRequest
@@ -21,7 +22,6 @@ import ro.vatra.core.model.ItemOut
 import ro.vatra.core.model.KidEventIn
 import ro.vatra.core.model.KidEventsRequest
 import ro.vatra.core.model.KidPolicy
-import ro.vatra.core.model.KidRequestCreate
 import ro.vatra.core.model.NoticeSeen
 import ro.vatra.core.model.TargetKind
 import ro.vatra.core.net.Net
@@ -60,6 +60,7 @@ class TvViewModel : ViewModel() {
     val pairing = TvPairing(app, ::connect)
     val meter = WatchMeter(::onWatched)
     val browse = TvBrowse(this, viewModelScope)
+    val asks = TvAsk(this, viewModelScope)
 
     var phase by mutableStateOf(TvPhase.LOADING); private set
     var policy by mutableStateOf<KidPolicy?>(null); private set
@@ -125,6 +126,7 @@ class TvViewModel : ViewModel() {
     fun onHidden() {
         help = null
         meter.flush()
+        asks.onHidden()
         shieldTried = false
     }
 
@@ -147,6 +149,7 @@ class TvViewModel : ViewModel() {
         meter.finish()
         queue.clear()      // copia din memorie; fișierul l-a golit onSessionLost
         browse.clear()
+        asks.onHidden()
         policy = null
         noticeRead = false
         pausedUntil = null
@@ -270,8 +273,9 @@ class TvViewModel : ViewModel() {
     /** Se ține minte treapta citită: dacă a crescut între timp, informarea apare din nou. */
     fun confirmNotice() {
         val read = policy ?: return
-        act("informarea", { Net.kids().noticeSeen(NoticeSeen(read.noticeVersion)) }) {
-            store.saveNoticeShown(read)
+        if (KidNotice.isOutdated(read.noticeVersion)) return      // NoticeScreen cere actualizarea
+        act("informarea", { Net.kids().noticeSeen(NoticeSeen(KidNotice.VERSION, KidNotice.VERSION)) }) {
+            store.saveNoticeShown(read.tier)
             policy = policy?.copy(noticeSeen = true)
             checkNotice()
             startShield()
@@ -284,7 +288,7 @@ class TvViewModel : ViewModel() {
         note = null
         when {
             !KidRules.allowed(current, item) ->
-                if (item.target in current.pending) note = "Am cerut deja. Așteptăm răspunsul." else ask(item)
+                if (item.target in current.pending) note = "Am cerut deja. Așteptăm răspunsul." else asks.ask(item)
             item.kind == TargetKind.CHANNEL -> {
                 open(TvPage.Channel(item))
                 browse.loadChannel(item)
@@ -294,8 +298,13 @@ class TvViewModel : ViewModel() {
         }
     }
 
-    private fun ask(item: ItemOut) = act("cererea", { Net.kids().ask(KidRequestCreate(item.kind, item.target)) }) {
-        policy = policy?.let { it.copy(pending = (it.pending + item.target).distinct()) }
+    /** După o aprobare: regulile noi o știu și nimic altceva nu ține locul listei. */
+    fun canStart(item: ItemOut): Boolean =
+        policy?.let { KidRules.allowed(it, item) } == true && noticeRead && help == null && pausedUntil == null && !limitReached
+
+    /** Până la politica următoare: cererea așteaptă un părinte sau tocmai a primit răspuns. */
+    fun setPending(target: String, waiting: Boolean) {
+        policy = policy?.let { it.copy(pending = if (waiting) (it.pending + target).distinct() else it.pending - target) }
     }
 
     fun showHelp(card: HelpCard) {

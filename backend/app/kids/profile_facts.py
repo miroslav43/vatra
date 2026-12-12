@@ -18,7 +18,8 @@ from sqlalchemy.orm import Session
 
 from app.config_kids import kids_settings
 from app.contracts_kids import KidEventKind, KidTopic, ProfileFact, SearchTheme
-from app.db_kids import KidEvent, YoutubeItem
+from app.db_kids import KidEvent, KidRequest, KidSettings, YoutubeItem
+from app.kids.access import day_start
 
 WEEK = timedelta(days=7)
 LATE_FROM_HOUR = 22          # „târziu”: de la 22:00 …
@@ -27,6 +28,7 @@ MAX_QUERIES = 40             # câte căutări ajung, ca date, la model
 MAX_TITLES = 40
 MIN_WATCH_MINUTES = 20       # sub atât și sub MIN_EVENTS nu se face profil
 MIN_EVENTS = 5
+LIMIT_TOLERANCE = 5          # minute peste limită care nu se pun la socoteală
 
 TOPIC_PREFIX = "topic:"
 THEME_PREFIX = "theme:"
@@ -36,6 +38,13 @@ FACT_LATE = "late"
 FACT_SEARCHES = "searches"
 FACT_SITES = "sites"
 FACT_BLOCKED = "blocked"
+FACT_DAYS = "days"
+FACT_CHANNELS = "channels"
+FACT_LIMIT = "limit"         # doar când există o limită de minute
+FACT_SPREAD = "spread"
+FACT_ASKS = "asks"
+HABIT_DAYS = 14              # zile calendaristice, cu tot cu azi
+MIN_TRAIT_DAYS = 7           # zile cu activitate din ultimele 14; sub atât nicio trăsătură nu primește un nivel
 
 TOPIC_LABELS: dict[KidTopic, str] = {
     KidTopic.LEARNING: "Învățare",
@@ -239,6 +248,41 @@ def with_video_themes(stats: WeekStats, watched: list[Watched], themes: dict[str
     pairs = {theme: Pair(round(seconds[theme, True] / 60), round(seconds[theme, False] / 60)) for theme in SearchTheme}
     ordered = sorted(pairs.items(), key=lambda pair: (-pair[1].now, -pair[1].before))
     return replace(stats, video_themes={theme: pair for theme, pair in ordered if not pair.empty})
+
+
+def habit_facts(db: Session, settings: KidSettings, zone: ZoneInfo, now: datetime) -> tuple[list[ProfileFact], int]:
+    """Obiceiurile din ultimele două săptămâni, din care se pot citi trăsăturile, și în câte zile a fost activ."""
+    kid_id, since = settings.kid_id, day_start(now - timedelta(days=HABIT_DAYS - 1), zone)
+    window = (KidEvent.kid_id == kid_id, KidEvent.at > since, KidEvent.at <= now)
+    day = func.date(func.timezone(zone.key, KidEvent.at))
+    active, channels, opened = db.execute(
+        select(
+            func.count(distinct(day)),
+            func.count(distinct(KidEvent.channel_id)),
+            func.count(distinct(KidEvent.video_id)),
+        ).where(*window)
+    ).one()
+    facts = [ProfileFact(id=FACT_DAYS, text=f"Zile cu activitate, din ultimele {HABIT_DAYS}: {active}")]
+    if channels:
+        seen = f"{count_ro(channels, 'un canal', 'canale')} și {count_ro(opened, 'un video', 'video-uri')}"
+        facts.append(ProfileFact(id=FACT_CHANNELS, text=f"În ultimele {HABIT_DAYS} zile: {seen}"))
+    days = daily_minutes(db, kid_id, zone, since, now)
+    if days:
+        low, high = min(days.values()), max(days.values())
+        spread = minutes_ro(high) if low == high else f"între {low} și {minutes_ro(high)}"
+        facts.append(ProfileFact(id=FACT_SPREAD, text=f"YouTube, în zilele în care s-a uitat: {spread}"))
+        if settings.daily_minutes is not None:
+            over = sum(1 for minutes in days.values() if minutes > settings.daily_minutes + LIMIT_TOLERANCE)
+            text = f"Limita e de {minutes_ro(settings.daily_minutes)} pe zi; a trecut de ea în {over} din {count_ro(len(days), 'o zi', 'zile')}"
+            facts.append(ProfileFact(id=FACT_LIMIT, text=text))
+    asked = db.scalar(
+        select(func.count()).select_from(KidRequest).where(KidRequest.kid_id == kid_id, KidRequest.created_at > since)
+    )
+    if asked:
+        times = count_ro(asked, "o dată", "ori")
+        text = f"A cerut voie pentru video-uri, canale sau site-uri noi, în ultimele {HABIT_DAYS} zile: {times}"
+        facts.append(ProfileFact(id=FACT_ASKS, text=text))
+    return facts, active
 
 
 def _minutes_line(label: str, pair: Pair) -> str:

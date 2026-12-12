@@ -1,7 +1,8 @@
 """Propunerile de treaptă salvate: cea deschisă și răspunsul tutorelui.
 
-Treapta se schimbă doar la „Da”. O propunere făcută pentru o treaptă care între timp s-a schimbat din
-setări nu se mai arată și nu se mai poate accepta. Funcțiile nu fac commit.
+Treapta se schimbă la „Da” sau prin agent, sub treapta maximă aleasă de părinte (`agent/limits.py`); după un „Nu”,
+agentul n-o mai schimbă. O propunere făcută pentru o treaptă care între timp s-a schimbat din setări nu se mai arată și
+nu se mai poate accepta. Funcțiile nu fac commit.
 """
 
 from __future__ import annotations
@@ -12,9 +13,11 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.contracts_agent import AgentActionKind
 from app.contracts_kids import TierAdviceOut
 from app.db_kids import KidSettings, KidTierAdvice
 from app.family import errors
+from app.kids.agent import ledger
 
 log = logging.getLogger(__name__)
 
@@ -49,7 +52,9 @@ def open_advice(db: Session, kid_id: str) -> TierAdviceOut | None:
     )
 
 
-def answer_advice(db: Session, kid_id: str, advice_id: str, accept: bool, now: datetime) -> None:
+def answer_advice(
+    db: Session, kid_id: str, guardian_id: str, advice_id: str, accept: bool, now: datetime
+) -> None:
     """404 dacă nu e a copilului, 409 dacă nu mai e OPEN sau dacă treapta s-a schimbat între timp."""
     settings = db.scalar(
         select(KidSettings)
@@ -71,6 +76,9 @@ def answer_advice(db: Session, kid_id: str, advice_id: str, accept: bool, now: d
             raise errors.conflict(_TIER_CHANGED)
         settings.tier = row.to_tier
         settings.updated_at = now
+        ledger.replace_value(db, kid_id, AgentActionKind.TIER, guardian_id, now)
+    else:
+        ledger.tier_refused(db, kid_id, guardian_id, now)
     row.state = ACCEPTED if accept else DECLINED
     row.answered_at = now
     log.info("kids.tier_advice_answered kid_id=%s advice_id=%s accepted=%d", kid_id, advice_id, accept)

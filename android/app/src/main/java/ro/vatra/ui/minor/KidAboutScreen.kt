@@ -1,8 +1,6 @@
 package ro.vatra.ui.minor
 
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -11,22 +9,27 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.navigation.NavController
+import ro.vatra.R
 import ro.vatra.core.model.MyProfileResponse
 import ro.vatra.core.model.ProfileReply
 import ro.vatra.ui.kids.ActionMessages
-import ro.vatra.ui.kids.Bullets
 import ro.vatra.ui.kids.ItemRow
+import ro.vatra.ui.kids.KidAgentTexts
 import ro.vatra.ui.kids.ProfileContent
 import ro.vatra.ui.kids.kidCall
 import ro.vatra.ui.kids.rememberKidActions
-import ro.vatra.ui.theme.MessageKind
-import ro.vatra.ui.theme.MessageBox
 import ro.vatra.ui.theme.BigButton
+import ro.vatra.ui.theme.Bullets
+import ro.vatra.ui.theme.EmptyState
 import ro.vatra.ui.theme.InfoCard
 import ro.vatra.ui.theme.LoadingBlock
+import ro.vatra.ui.theme.MessageBox
+import ro.vatra.ui.theme.MessageKind
+import ro.vatra.ui.theme.SecondaryText
+import ro.vatra.ui.theme.SectionTitle
 import ro.vatra.ui.theme.UiResult
+import ro.vatra.ui.theme.VatraField
 import ro.vatra.ui.theme.VatraScreen
 
 private const val REPLY_MAX_LENGTH = 300
@@ -52,9 +55,13 @@ fun KidAboutScreen(nav: NavController) {
     }
     LaunchedEffect(Unit) { reload() }
 
-    VatraScreen(title = "Ce știe Vatra despre mine", onBack = { nav.popBackStack() }) {
+    KidAboutContent(mine, error, onBack = { nav.popBackStack() }, reload = reload)
+}
+
+@Composable
+fun KidAboutContent(current: MyProfileResponse?, error: String?, onBack: () -> Unit, reload: suspend () -> Unit) {
+    VatraScreen(title = "Ce știe Vatra despre mine", onBack = onBack) {
         error?.let { MessageBox(it, MessageKind.ERROR) }
-        val current = mine
         if (current == null) {
             if (error == null) LoadingBlock()
             return@VatraScreen
@@ -62,17 +69,15 @@ fun KidAboutScreen(nav: NavController) {
         if (current.explanation.isNotEmpty()) InfoCard { Bullets(current.explanation) }
         val profile = current.profile
         if (profile != null) {
-            Text("Profilul tău, așa cum îl vede tutorele", style = MaterialTheme.typography.titleLarge)
-            ProfileContent(profile)
+            SectionTitle("Profilul tău, așa cum îl vede tutorele")
+            ProfileContent(profile, forKid = true)
             if (profile.suggestions.isNotEmpty()) {
-                InfoCard {
-                    Text("Canale propuse tutorelui", style = MaterialTheme.typography.titleLarge)
-                    profile.suggestions.forEach { ItemRow(it.item) }
-                }
+                SectionTitle("Canale propuse tutorelui")
+                InfoCard { profile.suggestions.forEach { ItemRow(it.item) } }
             }
             ReplyCard(sent = profile.kidReply, reload = reload)
         } else if (current.tier >= TIER_WITH_PROFILE) {
-            Text("Încă nu e un profil. Se face o dată pe săptămână.", style = MaterialTheme.typography.bodyLarge)
+            EmptyState(R.drawable.ic_visibility, "Încă nu e un profil", KidAgentTexts.WHEN_MADE)
         }
         KidNoticeContent(current.tier)
     }
@@ -86,14 +91,13 @@ private fun ReplyCard(sent: String?, reload: suspend () -> Unit) {
     InfoCard {
         Text("Ce crezi despre profil?", style = MaterialTheme.typography.titleLarge)
         if (sent != null) Text("Ai răspuns: „$sent”", style = MaterialTheme.typography.bodyLarge)
-        Text("Dacă ceva nu e adevărat, spune. Răspunsul îl vede tutorele.", style = MaterialTheme.typography.bodyMedium)
-        OutlinedTextField(
+        SecondaryText("Dacă ceva nu e adevărat, spune. Răspunsul îl vede tutorele.")
+        VatraField(
             value = text,
             onValueChange = { text = it.take(REPLY_MAX_LENGTH) },
-            label = { Text("Răspunsul tău") },
+            label = "Răspunsul tău",
             minLines = 2,
             enabled = !actions.busy,
-            modifier = Modifier.fillMaxWidth(),
         )
         ActionMessages(actions)
         BigButton(

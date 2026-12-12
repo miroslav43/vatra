@@ -7,6 +7,7 @@ import androidx.core.content.edit
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
+import ro.vatra.core.KidNotice
 import ro.vatra.core.model.EVENTS_PER_BATCH
 import ro.vatra.core.model.KidEventIn
 import ro.vatra.core.model.KidPolicy
@@ -33,9 +34,10 @@ class TvStore(context: Context) {
     fun noticeShown(policy: KidPolicy): Boolean =
         prefs.getInt(KEY_NOTICE_VERSION, 0) >= policy.noticeVersion && prefs.getInt(KEY_NOTICE_TIER, 0) >= policy.tier
 
-    fun saveNoticeShown(policy: KidPolicy) = prefs.edit {
-        putInt(KEY_NOTICE_VERSION, policy.noticeVersion)
-        putInt(KEY_NOTICE_TIER, policy.tier)
+    /** Versiunea e a textului arătat de aici, nu cea cerută de server. */
+    fun saveNoticeShown(tier: Int) = prefs.edit {
+        putInt(KEY_NOTICE_VERSION, KidNotice.VERSION)
+        putInt(KEY_NOTICE_TIER, tier)
     }
 
     /** Întrebarea despre blocarea YouTube-ului obișnuit apare singură o dată; apoi e în „Setări”. */

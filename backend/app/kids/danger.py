@@ -105,7 +105,7 @@ class _Output(BaseModel):
     model_config = ConfigDict(extra="forbid")
     label: _Label
     maybe_family: bool
-    theme: ModelTheme
+    theme: ModelTheme = ModelTheme.NONE   # lipsă = fără temă (și pentru cine construiește răspunsul fără ea)
 
 
 _SYSTEM = """Ești filtrul de pericol al zonei copilului din aplicația Vatra. Primești o singură căutare scrisă

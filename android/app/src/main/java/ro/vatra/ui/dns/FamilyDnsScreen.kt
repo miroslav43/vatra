@@ -11,16 +11,25 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.navigation.NavController
 import kotlinx.coroutines.launch
+import ro.vatra.R
 import ro.vatra.core.Session
 import ro.vatra.core.model.DnsTokenCreated
 import ro.vatra.core.model.DnsTokenStatus
 import ro.vatra.core.net.Net
 import ro.vatra.ui.theme.BigButton
+import ro.vatra.ui.theme.ConfirmDialog
+import ro.vatra.ui.theme.GroupedList
+import ro.vatra.ui.theme.HeroIcon
+import ro.vatra.ui.theme.IconTile
+import ro.vatra.ui.theme.ListRow
 import ro.vatra.ui.theme.LoadingBlock
 import ro.vatra.ui.theme.MessageBox
 import ro.vatra.ui.theme.MessageKind
 import ro.vatra.ui.theme.SecondaryButton
+import ro.vatra.ui.theme.SectionNote
+import ro.vatra.ui.theme.SmallLink
 import ro.vatra.ui.theme.UiResult
+import ro.vatra.ui.theme.VatraColors
 import ro.vatra.ui.theme.VatraScreen
 import ro.vatra.ui.theme.formatLocalTime
 import ro.vatra.ui.theme.uiCall
@@ -90,20 +99,18 @@ fun FamilyDnsScreen(nav: NavController) {
         load()
     }
 
-    VatraScreen(title = "Scutul și pe laptop", onBack = { nav.popBackStack() }) {
-        Text(if (isMinor) INTRO_MINOR else INTRO_ADULT, style = MaterialTheme.typography.bodyLarge)
-        MessageBox(HONEST_LIMIT, MessageKind.INFO)
-        error?.let { MessageBox(it, MessageKind.ERROR) }
-        DnsContent(
-            status = status,
-            created = created,
-            busy = busy,
-            onRetry = load,
-            onCreate = create,
-            onNew = { confirm = Confirm.NEW },
-            onStop = { confirm = Confirm.STOP },
-        )
-    }
+    FamilyDnsContent(
+        isMinor = isMinor,
+        status = status,
+        created = created,
+        busy = busy,
+        error = error,
+        onBack = { nav.popBackStack() },
+        onRetry = load,
+        onCreate = create,
+        onNew = { confirm = Confirm.NEW },
+        onStop = { confirm = Confirm.STOP },
+    )
 
     when (confirm) {
         Confirm.STOP -> ConfirmDialog(
@@ -111,15 +118,16 @@ fun FamilyDnsScreen(nav: NavController) {
             text = "Browserele în care ai pus-o nu mai deschid niciun site până nu scoți adresa din setări " +
                 "(DNS securizat).",
             confirm = "Oprește",
-            onConfirm = { confirm = null; stop() },
+            onConfirm = stop,
             onDismiss = { confirm = null },
+            destructive = true,
         )
         Confirm.NEW -> ConfirmDialog(
             title = "Faci o adresă nouă?",
             text = "Adresa de acum se oprește: browserele în care ai pus-o nu mai deschid site-uri " +
                 "până nu pui în ele adresa nouă.",
             confirm = "Fă una nouă",
-            onConfirm = { confirm = null; create() },
+            onConfirm = create,
             onDismiss = { confirm = null },
         )
         null -> Unit
@@ -127,32 +135,44 @@ fun FamilyDnsScreen(nav: NavController) {
 }
 
 @Composable
-private fun DnsContent(
+internal fun FamilyDnsContent(
+    isMinor: Boolean,
     status: DnsTokenStatus?,
     created: DnsTokenCreated?,
     busy: Boolean,
+    error: String?,
+    onBack: () -> Unit,
     onRetry: () -> Unit,
     onCreate: () -> Unit,
     onNew: () -> Unit,
     onStop: () -> Unit,
 ) {
-    when {
-        created != null -> {
-            AddressCard(created.url)
-            BrowserSteps()
-            SecondaryButton(text = "Oprește adresa", onClick = onStop, enabled = !busy)
+    VatraScreen(title = "Scutul și pe laptop", onBack = onBack) {
+        HeroIcon(R.drawable.ic_computer)
+        Text(if (isMinor) INTRO_MINOR else INTRO_ADULT, style = MaterialTheme.typography.bodyLarge)
+        MessageBox(HONEST_LIMIT, MessageKind.INFO)
+        error?.let { MessageBox(it, MessageKind.ERROR) }
+        when {
+            created != null -> {
+                AddressCard(created.url)
+                BrowserSteps()
+                SmallLink("Oprește adresa", onClick = { if (!busy) onStop() })
+            }
+            status == null -> if (busy) LoadingBlock() else SecondaryButton(text = "Încearcă din nou", onClick = onRetry)
+            status.active -> {
+                val since = status.createdAt?.let { formatLocalTime(it) } ?: "ora necunoscută"
+                GroupedList {
+                    ListRow(
+                        title = "Ai o adresă pornită",
+                        detail = "Din: $since",
+                        leading = { IconTile(R.drawable.ic_shield_check_fill, VatraColors.Safe) },
+                    )
+                }
+                SectionNote("Se arată o singură dată. Dacă o vrei din nou, fă una nouă, iar cea veche se oprește.")
+                BigButton(text = "Fă o adresă nouă", onClick = onNew, enabled = !busy)
+                SmallLink("Oprește adresa", onClick = { if (!busy) onStop() })
+            }
+            else -> BigButton(text = if (busy) "Se face adresa…" else "Creează adresa", onClick = onCreate, enabled = !busy)
         }
-        status == null -> if (busy) LoadingBlock() else SecondaryButton(text = "Încearcă din nou", onClick = onRetry)
-        status.active -> {
-            val since = status.createdAt?.let { formatLocalTime(it) } ?: "ora necunoscută"
-            Text(
-                "Ai o adresă pornită ($since). Ea se arată o singură dată; dacă o vrei din nou, " +
-                    "fă una nouă, iar cea veche se oprește.",
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            BigButton(text = "Fă o adresă nouă", onClick = onNew, enabled = !busy)
-            SecondaryButton(text = "Oprește adresa", onClick = onStop, enabled = !busy)
-        }
-        else -> BigButton(text = if (busy) "Se face adresa…" else "Creează adresa", onClick = onCreate, enabled = !busy)
     }
 }

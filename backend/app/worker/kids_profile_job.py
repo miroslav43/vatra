@@ -1,7 +1,7 @@
-"""Profilurile săptămânale ale copiilor, pe un fir separat al worker-ului (ca `onjn_job.py`).
+"""Profilurile făcute de AI, pe un fir separat al worker-ului (ca `onjn_job.py`).
 
-La fiecare KIDS_PROFILE_HOURS (0 = oprit) caută copiii informați, cu activitate în ultimele 7 zile și fără
-profil pe săptămâna asta. Cine nu are destule date mai așteaptă, până la verificarea următoare.
+La fiecare KIDS_PROFILE_HOURS (0 = oprit) caută copiii informați, cu activitate în ultimele 7 zile. Profilul se reface
+cel mult o dată pe zi, și doar dacă au apărut date după cel de acum. Cine nu are destule date mai așteaptă.
 """
 
 from __future__ import annotations
@@ -20,14 +20,16 @@ SECONDS_PER_HOUR = 3600.0
 
 def run_once(stop: threading.Event | None = None) -> int:
     """Face profilurile scadente, câte unul pe tranzacție; întoarce câte a făcut."""
-    from sqlalchemy import select  # importurile cu baza: după init_db
+    from sqlalchemy import func, select  # importurile cu baza: după init_db
 
     from app.contracts_kids import NOTICE_VERSION
     from app.db import Member, session_scope, utcnow
     from app.db_kids import KidEvent, KidProfile, KidSettings
     from app.family.errors import FamilyError
+    from app.kids.access import day_start, family_zone
+    from app.kids.agent import compare
     from app.kids.profile_facts import WEEK
-    from app.kids.profile_store import generate, week_start
+    from app.kids.profile_store import generate
 
     now = utcnow()
     with session_scope() as db:
@@ -48,12 +50,14 @@ def run_once(stop: threading.Event | None = None) -> int:
                 kid, settings = db.get(Member, kid_id), db.get(KidSettings, kid_id)
                 if kid is None or settings is None:
                     continue
-                monday = week_start(db, kid, now)
-                if db.scalar(
-                    select(KidProfile.id).where(KidProfile.kid_id == kid_id, KidProfile.week_start == monday)
-                ):
+                last = db.scalar(select(func.max(KidProfile.created_at)).where(KidProfile.kid_id == kid_id))
+                newest = db.scalar(select(func.max(KidEvent.at)).where(KidEvent.kid_id == kid_id))
+                today = day_start(now, family_zone(db, kid))
+                if last is not None and (last >= today or newest is None or newest <= last):
                     continue
                 generate(db, kid, settings, utcnow(), notify=True)
+                db.commit()
+                compare.refresh(db, kid_id)
             made += 1
         except FamilyError:
             waiting += 1   # încă nu sunt destule date

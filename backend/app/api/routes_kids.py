@@ -199,7 +199,7 @@ def approve(
 def remove_approval(
     approval_id: str, access: KidAccess = Depends(guardian_access), db: Session = Depends(get_db)
 ) -> OkResponse:
-    run(db, lambda: approvals.remove(db, access, approval_id))
+    run(db, lambda: approvals.remove(db, access, approval_id, utcnow()))
     return OkResponse()
 
 

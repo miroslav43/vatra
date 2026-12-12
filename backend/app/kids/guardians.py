@@ -15,6 +15,7 @@ from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.contracts import PersonRef, Role
+from app.contracts_agent import AgentActionKind
 from app.contracts_kids import (
     GUARDIAN_CONSENT_VERSION,
     KidClaim,
@@ -27,6 +28,7 @@ from app.contracts_kids import (
     KidsResponse,
 )
 from app.db import Device, Member, new_id
+from app.db_agent import KidAgentAction, KidAgentSettings, KidParentProfile, KidProfileCompare
 from app.db_kids import (
     KidAlert,
     KidApproval,
@@ -43,6 +45,8 @@ from app.db_kids import (
 from app.family import errors
 from app.kids import advice_store, usage
 from app.kids.access import KidAccess, guardian_ids
+from app.kids.agent import ledger
+from app.kids.agent import settings as agent_settings
 from app.kids.pin import hash_pin
 from app.kids.push import forget_pushes
 
@@ -61,11 +65,13 @@ _ADULTS_AS_GUARDIANS = "Doar un adult al familiei poate fi tutore."
 _NOT_GUARDIAN = "Omul acesta nu este tutore al copilului."
 _NO_LONGER_GUARDIAN = "Nu mai ești tutore al acestui copil."
 _LAST_GUARDIAN = "Ești ultimul tutore. Dacă nu mai vrei zona copilului, o poți șterge."
+_ZONE_GONE = "Zona copilului a fost ștearsă între timp."
 _NO_DEVICE = "Nu am găsit acest dispozitiv."
 _PHONE = "Telefonul copilului nu se deconectează de aici. Se iese din cont de pe telefon."
 
-# Tot ce ține de zona copilului, în afară de membru și de rândurile din `devices`.
+# Tot ce ține de zona copilului, în afară de membru și de rândurile din `devices`. Orice tabel nou cu `kid_id` intră aici.
 _KID_TABLES = (
+    KidProfileCompare, KidAgentAction, KidParentProfile, KidAgentSettings,
     KidEvent, KidAlert, KidProfile, KidTierAdvice, KidRequest, KidApproval, PairCode, KidDevice,
     KidThemeNotify, KidGuardian, KidSettings,
 )
@@ -130,6 +136,8 @@ def kid_out(db: Session, kid: Member, settings: KidSettings, now: datetime) -> K
         guardians=[_person(guardian) for guardian in guardians],
         devices=_devices(db, kid.id, now),
         tier_advice=advice_store.open_advice(db, kid.id),
+        agent_enabled=agent_settings.working(db, kid.id) is not None,
+        unseen_actions=ledger.unseen(db, kid.id),
     )
 
 
@@ -244,18 +252,32 @@ def remove_guardian(db: Session, access: KidAccess, member_id: str) -> None:
 
 def update_settings(db: Session, access: KidAccess, body: KidSettingsUpdate, now: datetime) -> None:
     """Doar câmpurile trimise se schimbă; `no_limit` scoate limita, chiar dacă vine și o limită."""
-    settings = access.settings
+    kid_id, caller = access.kid.id, access.caller.id
+    pin_hash = hash_pin(body.pin) if body.pin is not None else None      # lent: înainte de blocare
+    # Citite din nou, blocate, ca la agent: altfel schimbarea lui de chiar acum s-ar pierde sau ne-am bloca reciproc.
+    settings = db.scalar(
+        select(KidSettings)
+        .where(KidSettings.kid_id == kid_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if settings is None:
+        raise errors.not_found(_ZONE_GONE)
     if body.tier is not None:
         settings.tier = body.tier
+        ledger.replace_value(db, kid_id, AgentActionKind.TIER, caller, now)
+    if body.no_limit or body.daily_minutes is not None:
+        ledger.replace_value(db, kid_id, AgentActionKind.MINUTES, caller, now)
+        agent_settings.minutes_chosen(db, kid_id, now)
     if body.no_limit:
         settings.daily_minutes = None
     elif body.daily_minutes is not None:
         settings.daily_minutes = body.daily_minutes
-    if body.pin is not None:
-        settings.pin_hash = hash_pin(body.pin)
+    if pin_hash is not None:
+        settings.pin_hash = pin_hash
     settings.updated_at = now
     db.flush()
-    log.info("kids.settings_updated kid_id=%s by=%s", access.kid.id, access.caller.id)
+    log.info("kids.settings_updated kid_id=%s by=%s", kid_id, caller)
 
 
 def disconnect_device(db: Session, access: KidAccess, device_id: str, now: datetime) -> None:

@@ -63,7 +63,7 @@ class ApiError extends Error {
   }
 }
 
-async function api(method, path, body, { auth = true } = {}) {
+async function api(method, path, body, { auth = true, timeoutMs = VATRA_CONFIG.timeoutMs } = {}) {
   const token = S.session?.token;
   if (auth && !token) throw new ApiError(401, "Extensia nu e conectată.");
   const headers = { Accept: "application/json" };
@@ -73,7 +73,7 @@ async function api(method, path, body, { auth = true } = {}) {
   try {
     response = await fetch(VATRA_CONFIG.api + path, {
       method, headers, body: body === undefined ? undefined : JSON.stringify(body),
-      credentials: "omit", cache: "no-store", signal: AbortSignal.timeout(VATRA_CONFIG.timeoutMs),
+      credentials: "omit", cache: "no-store", signal: AbortSignal.timeout(timeoutMs),
     });
   } catch {
     online = false;
@@ -129,6 +129,12 @@ let refreshing = null;
 function refreshPolicy() {
   refreshing ??= loadPolicy().finally(() => { refreshing = null; });
   return refreshing;
+}
+
+/** Regulile de după o hotărâre: o citire pornită înaintea ei ar putea aduce încă lista veche. */
+async function refreshPolicyAfter() {
+  await refreshing;
+  await refreshPolicy();
 }
 
 async function loadPolicy() {

@@ -13,11 +13,12 @@ import kotlinx.coroutines.launch
 import ro.vatra.core.KidNotice
 import ro.vatra.shield.KidZone
 import ro.vatra.shield.KidZoneInfo
-import ro.vatra.ui.theme.SecondaryButton
-import ro.vatra.ui.theme.MessageKind
-import ro.vatra.ui.theme.MessageBox
 import ro.vatra.ui.theme.BigButton
+import ro.vatra.ui.theme.Bullets
 import ro.vatra.ui.theme.InfoCard
+import ro.vatra.ui.theme.MessageBox
+import ro.vatra.ui.theme.MessageKind
+import ro.vatra.ui.theme.SecondaryButton
 import ro.vatra.ui.theme.SmallLink
 import ro.vatra.ui.theme.UiResult
 import ro.vatra.ui.theme.VatraScreen
@@ -56,7 +57,7 @@ internal fun KidNoticeContent(tier: Int) {
 private fun NoticeCard(title: String, lines: List<String>) {
     InfoCard {
         Text(title, style = MaterialTheme.typography.titleLarge)
-        lines.forEach { Text("• $it", style = MaterialTheme.typography.bodyLarge) }
+        Bullets(lines)
     }
 }
 
@@ -83,7 +84,10 @@ internal fun KidNoticeScreen(zone: KidZoneInfo, onLater: () -> Unit, onHelp: () 
             style = MaterialTheme.typography.bodyLarge,
         )
         error?.let { MessageBox(it, MessageKind.ERROR) }
-        BigButton(
+        if (zone.needsUpdate) {
+            // Serverul cere un text mai nou decât cel de mai sus: aici nu e nimic de confirmat.
+            MessageBox("${KidNotice.UPDATE_FIRST}. Textul de aici e vechi.", MessageKind.INFO)
+        } else BigButton(
             text = if (sending) "Se trimite…" else "Am înțeles",
             enabled = !sending,
             onClick = {

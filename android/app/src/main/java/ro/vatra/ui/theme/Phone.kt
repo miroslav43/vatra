@@ -7,11 +7,9 @@ import android.net.Uri
 import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -94,14 +92,12 @@ fun PhoneDialog(
 
 @Composable
 fun PhoneField(value: String, onValueChange: (String) -> Unit, label: String, modifier: Modifier = Modifier) {
-    OutlinedTextField(
+    VatraField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(label) },
-        singleLine = true,
-        textStyle = MaterialTheme.typography.bodyLarge,
+        label = label,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier,
     )
 }
 

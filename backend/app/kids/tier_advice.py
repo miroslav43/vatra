@@ -2,7 +2,8 @@
 
 Cel mult una la 14 zile și doar cu un pas. În sus: cereri aprobate, limita respectată, aproape nimic după
 22:00, puține încercări blocate. În jos: cel puțin două semne contrare. Motivul spune chiar cifrele
-folosite. Alertele nu intră aici. Nimic nu se schimbă fără „Da” de la un tutore (`advice_store.py`).
+folosite. Alertele nu intră aici. Se aplică la „Da” de la un tutore
+(`advice_store.py`) sau, sub treapta maximă aleasă de el, de agent (`agent/limits.py`).
 """
 
 from __future__ import annotations
@@ -19,13 +20,12 @@ from app.contracts_kids import KidEventKind, KidRequestState
 from app.db import new_id
 from app.db_kids import TITLE_LENGTH, KidEvent, KidRequest, KidSettings, KidTierAdvice
 from app.kids.advice_store import DECLINED, OPEN
-from app.kids.profile_facts import count_ro, daily_minutes, late_minutes, minutes_ro
+from app.kids.profile_facts import LIMIT_TOLERANCE, count_ro, daily_minutes, late_minutes, minutes_ro
 
 log = logging.getLogger(__name__)
 
 PERIOD = timedelta(days=14)
 MIN_ACTIVE_DAYS = 7          # zile cu YouTube din 14; sub atât nu propunem nimic
-LIMIT_TOLERANCE = 5          # minute peste limită care nu se pun la socoteală
 
 UP_MIN_APPROVED = 3
 UP_MAX_LATE = 15             # minute în două săptămâni
@@ -64,7 +64,7 @@ def consider(db: Session, settings: KidSettings, zone: ZoneInfo, now: datetime) 
     )
     if recent is not None:
         return
-    advice = _choose(settings.tier, _figures(db, settings, zone, now))
+    advice = fresh(db, settings, zone, now)
     if advice is None:
         return
     to_tier, reason = advice
@@ -85,6 +85,11 @@ def consider(db: Session, settings: KidSettings, zone: ZoneInfo, now: datetime) 
     db.add(row)
     db.flush()
     log.info("kids.tier_advice kid_id=%s advice_id=%s from=%d to=%d", kid_id, row.id, row.from_tier, to_tier)
+
+
+def fresh(db: Session, settings: KidSettings, zone: ZoneInfo, now: datetime) -> tuple[int, str] | None:
+    """Ce s-ar propune acum, din cifrele de azi: o propunere rămasă fără răspuns poate avea două săptămâni."""
+    return _choose(settings.tier, _figures(db, settings, zone, now))
 
 
 def _figures(db: Session, settings: KidSettings, zone: ZoneInfo, now: datetime) -> Figures:

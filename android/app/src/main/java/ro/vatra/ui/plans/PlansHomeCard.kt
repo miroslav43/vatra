@@ -1,9 +1,5 @@
 package ro.vatra.ui.plans
 
-import ro.vatra.ui.theme.VatraColors
-import ro.vatra.ui.theme.MenuRow
-import ro.vatra.ui.theme.GroupedList
-import ro.vatra.R
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,8 +10,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.navigation.NavController
 import kotlinx.coroutines.launch
+import ro.vatra.R
 import ro.vatra.app.Routes
+import ro.vatra.ui.theme.GroupedList
+import ro.vatra.ui.theme.MenuRow
 import ro.vatra.ui.theme.UiResult
+import ro.vatra.ui.theme.VatraColors
 
 /**
  * Cardul discret de pe ecranul principal al fiecărui rol: apare DOAR când există o propunere primită

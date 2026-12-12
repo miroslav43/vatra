@@ -1,27 +1,39 @@
 package ro.vatra.ui.kids
 
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import ro.vatra.R
 import ro.vatra.core.model.KidDeviceKind
 import ro.vatra.core.model.KidDeviceOut
 import ro.vatra.core.model.KidOut
 import ro.vatra.core.model.PAIR_CODE_LENGTH
 import ro.vatra.core.model.PairClaimRequest
 import ro.vatra.ui.theme.BigButton
+import ro.vatra.ui.theme.ConfirmDialog
+import ro.vatra.ui.theme.GroupedList
+import ro.vatra.ui.theme.IconTile
 import ro.vatra.ui.theme.InfoCard
-import ro.vatra.ui.theme.SecondaryButton
+import ro.vatra.ui.theme.ListRow
+import ro.vatra.ui.theme.RowDivider
+import ro.vatra.ui.theme.SecondaryText
+import ro.vatra.ui.theme.SectionNote
+import ro.vatra.ui.theme.SectionTitle
 import ro.vatra.ui.theme.VatraColors
+import ro.vatra.ui.theme.VatraField
 import ro.vatra.ui.theme.VatraScreen
 
 /**
@@ -45,6 +57,7 @@ fun KidDevicesView(kid: KidOut, reload: suspend () -> Unit, onBack: () -> Unit) 
                 })
             },
             onDismiss = { toRemove = null },
+            destructive = true,
         )
     }
 
@@ -52,30 +65,26 @@ fun KidDevicesView(kid: KidOut, reload: suspend () -> Unit, onBack: () -> Unit) 
         ActionMessages(actions)
         InfoCard {
             Text("Conectează cu un cod", style = MaterialTheme.typography.titleLarge)
-            Text(
+            SecondaryText(
                 "Deschide Vatra pe televizor sau extensia Vatra în browser. Scrie aici codul de $PAIR_CODE_LENGTH " +
                     "caractere de pe ecran. Codul ține 10 minute.",
-                style = MaterialTheme.typography.bodyMedium,
             )
-            OutlinedTextField(
+            VatraField(
                 value = code,
                 onValueChange = { typed ->
                     code = typed.uppercase().filter { it.isLetterOrDigit() }.take(PAIR_CODE_LENGTH)
                 },
-                label = { Text("Codul") },
-                singleLine = true,
-                textStyle = MaterialTheme.typography.headlineSmall,
+                label = "Codul",
+                large = true,
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Characters,
                     autoCorrectEnabled = false,
                     keyboardType = KeyboardType.Password, // fără sugestii; codul nu intră în dicționarul tastaturii
                 ),
-                modifier = Modifier.fillMaxWidth(),
             )
             BigButton(
                 text = if (actions.busy) "Se conectează…" else "Conectează",
                 enabled = code.length == PAIR_CODE_LENGTH && !actions.busy,
-                color = VatraColors.Calm,
                 onClick = {
                     val typed = code
                     actions.run(
@@ -85,23 +94,40 @@ fun KidDevicesView(kid: KidOut, reload: suspend () -> Unit, onBack: () -> Unit) 
                 },
             )
         }
+        SectionTitle("Conectate")
         if (kid.devices.isEmpty()) {
-            Text("Niciun dispozitiv conectat încă.", style = MaterialTheme.typography.bodyLarge)
+            SectionNote("Niciun dispozitiv conectat încă.")
+            return@VatraScreen
         }
-        kid.devices.forEach { device ->
-            InfoCard {
-                Text(device.label, style = MaterialTheme.typography.titleMedium)
-                Text(KidTexts.deviceKind(device.kind), style = MaterialTheme.typography.bodyMedium)
-                Text(
-                    KidTexts.deviceStatus(device),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (KidTexts.deviceProblem(device) == null) VatraColors.Ink else VatraColors.Danger,
-                )
-                // Telefonul copilului ține de familie, nu doar de zona copilului: nu se deconectează de aici.
-                if (device.kind != KidDeviceKind.PHONE) {
-                    SecondaryButton("Deconectează", enabled = !actions.busy, onClick = { toRemove = device })
-                }
+        GroupedList {
+            kid.devices.forEachIndexed { index, device ->
+                if (index > 0) RowDivider()
+                DeviceRow(device, enabled = !actions.busy, onDisconnect = { toRemove = device })
             }
         }
     }
+}
+
+@Composable
+private fun DeviceRow(device: KidDeviceOut, enabled: Boolean, onDisconnect: () -> Unit) {
+    val works = KidTexts.deviceProblem(device) == null
+    ListRow(
+        title = device.label,
+        detail = KidTexts.deviceStatus(device),
+        detailColor = if (works) Color.Unspecified else MaterialTheme.colorScheme.error,
+        leading = { IconTile(deviceIcon(device.kind), if (works) Color.Unspecified else VatraColors.Danger) },
+        // Telefonul copilului ține de familie, nu doar de zona copilului: nu se deconectează de aici.
+        trailing = if (device.kind == KidDeviceKind.PHONE) null else ({
+            TextButton(onClick = onDisconnect, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Scoate", style = MaterialTheme.typography.labelMedium)
+            }
+        }),
+    )
+}
+
+@DrawableRes
+private fun deviceIcon(kind: KidDeviceKind): Int = when (kind) {
+    KidDeviceKind.TV -> R.drawable.ic_tv
+    KidDeviceKind.BROWSER -> R.drawable.ic_computer
+    KidDeviceKind.PHONE -> R.drawable.ic_shield
 }

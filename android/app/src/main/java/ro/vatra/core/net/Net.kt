@@ -46,6 +46,7 @@ object Net {
             .connectTimeout(CONNECT_TIMEOUT_S, TimeUnit.SECONDS)
             .readTimeout(READ_TIMEOUT_S, TimeUnit.SECONDS)
             .writeTimeout(WRITE_TIMEOUT_S, TimeUnit.SECONDS)
+            .addInterceptor(SlowCalls)
             .addInterceptor(AuthInterceptor)
             .addInterceptor(TrustedClock)
         DebugInterceptors.all().forEach { builder.addInterceptor(it) }

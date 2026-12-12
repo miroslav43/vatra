@@ -1,8 +1,8 @@
 package ro.vatra.capturi
 
 import android.app.Application
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -56,25 +56,6 @@ import ro.vatra.ui.theme.VatraTheme
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "w393dp-h852dp-xhdpi")
 class Capturi {
-
-    private fun shot(name: String, role: Role, tab: String? = null, fontScale: Float = 1f, content: @Composable () -> Unit) =
-        captureRoboImage("build/capturi/$name.png") {
-            val tabs = tabsFor(role, kidsAvailable = true)
-            val density = LocalDensity.current
-            CompositionLocalProvider(
-                LocalDensity provides Density(density.density, fontScale),
-                LocalTabRoutes provides tabs.map { it.route }.toSet(),
-            ) {
-                VatraTheme(role) {
-                    Surface(Modifier.fillMaxSize()) {
-                        Column {
-                            Box(Modifier.weight(1f)) { content() }
-                            if (tab != null) BottomBar(tabs, tab, onSelect = {})
-                        }
-                    }
-                }
-            }
-        }
 
     // ---------------------------------------------------------------- părintele
     private val parentActions = ParentHomeActions({}, {}, {}, {}, {}, {})
@@ -155,3 +136,23 @@ class Capturi {
     @Test fun bunVenit() = shot("pornire-1-bun-venit", Role.ADULT) { WelcomeStep({}, {}) }
     @Test fun cod() = shot("pornire-2-cod", Role.ADULT) { InviteCodeStep({}, {}) }
 }
+
+/** Desenează un ecran în build/capturi/<nume>.png, cu tema rolului și, dacă e cazul, cu meniul de jos. */
+internal fun shot(name: String, role: Role, tab: String? = null, fontScale: Float = 1f, content: @Composable () -> Unit) =
+    captureRoboImage("build/capturi/$name.png") {
+        val tabs = tabsFor(role, kidsAvailable = true)
+        val density = LocalDensity.current
+        CompositionLocalProvider(
+            LocalDensity provides Density(density.density, fontScale),
+            LocalTabRoutes provides tabs.map { it.route }.toSet(),
+        ) {
+            VatraTheme(role) {
+                Surface(Modifier.fillMaxSize()) {
+                    Column {
+                        Box(Modifier.weight(1f)) { content() }
+                        if (tab != null) BottomBar(tabs, tab, onSelect = {})
+                    }
+                }
+            }
+        }
+    }

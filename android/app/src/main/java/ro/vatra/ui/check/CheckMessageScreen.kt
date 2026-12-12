@@ -7,9 +7,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -17,7 +15,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavController
 import ro.vatra.R
@@ -27,6 +24,7 @@ import ro.vatra.ui.theme.BigButton
 import ro.vatra.ui.theme.InfoCard
 import ro.vatra.ui.theme.MessageBox
 import ro.vatra.ui.theme.SecondaryButton
+import ro.vatra.ui.theme.VatraField
 import ro.vatra.ui.theme.VatraScreen
 
 private const val CLIPBOARD_EMPTY = "Nu e niciun text copiat. Ține apăsat pe mesaj și alege „Copiază”."
@@ -71,15 +69,7 @@ fun CheckMessageContent(
     VatraScreen(title = "Verifică un mesaj", onBack = onBack) {
         Text("Ai primit ceva ciudat? Îți spun dacă pare o înșelătorie.", style = MaterialTheme.typography.bodyLarge)
         InfoCard {
-            OutlinedTextField(
-                value = text,
-                onValueChange = onTextChange,
-                placeholder = { Text("Lipește mesajul aici") },
-                textStyle = MaterialTheme.typography.bodyLarge,
-                minLines = 5,
-                maxLines = 10,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            VatraField(value = text, onValueChange = onTextChange, label = "Lipește mesajul aici", minLines = 5)
             SecondaryButton("Lipește", onClick = onPaste, icon = R.drawable.ic_content_paste)
         }
         notice?.let { MessageBox(it) }

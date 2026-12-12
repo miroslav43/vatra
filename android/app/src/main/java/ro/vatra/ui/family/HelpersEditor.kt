@@ -1,9 +1,9 @@
 package ro.vatra.ui.family
 
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -11,21 +11,33 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import ro.vatra.R
 import ro.vatra.core.Session
 import ro.vatra.core.model.ConsentOut
 import ro.vatra.core.model.MAX_HELPERS
 import ro.vatra.core.model.MemberOut
 import ro.vatra.core.model.MyFamilyResponse
 import ro.vatra.core.model.PersonRef
+import ro.vatra.ui.availability.helperTimeNote
+import ro.vatra.ui.theme.Avatar
 import ro.vatra.ui.theme.BigButton
+import ro.vatra.ui.theme.ConfirmDialog
+import ro.vatra.ui.theme.EmptyState
+import ro.vatra.ui.theme.GroupedList
+import ro.vatra.ui.theme.ListRow
 import ro.vatra.ui.theme.LoadingBlock
 import ro.vatra.ui.theme.MessageBox
 import ro.vatra.ui.theme.MessageKind
 import ro.vatra.ui.theme.PhoneDialog
+import ro.vatra.ui.theme.RowDivider
 import ro.vatra.ui.theme.SecondaryButton
+import ro.vatra.ui.theme.SectionNote
+import ro.vatra.ui.theme.SectionTitle
 import ro.vatra.ui.theme.SmallLink
-import ro.vatra.ui.availability.helperTimeNote
 import ro.vatra.ui.theme.UiResult
 
 /**
@@ -124,13 +136,13 @@ fun HelpersEditor(onOpenConsents: (() -> Unit)? = null, onDone: (() -> Unit)? = 
         return
     }
     Text(
-        "„Ajutor acum” ajunge deodată la toți oamenii tăi de sprijin. O cerere de ajutor ajunge întâi la " +
-            "primul din listă; dacă nu răspunde, la următorul.",
+        "„Ajutor acum” îi anunță pe toți deodată. O cerere de ajutor ajunge întâi la primul din listă; dacă nu " +
+            "răspunde, la următorul.",
         style = MaterialTheme.typography.bodyLarge,
     )
     error?.let { MessageBox(it, MessageKind.ERROR) }
     notice?.let { MessageBox(it, MessageKind.SUCCESS) }
-    if (chosen.isEmpty()) Text("Încă nu ai ales pe nimeni.", style = MaterialTheme.typography.bodyLarge)
+    if (chosen.isEmpty()) EmptyState(R.drawable.ic_favorite, "Încă nu ai ales pe nimeni", "Alege pe cine să anunțăm când ai nevoie de ajutor.")
     chosen.forEachIndexed { index, person ->
         HelperCard(
             person = person,
@@ -195,17 +207,28 @@ private fun CandidateList(family: MyFamilyResponse, myId: String?, chosen: List<
         .filter { member -> member.id != myId && chosen.none { it.id == member.id } }
         .map { PersonRef(id = it.id, displayName = it.displayName) }
     when {
-        family.members.size <= 1 -> Text(
-            "Deocamdată ești singur în familie. Când intră și alții, îi poți alege aici.",
-            style = MaterialTheme.typography.bodyLarge,
-        )
-        chosen.size >= MAX_HELPERS -> Text(
-            "Poți alege cel mult $MAX_HELPERS oameni de sprijin.",
-            style = MaterialTheme.typography.bodyMedium,
-        )
+        family.members.size <= 1 -> SectionNote("Deocamdată ești singur în familie. Când intră și alții, îi poți alege aici.")
+        chosen.size >= MAX_HELPERS -> SectionNote("Poți alege cel mult $MAX_HELPERS oameni de sprijin.")
         candidates.isNotEmpty() -> {
-            Text("Adaugă din familie:", style = MaterialTheme.typography.titleMedium)
-            candidates.forEach { person -> SecondaryButton(text = "+ ${person.displayName}", onClick = { onAdd(person) }) }
+            SectionTitle("Adaugă din familie")
+            GroupedList {
+                candidates.forEachIndexed { index, person ->
+                    if (index > 0) RowDivider()
+                    ListRow(
+                        title = person.displayName,
+                        onClick = { onAdd(person) },
+                        leading = { Avatar(person.displayName, person.id) },
+                        trailing = {
+                            Icon(
+                                painterResource(R.drawable.ic_add),
+                                contentDescription = "Adaugă",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(28.dp),
+                            )
+                        },
+                    )
+                }
+            }
         }
     }
 }
@@ -214,12 +237,13 @@ private fun CandidateList(family: MyFamilyResponse, myId: String?, chosen: List<
 private fun RemovalDialog(removed: List<PersonRef>, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val names = joinNames(removed.map { it.displayName })
     val verb = if (removed.size == 1) "nu mai primește" else "nu mai primesc"
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Scoți din listă?") },
-        text = { Text("$names $verb cererile tale de ajutor și nici „Ajutor acum”.") },
-        confirmButton = { TextButton(onClick = onConfirm) { Text("Da, salvează") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Renunț") } },
+    ConfirmDialog(
+        title = "Scoți din listă?",
+        text = "$names $verb cererile tale de ajutor și nici „Ajutor acum”.",
+        confirm = "Da, salvează",
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        destructive = true,
     )
 }
 

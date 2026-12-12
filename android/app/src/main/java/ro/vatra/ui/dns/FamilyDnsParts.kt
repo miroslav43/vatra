@@ -10,24 +10,31 @@ import android.content.Intent
 import android.os.Build
 import android.os.PersistableBundle
 import android.util.Log
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
 import ro.vatra.sensors.share.ShareActivity
 import ro.vatra.ui.theme.BigButton
+import ro.vatra.ui.theme.Expandable
 import ro.vatra.ui.theme.InfoCard
 import ro.vatra.ui.theme.MessageBox
 import ro.vatra.ui.theme.MessageKind
 import ro.vatra.ui.theme.SecondaryButton
+import ro.vatra.ui.theme.SectionTitle
 
 private const val TAG = "VatraDns"
 
@@ -38,13 +45,19 @@ internal fun AddressCard(url: String) {
     var notice by remember { mutableStateOf<String?>(null) }
     InfoCard {
         Text("Adresa ta", style = MaterialTheme.typography.titleLarge)
-        SelectionContainer {
-            Text(url, style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace)
+        Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.small) {
+            SelectionContainer {
+                Text(
+                    url,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                )
+            }
         }
         Text(
-            "Adresa se vede doar acum. Pune aceeași adresă pe toate laptopurile tale: " +
-                "o adresă nouă o oprește pe cea veche.",
-            style = MaterialTheme.typography.bodyLarge,
+            "Adresa se vede doar acum. Pune aceeași adresă pe toate laptopurile tale: o adresă nouă o oprește pe cea veche.",
+            style = MaterialTheme.typography.bodyMedium,
         )
         BigButton(text = "Copiază adresa", onClick = {
             notice = if (copyAddress(context, url)) "Am copiat adresa." else "Nu am putut copia adresa."
@@ -59,38 +72,32 @@ internal fun AddressCard(url: String) {
 /** Pașii scurți pentru Chrome/Edge și Firefox (DNS securizat, furnizor personalizat). */
 @Composable
 internal fun BrowserSteps() {
-    InfoCard {
-        Text("Chrome sau Edge", style = MaterialTheme.typography.titleMedium)
-        Text(
-            "1. Setări → „Confidențialitate și securitate” → „Securitate” " +
-                "(în Edge: „Confidențialitate, căutare și servicii” → „Securitate”).\n" +
-                "2. Pornește „Folosește DNS securizat” și alege „Personalizat” " +
-                "(în Edge: „Alege un furnizor de servicii”).\n" +
-                "3. Lipește adresa.",
-            style = MaterialTheme.typography.bodyLarge,
+    SectionTitle("Cum o pui în browser")
+    Expandable("Chrome sau Edge") {
+        NumberedSteps(
+            "Setări → „Confidențialitate și securitate” → „Securitate” " +
+                "(în Edge: „Confidențialitate, căutare și servicii” → „Securitate”).",
+            "Pornește „Folosește DNS securizat” și alege „Personalizat” (în Edge: „Alege un furnizor de servicii”).",
+            "Lipește adresa.",
         )
     }
-    InfoCard {
-        Text("Firefox", style = MaterialTheme.typography.titleMedium)
-        Text(
-            "1. Setări → „Confidențialitate și securitate” → „DNS prin HTTPS”.\n" +
-                "2. Alege „Protecție maximă”, apoi furnizorul „Personalizat”.\n" +
-                "3. Lipește adresa.",
-            style = MaterialTheme.typography.bodyLarge,
+    Expandable("Firefox") {
+        NumberedSteps(
+            "Setări → „Confidențialitate și securitate” → „DNS prin HTTPS”.",
+            "Alege „Protecție maximă”, apoi furnizorul „Personalizat”.",
+            "Lipește adresa.",
         )
     }
 }
 
-/** Confirmarea pentru o acțiune care oprește adresa de acum (oprire sau adresă nouă). */
 @Composable
-internal fun ConfirmDialog(title: String, text: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Text(text) },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(confirm) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Renunț") } },
-    )
+private fun NumberedSteps(vararg steps: String) {
+    steps.forEachIndexed { index, step ->
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("${index + 1}.", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            Text(step, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        }
+    }
 }
 
 private fun shareAddress(context: Context, url: String): Boolean {

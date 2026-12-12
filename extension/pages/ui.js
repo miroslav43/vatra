@@ -24,11 +24,39 @@ class CallError extends Error {
 
 /** Cere ceva de la service worker; aruncă `CallError` cu mesajul gata de arătat. */
 async function call(type, data = {}) {
-  const reply = await chrome.runtime.sendMessage({ type, ...data });
+  const reply = await chrome.runtime.sendMessage({ type, ...data }).catch(() => null);
   if (!reply) throw new CallError(-1, "Extensia nu răspunde. Reîncarcă pagina.");
   if (!reply.ok) throw new CallError(reply.status, reply.message);
   return reply.data;
 }
+
+/** „Cer voie”: { state, answer_text, view }. Dacă răspunsul s-a pierdut pe drum (service worker oprit, rețea căzută),
+    cererea poate a ajuns totuși la server: o căutăm în reguli, iar după un service worker oprit mai întrebăm o dată. */
+async function askFor(kind, target, again = true) {
+  try {
+    return await call("ask", { kind, target });
+  } catch (error) {
+    if (error.status > 0) throw error;
+    const view = await call("fresh").catch(() => null);
+    const state = view?.policy && foundState(view.policy, kind, target);
+    if (state) return { state, answer_text: null, view };
+    if (error.status === 0 || !again) throw error;
+    return askFor(kind, target, false);
+  }
+}
+
+/** Un „Nu” nu se caută aici: poate fi unul vechi, de dinaintea cererii care s-a pierdut. */
+function foundState(policy, kind, target) {
+  if (policy.pending.includes(target)) return "OPEN";
+  const allowed = kind === "SITE" ? policy.sites_allowed
+    : (kind === "CHANNEL" ? policy.channels : policy.videos).map((item) => item.target);
+  return allowed.includes(target) ? "APPROVED" : null;
+}
+
+/** Refuzul, când serverul n-a trimis un text: adevărat și dacă a hotărât un om, și dacă a hotărât programul. */
+const REFUSED = "Rămâne închis acum. Dacă ai nevoie de el, vorbiți împreună.";
+/** După un „nu” al programului, a doua cerere ajunge la un om: butonul o spune. */
+const ASK_PARENT = "Întreabă un părinte";
 
 /** „un minut”, „5 minute”, „25 de minute”. */
 function minutes(count) {

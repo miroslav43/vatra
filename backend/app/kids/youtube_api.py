@@ -69,6 +69,7 @@ class YtData:
     duration_s: int | None = None
     embeddable: bool | None = None
     made_for_kids: bool | None = None
+    age_limited: bool = False      # doar din Data API; nu stă în cache
 
 
 class TtlCache(Generic[T]):
@@ -173,8 +174,32 @@ def api_videos(ids: Iterable[str]) -> dict[str, YtData]:
                 # un video cu limită de vârstă nu pornește în playerul încorporat
                 embeddable=False if age_limited else state.get("embeddable"),
                 made_for_kids=state.get("madeForKids"),
+                age_limited=age_limited,
             )
     return found
+
+
+@dataclass(frozen=True)
+class YtDetails:
+    """Ce mai scrie autorul despre un video sau un canal. Doar pentru judecător: nu se salvează."""
+
+    description: str
+    tags: tuple[str, ...] = ()
+    age_limited: bool = False
+
+
+def api_details(kind: TargetKind, youtube_id: str) -> YtDetails | None:
+    """None dacă nu mai există. `age_limited` = YouTube însuși îl oprește sub 18 ani."""
+    resource, part = ("videos", "snippet,contentDetails") if kind is TargetKind.VIDEO else ("channels", "snippet")
+    items = _api(resource, {"part": part, "id": youtube_id})
+    if not items:
+        return None
+    snippet, details = (items[0].get(name) or {} for name in ("snippet", "contentDetails"))
+    return YtDetails(
+        description=str(snippet.get("description") or ""),
+        tags=tuple(str(tag) for tag in snippet.get("tags") or ()),
+        age_limited=(details.get("contentRating") or {}).get("ytRating") == "ytAgeRestricted",
+    )
 
 
 def _channel(item: dict[str, Any]) -> YtData:

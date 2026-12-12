@@ -1,8 +1,9 @@
-"""Profilul săptămânal: când se face, unde se salvează și cum ajunge la tutore și la copil.
+"""Profilul făcut de AI: când se face, unde se salvează și cum ajunge la tutore și la copil.
 
-Un rând pe copil și săptămână (`week_start` = luni, în fusul familiei); refacerea îl înlocuiește, dar
-păstrează răspunsul copilului. `generate` face un commit înainte de apelul modelului, ca să nu țină o
-conexiune la bază cât așteaptă; salvarea o încheie cel care a chemat.
+Un rând pe copil și săptămână (`week_start` = luni, în fusul familiei). Se reface cel mult o dată pe zi, dacă au apărut
+date noi; refacerea îl înlocuiește, dar păstrează răspunsul copilului. Nu citește profilul scris de părinte. `generate`
+face un commit înainte de apelul modelului, ca să nu țină o conexiune la bază cât așteaptă; salvarea o încheie cel care
+a chemat.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app.api.ratelimit import SlidingWindowLimiter
 from app.config_kids import kids_settings
 from app.contracts_kids import (
     NOTICE_VERSION,
@@ -32,6 +34,7 @@ from app.kids.profile_agent import build_content
 from app.kids.profile_facts import (
     TOPIC_PREFIX,
     facts_out,
+    habit_facts,
     recent_queries,
     recent_titles,
     watched_titles,
@@ -44,6 +47,7 @@ from app.kids.title_themes import title_themes
 log = logging.getLogger(__name__)
 
 REBUILD_AFTER = timedelta(minutes=10)
+_tries = SlidingWindowLimiter(limit=1, window_s=REBUILD_AFTER.total_seconds())
 PROFILE_TIER = 3             # de la treapta asta copilul vede profilul și poate răspunde
 
 _NONE_YET = "Încă nu există un profil. Apare după prima săptămână de folosire."
@@ -54,6 +58,7 @@ _NOT_ENOUGH = (
 )
 _CLOSED = "Zona copilului s-a schimbat între timp. Încearcă din nou."
 _TOO_SOON = "Profilul tocmai a fost făcut. Îl poți reface peste câteva minute."
+_NO_MODEL = "Profilul nu s-a putut reface acum, așa că îl vezi pe cel dinainte. Încearcă mai târziu."
 _ONLY_TIER_3 = "Răspunsul la profil e disponibil de la treapta 3."
 
 
@@ -78,15 +83,22 @@ def current_profile(db: Session, settings: KidSettings) -> KidProfileOut:
 def request_profile(db: Session, kid: Member, settings: KidSettings, now: datetime) -> KidProfile:
     """La cererea tutorelui: cel mult o dată la 10 minute (429)."""
     row = latest(db, kid.id)
-    if row is not None and now - row.created_at < REBUILD_AFTER:
+    if (row is not None and now - row.created_at < REBUILD_AFTER) or _tries.blocked(kid.id):
         raise errors.too_many(_TOO_SOON)
-    return generate(db, kid, settings, now)
+    _tries.hit(kid.id)
+    before = row.created_at if row is not None else None
+    made = generate(db, kid, settings, now)
+    if made.created_at == before:
+        db.commit()      # propunerea de treaptă, dacă a apărut una, rămâne
+        raise errors.conflict(_NO_MODEL)
+    return made
 
 
 def generate(db: Session, kid: Member, settings: KidSettings, now: datetime, notify: bool = False) -> KidProfile:
     """Cifrele, textul (AI sau reguli), salvarea și, dacă e cazul, o propunere de treaptă. 409 fără date.
 
-    [notify]: doar profilul săptămânal al worker-ului anunță tutorii care au cerut-o (`theme_notify`).
+    Când modelul nu merge, textul din reguli nu ia locul profilului AI din aceeași săptămână: acela rămâne neatins.
+    [notify]: doar profilul făcut de worker anunță tutorii care au cerut-o (`theme_notify`).
     """
     if (settings.notice_version or 0) < NOTICE_VERSION:
         raise errors.conflict(_NOTICE_FIRST)
@@ -94,6 +106,7 @@ def generate(db: Session, kid: Member, settings: KidSettings, now: datetime, not
     stats = week_stats(db, kid.id, zone, now)
     if not stats.enough:
         raise errors.conflict(_NOT_ENOUGH)
+    habits, active_days = habit_facts(db, settings, zone, now)
     queries = recent_queries(db, kid.id, now)
     titles = recent_titles(db, kid.id, now)
     watched = watched_titles(db, kid.id, now)
@@ -102,17 +115,18 @@ def generate(db: Session, kid: Member, settings: KidSettings, now: datetime, not
     db.commit()   # eliberează conexiunea cât lucrează modelul
     if watched:
         stats = with_video_themes(stats, watched, title_themes([item.title for item in watched]))
-    facts = facts_out(stats)
-    content, source = build_content(stats, facts, queries, titles)
+    facts = facts_out(stats) + habits
+    content, source = build_content(stats, facts, queries, titles, active_days)
     if not still_open(db, KidAccess(kid=kid, settings=settings, caller=kid)):
         raise errors.conflict(_CLOSED)
     if db.scalar(select(KidEvent.seq).where(KidEvent.seq == last_event)) is None:
         raise errors.conflict(_CLOSED)   # „Șterge istoricul” între timp: profilul nu readuce ce s-a șters
     values = {"source": source.value, "content": content.model_dump(mode="json"), "created_at": now}
+    better = KidProfile.source != ProfileSource.AI.value if source is not ProfileSource.AI else None
     db.execute(
         insert(KidProfile)
         .values(id=new_id("prf"), kid_id=kid.id, week_start=monday, **values)
-        .on_conflict_do_update(constraint="uq_kid_profiles_week", set_=values)
+        .on_conflict_do_update(constraint="uq_kid_profiles_week", set_=values, where=better)
     )
     row = db.scalar(
         select(KidProfile)
@@ -192,6 +206,7 @@ def explanation(tier: int) -> list[str]:
     if tier <= 1:
         return [
             "Vatra ține minte ce filmulețe vezi.",
+            "Când ceri voie, răspunde un om mare sau, uneori, un program.",
             "Le poate vedea și un om mare care are grijă de tine.",
             "Așa puteți vorbi despre ce îți place.",
         ]
@@ -200,7 +215,9 @@ def explanation(tier: int) -> list[str]:
             "Vatra ține minte, cel mult 30 de zile, ce video-uri vezi, ce cauți și ce site-uri deschizi "
             "în browserul conectat.",
             "Părintele care are grijă de zona ta poate vedea lista și poate șterge oricând istoricul.",
-            "O dată pe săptămână, Vatra face un rezumat: la ce teme te-ai uitat și cât timp.",
+            "Vatra face un rezumat, cel mult o dată pe zi: la ce teme te-ai uitat și cât timp.",
+            "Dacă părintele tău a pornit asta, când ceri voie îți răspunde uneori un program, după ce a scris el. "
+            "Dacă mai ceri o dată, întrebarea ajunge la părinte.",
             "Rezumatul e ca să aveți despre ce vorbi. Nu e o notă și nu e o pedeapsă.",
         ]
     sources = "din cifre și din căutări"
@@ -210,6 +227,7 @@ def explanation(tier: int) -> list[str]:
         "Vatra ține cel mult 30 de zile ce video-uri vezi, ce cauți și ce site-uri deschizi în browserul conectat. "
         "Părintele care are grijă de zona ta le poate vedea și le poate șterge.",
         f"Profilul îl face un program, {sources}, fără numele tău. Poate greși.",
-        "Vezi exact același profil ca părintele tău.",
+        "Vezi exact același profil ca părintele tău. Și el poate scrie câteva lucruri despre tine, ca programul să hotărască "
+        "mai bine ce să-ți aprobe. Pe acelea nu le vezi aici, dar îl poți întreba.",
         "Dacă ceva nu e așa, scrie mai jos. Răspunsul tău îl citește și părintele.",
     ]

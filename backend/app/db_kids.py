@@ -205,6 +205,7 @@ class KidThemeNotify(Base):
     kid_id: Mapped[str] = _member_fk(primary_key=True)
     guardian_id: Mapped[str] = _member_fk(primary_key=True)
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    last_sent_at: Mapped[datetime | None]   # profilul se reface zilnic; notificarea pleacă cel mult o dată la 7 zile
 
 
 class KidProfile(Base):

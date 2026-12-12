@@ -178,9 +178,10 @@ h1:focus { outline: none; }
   box-shadow: var(--shadow);
 }
 
-.login { display: flex; flex-wrap: wrap; gap: var(--gap); align-items: stretch; }
+.login { display: flex; flex-wrap: wrap; gap: var(--gap); align-items: flex-start; }
 
-.login > .hero { flex: 999 1 480px; min-height: 420px; }
+/* Focul păstrează proporția imaginii (3:2) și rămâne pe ecran cât derulezi cele două formulare. */
+.login > .hero { flex: 999 1 480px; min-height: 0; aspect-ratio: 3 / 2; position: sticky; top: 24px; }
 
 .login-panel { flex: 1 1 340px; min-width: 0; }
 
@@ -352,7 +353,7 @@ label.check input { width: 22px; height: 22px; accent-color: var(--accent); }
   .page { padding: 20px 16px 48px; }
   h1 { font-size: 32px; }
   .hero { min-height: 260px; }
-  .login > .hero { min-height: 240px; }
+  .login > .hero { position: static; }
   .hero-text { padding: 48px 20px 18px; }
 }
 

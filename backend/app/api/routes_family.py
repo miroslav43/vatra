@@ -15,15 +15,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.api import EmptyRequest
-from app.api.ratelimit import (
-    client_key,
-    family_creations,
-    family_creations_all,
-    invite_failures,
-    invite_failures_all,
-    record,
-    refuse_if_blocked,
-)
+from app.api.ratelimit import client_keys, family_creations, family_creations_alert, invite_failures
 from app.api.auth import current_device, current_member, issue_device_token
 from app.contracts import (
     AcceptResponse,
@@ -54,9 +46,12 @@ def create_family(
     body: CreateFamilyRequest, request: Request, db: Session = Depends(get_db)
 ) -> AcceptResponse:
     """Familie nouă cu primul membru ADULT; fără Bearer, întoarce tokenul dispozitivului."""
-    client = client_key(request)
-    refuse_if_blocked(family_creations, client, family_creations_all)  # fără creări în masă
-    record(family_creations, client, family_creations_all)
+    client = client_keys(request)
+    family_creations.refuse_if_blocked(client)  # fără token: nu se creează familii în masă
+    family_creations.record(client)
+    if family_creations_alert.blocked("*"):
+        log.warning("ratelimit.family_creations_high window=1h")  # doar semnal pentru echipă
+    family_creations_alert.hit("*")
     token, token_hash = issue_device_token()
     try:
         created = create_family_rows(db, body, token_hash, utcnow())
@@ -106,13 +101,13 @@ def accept_invite(
     db: Session = Depends(get_db),
 ) -> AcceptResponse:
     """Intră în familie cu un cod; creează un dispozitiv nou și întoarce tokenul lui."""
-    client = client_key(request)
-    refuse_if_blocked(invite_failures, client, invite_failures_all)  # codul nu se ghicește
+    client = client_keys(request)
+    invite_failures.refuse_if_blocked(client)  # un cod nu se poate ghici prin încercări
     try:
         invite = _load_invite(db, code)
     except HTTPException as exc:
         if exc.status_code in (status.HTTP_404_NOT_FOUND, status.HTTP_410_GONE):
-            record(invite_failures, client, invite_failures_all)
+            invite_failures.record(client)
         raise
     member = _member_for_invite(db, invite)
     family = db.get(Family, member.family_id)

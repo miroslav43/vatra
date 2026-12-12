@@ -5,8 +5,8 @@ să nu poată fi ghicit) și `POST /families` (crearea de familii în masă). Ch
 clientului, din `X-Real-IP`: nginx îl SUPRASCRIE cu `$remote_addr`, iar portul API-ului e legat
 doar la 127.0.0.1 pe VM, deci numai nginx ajunge la API. Adresa conexiunii (`request.client`) nu
 contează când există antetul: uvicorn rulează cu `--proxy-headers`, deci ea vine din
-`X-Forwarded-For`. Adresele IPv6 se grupează pe /64 (un client își poate schimba ușor adresa în
-rețeaua lui). Pe lângă limita pe adresă există și una globală. IP-ul nu se loghează.
+`X-Forwarded-For`. Adresele IPv6 se numără pe /64 și pe /48 (un client își poate schimba ușor
+adresa în alocarea lui). Nu există blocare globală. IP-ul nu se loghează.
 """
 
 from __future__ import annotations
@@ -61,43 +61,65 @@ class SlidingWindowLimiter:
             self._hits.clear()
 
 
-def _normalized(raw: str) -> str | None:
+def _address(raw: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
     try:
         address = ipaddress.ip_address(raw.strip())
     except ValueError:
         return None
+    if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped is not None:
+        return address.ipv4_mapped
+    return address
+
+
+@dataclass(frozen=True)
+class ClientKeys:
+    """`narrow`: adresa IPv4 sau rețeaua IPv6 /64; `wide`: rețeaua IPv6 /48 (o alocare întreagă),
+    ca un client să nu-și poată face chei noi la nesfârșit din aceeași alocare. IPv4: doar narrow."""
+
+    narrow: str
+    wide: str | None = None
+
+
+def client_keys(request: Request) -> ClientKeys:
+    """Din `X-Real-IP` pus de nginx; altfel (rulare locală, fără nginx) adresa conexiunii."""
+    address = _address(request.headers.get("x-real-ip", ""))
+    if address is None:
+        address = _address(request.client.host if request.client else "")
+    if address is None:
+        return ClientKeys("unknown")
     if isinstance(address, ipaddress.IPv6Address):
-        if address.ipv4_mapped is not None:
-            return str(address.ipv4_mapped)
-        return str(ipaddress.ip_network((address, 64), strict=False))
-    return str(address)
+        return ClientKeys(
+            str(ipaddress.ip_network((address, 64), strict=False)),
+            str(ipaddress.ip_network((address, 48), strict=False)),
+        )
+    return ClientKeys(str(address))
 
 
-def client_key(request: Request) -> str:
-    """Cheia clientului: `X-Real-IP` pus de nginx; altfel (rulare locală, fără nginx) adresa
-    conexiunii. Adresele IPv6 devin rețeaua lor /64."""
-    forwarded = _normalized(request.headers.get("x-real-ip", ""))
-    if forwarded is not None:
-        return forwarded
-    peer = request.client.host if request.client else ""
-    return _normalized(peer) or "unknown"
+@dataclass(frozen=True)
+class ClientLimit:
+    """O limită pe client, verificată pe ambele chei (narrow și, la IPv6, wide)."""
+
+    narrow: SlidingWindowLimiter
+    wide: SlidingWindowLimiter
+
+    def refuse_if_blocked(self, keys: ClientKeys) -> None:
+        if self.narrow.blocked(keys.narrow) or (keys.wide and self.wide.blocked(keys.wide)):
+            raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, TOO_MANY)
+
+    def record(self, keys: ClientKeys) -> None:
+        self.narrow.hit(keys.narrow)
+        if keys.wide:
+            self.wide.hit(keys.wide)
 
 
-GLOBAL_KEY = "*"
-
-
-def refuse_if_blocked(limiter: SlidingWindowLimiter, key: str, overall: SlidingWindowLimiter) -> None:
-    if limiter.blocked(key) or overall.blocked(GLOBAL_KEY):
-        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, TOO_MANY)
-
-
-def record(limiter: SlidingWindowLimiter, key: str, overall: SlidingWindowLimiter) -> None:
-    limiter.hit(key)
-    overall.hit(GLOBAL_KEY)
-
-
-# 10 coduri greșite în 15 minute de pe aceeași adresă (300 în total); 5 familii noi pe oră (50 în total).
-invite_failures = SlidingWindowLimiter(limit=10, window_s=15 * 60)
-invite_failures_all = SlidingWindowLimiter(limit=300, window_s=15 * 60)
-family_creations = SlidingWindowLimiter(limit=5, window_s=60 * 60)
-family_creations_all = SlidingWindowLimiter(limit=50, window_s=60 * 60)
+# Fără limită globală care să blocheze pe toată lumea (un atacator ar putea bloca familiile reale):
+# codurile aleatoare au 10 caractere, iar limita pe client oprește încercările dintr-un loc.
+# 10 coduri greșite în 15 minute pe adresă (30 pe o alocare IPv6 /48); 5 familii noi pe oră (15).
+invite_failures = ClientLimit(
+    SlidingWindowLimiter(limit=10, window_s=15 * 60), SlidingWindowLimiter(limit=30, window_s=15 * 60)
+)
+family_creations = ClientLimit(
+    SlidingWindowLimiter(limit=5, window_s=60 * 60), SlidingWindowLimiter(limit=15, window_s=60 * 60)
+)
+# Peste atâtea familii noi pe oră, în total, doar se scrie un avertisment în log (fără blocare).
+family_creations_alert = SlidingWindowLimiter(limit=50, window_s=60 * 60)

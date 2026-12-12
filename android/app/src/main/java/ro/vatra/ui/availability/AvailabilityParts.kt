@@ -1,5 +1,6 @@
 package ro.vatra.ui.availability
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -20,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import ro.vatra.ui.theme.VatraDimens
 import java.time.LocalTime
 
@@ -30,6 +32,7 @@ fun ZonePicker(options: List<ZoneOption>, selected: String, enabled: Boolean, on
         options.forEach { option ->
             Row(
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = VatraDimens.ButtonHeight)

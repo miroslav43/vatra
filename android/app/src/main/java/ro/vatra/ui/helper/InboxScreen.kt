@@ -74,12 +74,13 @@ fun HelperInboxScreen(nav: NavController) {
         if (current == null) {
             if (error == null) LoadingBlock()
         } else {
-            ConnectionSuggestion()  // agentul Legătură: doar pentru omul de pe acest telefon
             InboxContent(
                 current,
                 onOpen = { incidentId -> nav.navigate(Routes.request(incidentId)) },
                 onFamilyChanged = { InboxEvents.requestRefresh() },
             )
+            // agentul Legătură: doar pentru omul de pe acest telefon; după cereri, ca ele să rămână primele
+            ConnectionSuggestion()
         }
         PlansHomeCard(nav)
         SmallLink("Familia mea", onClick = { nav.navigate(Routes.family) })
@@ -102,9 +103,10 @@ private fun InboxContent(items: List<InboxItem>, onOpen: (String) -> Unit, onFam
             style = MaterialTheme.typography.bodyLarge,
         )
     }
+    // O cerere de ajutor e mereu sus; sub ea, propunerile și rezumatele, care nu sunt urgente.
+    requests.forEach { item -> HelpRequestCard(item, onOpen) }
     // „Maria ar vrea să vorbiți” (cu „Sun-o acum” și „Am vorbit”) și rezumatele săptămânale, doar citire
     FamilySignalList(family, onChanged = onFamilyChanged)
-    requests.forEach { item -> HelpRequestCard(item, onOpen) }
     if (shields.isNotEmpty()) {
         Text("Protecții", style = MaterialTheme.typography.titleLarge)
         shields.forEach { item -> ShieldStatusCard(item) }

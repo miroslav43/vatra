@@ -10,11 +10,12 @@ from __future__ import annotations
 import logging
 import re
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.api import EmptyRequest
+from app.api.ratelimit import client_key, family_creations, invite_failures, refuse_if_blocked
 from app.api.auth import current_device, current_member, issue_device_token
 from app.contracts import (
     AcceptResponse,
@@ -41,8 +42,13 @@ _INVITE_CODE = re.compile(r"[A-Z0-9]{4,32}")
 
 
 @router.post("/families", response_model=AcceptResponse, status_code=status.HTTP_201_CREATED)
-def create_family(body: CreateFamilyRequest, db: Session = Depends(get_db)) -> AcceptResponse:
+def create_family(
+    body: CreateFamilyRequest, request: Request, db: Session = Depends(get_db)
+) -> AcceptResponse:
     """Familie nouă cu primul membru ADULT; fără Bearer, întoarce tokenul dispozitivului."""
+    client = client_key(request)
+    refuse_if_blocked(family_creations, client)  # fără token: nu se creează familii în masă
+    family_creations.hit(client)
     token, token_hash = issue_device_token()
     try:
         created = create_family_rows(db, body, token_hash, utcnow())
@@ -87,11 +93,19 @@ def create_invite(
 @router.post("/invites/{code}/accept", response_model=AcceptResponse)
 def accept_invite(
     code: str,
+    request: Request,
     body: EmptyRequest | None = None,
     db: Session = Depends(get_db),
 ) -> AcceptResponse:
     """Intră în familie cu un cod; creează un dispozitiv nou și întoarce tokenul lui."""
-    invite = _load_invite(db, code)
+    client = client_key(request)
+    refuse_if_blocked(invite_failures, client)  # un cod nu se poate ghici prin încercări
+    try:
+        invite = _load_invite(db, code)
+    except HTTPException as exc:
+        if exc.status_code in (status.HTTP_404_NOT_FOUND, status.HTTP_410_GONE):
+            invite_failures.hit(client)
+        raise
     member = _member_for_invite(db, invite)
     family = db.get(Family, member.family_id)
     if family is None:

@@ -297,3 +297,10 @@ def list_changes(db, since: int) -> ShieldListsResponse
 - **Scutul** (WP-A3) cheamă `gate.submit(db, {"signal_id", "type": "SHIELD_STATUS", "subject_id", "active", "created_at"})` și face commit. `GateResult.recipients` conține adulții familiei. `signal_id` trebuie să respecte `[A-Za-z0-9_-]{1,80}` (de exemplu `new_id("sig")`).
 - **Infra**: `infra/secrets/` este montat read-only în `api` și `worker` și este în `.gitignore`. Containerele rulează ca uid 10001.
 - **Loguri**: doar identificatori și durate; `hide_parameters=True` scoate valorile SQL din erori.
+
+## Limite de încercări (429)
+
+- `POST /v1/invites/{code}/accept`: 10 coduri greșite (404/410) în 15 minute pe adresă → 429 cu mesaj românesc, până iese fereastra.
+- `POST /v1/families`: 5 familii noi pe oră pe adresă → 429.
+- Adresa: `X-Real-IP` doar când cererea vine de pe o adresă privată (nginx pe VM, rețeaua Docker); altfel adresa conexiunii. Limitele stau în memoria procesului (un singur proces uvicorn) și nu apar în loguri.
+

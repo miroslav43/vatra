@@ -47,6 +47,7 @@ object Net {
             .readTimeout(READ_TIMEOUT_S, TimeUnit.SECONDS)
             .writeTimeout(WRITE_TIMEOUT_S, TimeUnit.SECONDS)
             .addInterceptor(AuthInterceptor)
+            .addInterceptor(TrustedClock)
         DebugInterceptors.all().forEach { builder.addInterceptor(it) }
         builder.build()
     }

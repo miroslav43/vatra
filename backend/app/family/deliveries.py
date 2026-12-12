@@ -30,6 +30,8 @@ DELIVERY_RANK: dict[str, int] = {
 }
 NOT_YET_SEEN: tuple[str, ...] = (DeliveryStatus.PENDING.value, DeliveryStatus.SENT.value)
 _NOT_FAILED: tuple[str, ...] = tuple(s.value for s in DeliveryStatus if s != DeliveryStatus.FAILED)
+# Marcajul din payload-ul unui PUSH amânat pentru orele de liniște (doar acestea se pot înlocui).
+DEFERRED_MARK = "quiet_hours"
 
 
 def insert_signal(db: Session, record: SignalRecord) -> bool:
@@ -56,8 +58,9 @@ def add_deliveries(
     """O livrare PENDING pe destinatar (unic pe request_id + recipient_id) și, la cerere, un PUSH.
 
     Pentru un semnal care nu e urgent (`DEFERRABLE_PUSH_SIGNALS`, acum SHIELD_STATUS), PUSH-ul
-    către cineva aflat în orele lui de liniște primește `run_after` = sfârșitul lor; livrarea
-    apare oricum imediat în inbox. Notificările HELP_* pleacă mereu imediat.
+    către cineva aflat în orele lui de liniște primește `run_after` = sfârșitul lor și, în payload,
+    marcajul `deferred=quiet_hours`; livrarea apare oricum imediat în inbox. Notificările HELP_*
+    pleacă mereu imediat.
     """
     created: list[str] = []
     push_after = (
@@ -86,7 +89,7 @@ def add_deliveries(
                 Outbox(
                     id=new_id("obx"),
                     kind=OutboxKind.PUSH.value,
-                    payload={"delivery_id": delivery_id, "kind": signal_type},
+                    payload=_push_payload(delivery_id, signal_type, deferred=recipient_id in push_after),
                     status=OutboxStatus.PENDING.value,
                     attempts=0,
                     run_after=push_after.get(recipient_id, now),
@@ -202,10 +205,14 @@ def record_status_signal(
 
     Fără incident și fără consimțământ (regula 5). Repornirea scutului (`active=true`) nu
     trimite notificare (principiul 9: fără notificări care aduc omul înapoi); se vede în inbox.
+    Nici nu anulează notificarea amânată a unei opriri (principiul 6): familia află oricum.
     """
     if not insert_signal(db, record):
         return DeliveredSignal(record.signal_id, created=False, recipients=live_recipients(db, record.signal_id))
-    cancel_deferred_status_pushes(db, subject_id=record.subject_id, keep_signal_id=record.signal_id, now=now)
+    if record.active is False:
+        replace_deferred_off_pushes(
+            db, subject_id=record.subject_id, recipient_ids=recipients, keep_signal_id=record.signal_id
+        )
     add_deliveries(
         db,
         signal_id=record.signal_id,
@@ -218,17 +225,33 @@ def record_status_signal(
     return DeliveredSignal(record.signal_id, created=True, recipients=tuple(recipients))
 
 
-def cancel_deferred_status_pushes(db: Session, *, subject_id: str, keep_signal_id: str, now: datetime) -> int:
-    """O stare nouă a scutului face inutilă notificarea amânată (ore de liniște) a celei vechi:
-    rândurile PUSH încă neplecate (`run_after` în viitor) ale stărilor anterioare ale aceluiași
-    minor trec pe CANCELLED. Livrările rămân (inbox-ul arată oricum doar starea cea mai nouă)."""
-    deliveries = (
+def _push_payload(delivery_id: str, signal_type: str, *, deferred: bool) -> dict[str, str]:
+    payload = {"delivery_id": delivery_id, "kind": signal_type}
+    return {**payload, "deferred": DEFERRED_MARK} if deferred else payload
+
+
+def replace_deferred_off_pushes(
+    db: Session, *, subject_id: str, recipient_ids: Sequence[str], keep_signal_id: str
+) -> int:
+    """Un „scut oprit” nou înlocuiește notificarea „oprit” încă amânată pentru orele de liniște,
+    către aceiași destinatari: rândul vechi trece pe CANCELLED, iar cel nou (amânat sau imediat)
+    rămâne singurul, deci omul primește o singură notificare „O protecție s-a oprit”.
+
+    Principiul 6: o repornire (`active=true`) NU anulează nimic; notificarea despre oprire pleacă
+    oricum la sfârșitul orelor de liniște. Se ating doar rândurile marcate `deferred=quiet_hours`,
+    niciodată cele aflate în reîncercare după o eroare FCM.
+    """
+    if not recipient_ids:
+        return 0
+    old_off = (
         select(Delivery.id)
         .join(Signal, Signal.signal_id == Delivery.signal_id)
         .where(
             Signal.subject_id == subject_id,
             Signal.type == SignalType.SHIELD_STATUS.value,
+            Signal.active.is_(False),
             Signal.signal_id != keep_signal_id,
+            Delivery.recipient_id.in_(tuple(recipient_ids)),
         )
     )
     cancelled = db.scalars(
@@ -236,8 +259,8 @@ def cancel_deferred_status_pushes(db: Session, *, subject_id: str, keep_signal_i
         .where(
             Outbox.kind == OutboxKind.PUSH.value,
             Outbox.status == OutboxStatus.PENDING.value,
-            Outbox.run_after > now,
-            Outbox.payload["delivery_id"].astext.in_(deliveries),
+            Outbox.payload["deferred"].astext == DEFERRED_MARK,
+            Outbox.payload["delivery_id"].astext.in_(old_off),
         )
         .values(status=OutboxStatus.CANCELLED.value)
         .returning(Outbox.id)

@@ -381,6 +381,7 @@ Totul e aditiv: valori noi în `contracts.py`, modele noi în `contracts_signals
 | Rută | Răspuns | Note |
 | --- | --- | --- |
 | `POST /companion/all-good` | `AllGoodResponse{sent, rejected}` | `AllGoodRequest{request_id, period_days, messages_checked, warnings, help_requests}`, doar numere. Fără acord ALL_GOOD: 200 cu `sent=0`. Idempotent pe `request_id`. Câmp în plus sau valoare în afara limitelor: 422 |
+| `GET /signals` | `list[InboxItem]` | Doar cardurile PROPOSAL/ALL_GOOD ale celui care cere, aceleași ca în `/inbox`, pentru ecranele bunicii și ale minorului. Marchează DELIVERED doar aceste livrări; cererile de ajutor rămân nevăzute până la `/inbox`, ca notificarea lor să plece |
 | `GET /signals/{signal_id}` | `SignalCardOut` | Doar PROPOSAL/ALL_GOOD. Titularul sau un destinatar cu acces. 403 dacă accesul s-a pierdut, 404 pentru cine nu l-a primit |
 | `POST /signals/{signal_id}/talked` | `TalkedResponse{delivery_status}` | „Am vorbit”, doar pentru destinatarul unei propuneri (titularul: 403; ALL_GOOD: 422). Repetat, întoarce tot ACKNOWLEDGED |
 | `GET /me/suggestion` | `SuggestionResponse{suggestion: null \| SuggestionOut}` | Doar pentru cel care întreabă |

@@ -114,14 +114,15 @@ fun FamilySignalList(items: List<InboxItem>, onChanged: () -> Unit) {
 
 /**
  * Pentru ecranele bunicii și ale minorului (care nu au inbox-ul omului de sprijin): propunerile și
- * rezumatele primite, din `GET /inbox`, reîmprospătate cât ecranul e vizibil. Nimic dacă nu e nimic.
+ * rezumatele primite, din `GET /signals` (nu `/inbox`: acela ar marca drept văzute și cererile de
+ * ajutor, care pe aceste ecrane nu apar), reîmprospătate cât ecranul e vizibil.
  */
 @Composable
 fun FamilySignalsSection() {
     var items by remember { mutableStateOf<List<InboxItem>>(emptyList()) }
     var refresh by remember { mutableIntStateOf(0) }
     PollWhileVisible(key = refresh, intervalMs = FAMILY_POLL_MS) {
-        when (val result = uiCall(TAG, "propunerile primite") { Net.api().inbox() }) {
+        when (val result = uiCall(TAG, "propunerile primite") { Net.api().familySignals() }) {
             is UiResult.Ok -> items = result.value.filter { it.kind in FAMILY_SIGNAL_KINDS }
             is UiResult.Error -> Unit  // ecranul principal nu se strică dacă nu e rețea
         }

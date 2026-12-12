@@ -137,6 +137,10 @@ interface VatraApi {
     @POST("companion/all-good")
     suspend fun allGood(@Body body: AllGoodRequest): AllGoodResponse
 
+    /** Doar propunerile și rezumatele primite (fără cererile de ajutor), pentru bunica și minor. */
+    @GET("signals")
+    suspend fun familySignals(): List<InboxItem>
+
     @POST("signals/{id}/talked")
     suspend fun talked(@Path("id") signalId: String, @Body body: EmptyRequest = EmptyRequest()): TalkedResponse
 

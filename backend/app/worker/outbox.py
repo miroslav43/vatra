@@ -6,6 +6,8 @@
 - ESCALATE: `gate.escalate()` dacă incidentul e încă HELP_REQUESTED; un singur nivel, rândul DONE.
 - PROPOSAL: înainte de push se reverifică dreptul destinatarului (legătura activă); fără drept,
   livrarea → FAILED și rândul → CANCELLED.
+- KID_PUSH: notificarea generică pentru tutorele unui copil, fără livrare; dacă între timp nu mai e
+  tutore, rândul → CANCELLED. Aceleași reîncercări ca la PUSH.
 """
 
 from __future__ import annotations
@@ -19,9 +21,21 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app import gate
-from app.contracts import DeliveryStatus, IncidentState, SignalType
-from app.db import Delivery, Device, Incident, Outbox, OutboxKind, OutboxStatus, session_scope, utcnow
+from app.contracts import DeliveryStatus, IncidentState, Role, SignalType
+from app.db import (
+    Delivery,
+    Device,
+    Incident,
+    Member,
+    Outbox,
+    OutboxKind,
+    OutboxStatus,
+    session_scope,
+    utcnow,
+)
+from app.db_kids import KidGuardian
 from app.family.connection_signals import push_still_allowed
+from app.kids.push import KidPush
 from app.worker import fcm
 
 log = logging.getLogger("vatra.worker")
@@ -30,6 +44,8 @@ BACKOFF_SECONDS: tuple[int, ...] = (2, 4, 8)   # 3 reîncercări după prima în
 MAX_ATTEMPTS = 1 + len(BACKOFF_SECONDS)
 _DELIVERED_BY_FALLBACK = (fcm.PushOutcome.SENT, fcm.PushOutcome.NO_CREDENTIALS, fcm.PushOutcome.NO_TOKENS)
 _SIGNAL_KINDS = frozenset(item.value for item in SignalType)
+_KID_KINDS = frozenset(item.value for item in KidPush)
+_RETRIED_KINDS = frozenset({OutboxKind.PUSH.value, OutboxKind.KID_PUSH.value})
 
 
 def process_next() -> bool:
@@ -67,6 +83,8 @@ def _handle(db: Session, row: Outbox, now: datetime) -> None:
     payload: dict[str, Any] = row.payload or {}
     if row.kind == OutboxKind.PUSH.value:
         _handle_push(db, row, payload, now)
+    elif row.kind == OutboxKind.KID_PUSH.value:
+        _handle_kid_push(db, row, payload, now)
     elif row.kind == OutboxKind.ESCALATE.value:
         incident_id = payload.get("incident_id")
         if isinstance(incident_id, str):
@@ -96,10 +114,62 @@ def _handle_push(db: Session, row: Outbox, payload: dict[str, Any], now: datetim
 
     kind = payload.get("kind")
     kind = kind if isinstance(kind, str) and kind in _SIGNAL_KINDS else SignalType.HELP_REQUEST.value
+    outcome, devices = _send(db, delivery.recipient_id, kind)
+    row.attempts += 1
+    if outcome in _DELIVERED_BY_FALLBACK:
+        delivery.status = DeliveryStatus.SENT.value
+        delivery.updated_at = now
+        row.status = OutboxStatus.DONE.value
+        log.info(
+            "worker.push delivery_id=%s recipient_id=%s outcome=%s devices=%d",
+            delivery.id,
+            delivery.recipient_id,
+            outcome.value,
+            devices,
+        )
+        return
+    _schedule_retry(row, now)
+
+
+def _handle_kid_push(db: Session, row: Outbox, payload: dict[str, Any], now: datetime) -> None:
+    """Zona copilului: dreptul de tutore se reverifică la trimitere. Felul notificării nu intră în log."""
+    kid_id, guardian_id, kind = (payload.get(key) for key in ("kid_id", "guardian_id", "kind"))
+    if kind not in _KID_KINDS or not _still_guardian(db, kid_id, guardian_id):
+        row.status = OutboxStatus.CANCELLED.value
+        log.info("worker.kid_push_cancelled outbox_id=%s", row.id)
+        return
+    outcome, devices = _send(db, guardian_id, kind)
+    row.attempts += 1
+    if outcome in _DELIVERED_BY_FALLBACK:
+        row.status = OutboxStatus.DONE.value
+        log.info(
+            "worker.kid_push outbox_id=%s guardian_id=%s outcome=%s devices=%d",
+            row.id,
+            guardian_id,
+            outcome.value,
+            devices,
+        )
+        return
+    _schedule_retry(row, now)
+
+
+def _still_guardian(db: Session, kid_id: object, guardian_id: object) -> bool:
+    if not isinstance(kid_id, str) or not isinstance(guardian_id, str):
+        return False
+    guardian = db.get(Member, guardian_id)
+    return (
+        guardian is not None
+        and guardian.role == Role.ADULT.value
+        and db.get(KidGuardian, (kid_id, guardian_id)) is not None
+    )
+
+
+def _send(db: Session, member_id: str, kind: str) -> tuple[fcm.PushOutcome, int]:
+    """Notificarea pe toate dispozitivele omului; tokenurile respinse de FCM se șterg."""
     tokens = tuple(
         db.scalars(
             select(Device.push_token).where(
-                Device.member_id == delivery.recipient_id,
+                Device.member_id == member_id,
                 Device.revoked_at.is_(None),
                 Device.push_token.is_not(None),
             )
@@ -108,21 +178,7 @@ def _handle_push(db: Session, row: Outbox, payload: dict[str, Any], now: datetim
     result = fcm.send_generic(tokens, kind)
     if result.invalid_tokens:
         db.execute(update(Device).where(Device.push_token.in_(result.invalid_tokens)).values(push_token=None))
-
-    row.attempts += 1
-    if result.outcome in _DELIVERED_BY_FALLBACK:
-        delivery.status = DeliveryStatus.SENT.value
-        delivery.updated_at = now
-        row.status = OutboxStatus.DONE.value
-        log.info(
-            "worker.push delivery_id=%s recipient_id=%s outcome=%s devices=%d",
-            delivery.id,
-            delivery.recipient_id,
-            result.outcome.value,
-            len(tokens),
-        )
-        return
-    _schedule_retry(row, now)
+    return result.outcome, len(tokens)
 
 
 def _incident_closed(db: Session, delivery: Delivery) -> bool:
@@ -142,7 +198,7 @@ def _schedule_retry(row: Outbox, now: datetime) -> None:
 def _retry_or_fail(row: Outbox, now: datetime) -> None:
     """După o excepție (savepoint-ul a fost anulat): încă o încercare consumată."""
     row.attempts += 1
-    if row.kind != OutboxKind.PUSH.value:
+    if row.kind not in _RETRIED_KINDS:
         row.status = OutboxStatus.FAILED.value
         return
     _schedule_retry(row, now)

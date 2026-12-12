@@ -87,9 +87,10 @@ Pe telefoane: APK-ul construit cu `-Pvatra.baseUrl=https://cluj.solemtrix.ro`.
 ```bash
 cd ~/vatra && git pull
 cd infra && docker compose up -d --build
-docker compose exec api python -m seed.seed --reset --codes random   # pe VM: coduri noi, afișate o singură dată
 docker compose logs -f --tail=100 api worker       # doar identificatori și durate
 ```
+
+> **Fără seed la o actualizare.** API-ul creează singur tabelele noi la pornire, iar lista ONJN o ține la zi worker-ul. `seed.seed --reset` golește toate tabelele, deci șterge toate familiile, dispozitivele și istoricul copiilor: e doar pentru prima instalare (§4) sau pentru o demonstrație de la zero. Fără `--reset`, seed-ul ar pune pe serverul public codurile fixe `MARIA1`, `ANDREI1` și `IOANA1`, pe care le poate ghici oricine.
 
 ## 8. Opțional: pagina de test a scutului, `casino-test.solemtrix.ro`
 

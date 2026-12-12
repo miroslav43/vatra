@@ -12,7 +12,8 @@ Contractul: `backend/app/contracts_kids.py` (modelele, cu ruta în docstring), `
 | | 1 (de la 3–8 ani) | 2 (de la 9–12 ani) | 3 (de la 13–17 ani) |
 |---|---|---|---|
 | YouTube | Doar video-uri și canale aprobate, fără căutare | La fel, plus căutare cu „Cer voie” | Căutare cu filtru strict, minus ce e blocat |
-| Site-uri (extensie) | Doar lista aprobată | Scutul, cu „Cer voie” | Scutul |
+| Site-uri (extensie) | Doar lista aprobată, cu „Cer voie” | Scutul; „Cer voie” la ce a blocat tutorele | Scutul |
+| Pariuri, adulți (scut) | Închise, fără cerere | Închise, fără cerere | Închise, fără cerere |
 | Ce vede copilul din profil | Explicație simplă | Ce se colectează și de ce | Același profil ca părintele, cu răspuns |
 
 Serverul ține doar treapta, nu data nașterii. Limita zilnică se măsoară în minute de YouTube, adunate pe TV
@@ -20,8 +21,9 @@ Serverul ține doar treapta, nu data nașterii. Limita zilnică se măsoară în
 
 **Cine hotărăște dacă un video pornește** (aceeași regulă pe server, TV și extensie):
 1. DENY pe video → nu. 2. ALLOW pe video → da. 3. DENY pe canal → nu. 4. ALLOW pe canal → da.
-5. Altfel: treapta 3 → da, treptele 1–2 → nu. Peste limita de minute → nu, la nicio treaptă.
-În „Pauză pentru adulți” nu se aplică nimic și nu se trimite nimic.
+5. Canal necunoscut, dar există canale blocate → nu. 6. Altfel: treapta 3 → da, treptele 1–2 → nu. Peste limita de minute → nu, la nicio treaptă.
+În „Pauză pentru adulți” nu se aplică nimic și nu se trimite nimic. Clienții iau ora și ziua din răspunsurile
+serverului, nu din ceasul aparatului, pe care copilul îl poate muta.
 
 ## Reguli care nu se negociază
 
@@ -36,8 +38,13 @@ Serverul ține doar treapta, nu data nașterii. Limita zilnică se măsoară în
      `guardian_told=false`; nici în log nu apare categoria;
    - ceva grav (`KidAlertCategory`) → copilul vede ajutorul, tutorele primește categoria și ora, textul
      căutării nu se salvează, `guardian_told=true`;
-   - la îndoială între abuz și altceva grav → se tratează ca abuz;
-   - restul → istoric.
+   - la îndoială între abuz și altceva grav → se tratează ca abuz. Îndoială înseamnă: o rudă sau „acasă” într-o
+     căutare gravă, ori „sunt bătută” fără să spună de cine (bullying doar când cel care lovește e un copil: „colegii mă bat”);
+   - vizitele pe site-uri de ajutor (DGASPC, ANAIS, 116111.ro…) și video-urile cu un titlu de felul „tata mă
+     bate” nu se văd în istoric: de la video rămân doar minutele;
+   - restul → istoric, cu text doar dacă modelul a apucat să verifice căutarea. Model oprit, timeout sau eroare:
+     în istoric rămâne „O căutare”, fără text, ca o căutare despre abuz nerecunoscută de reguli să nu ajungă la
+     tutore. Cu `LLM_ENABLED=false` părintele nu vede deci textul niciunei căutări.
 4. **Fără diagnostice, scoruri sau note** în profil. Fiecare observație trimite la cifrele din care vine.
 5. **YouTube:** fără elemente peste player, fără blocarea reclamelor, cu `Referer` corect. Nu spunem că un
    video e „sigur” și nu-i deducem categoria; tema o alege părintele. Datele din API: cel mult 30 de zile.
@@ -45,7 +52,10 @@ Serverul ține doar treapta, nu data nașterii. Limita zilnică se măsoară în
    analiza AI cât `KIDS_TITLE_ANALYSIS=false`.
 6. **Logurile** au doar id-uri interne, numere și durate. Niciodată titluri, căutări, domenii, ID-uri YouTube,
    coduri sau categoria unei alerte.
-7. Istoricul: 30 de zile, șters oricând de tutore. Notificările: generice, fără nume.
+   Răspunsul copilului la profil trece prin același filtru și ajunge la tutore doar dacă modelul l-a
+   verificat. Altfel nu se salvează, iar copilul primește numerele de ajutor.
+7. Istoricul, alertele, profilurile și cererile cu răspuns: 30 de zile, șterse oricând de tutore. După ștergere
+   nu se mai scrie nimic, nici dintr-o cerere aflată pe drum (`access.still_open`). Notificările: generice, fără nume.
 8. Granița: `app/kids/` nu importă `app.gate` și `app.companions`; `app/family/` nu importă `app.kids`.
 
 ## Conectarea unui TV sau a extensiei

@@ -34,8 +34,9 @@ import ro.vatra.ui.theme.VatraTheme
  * (tăiat la CHECK_TEXT_MAX_LENGTH), iar fără server la analizorul de pe telefon. Cu setarea „Verific mesajele
  * doar pe telefon”, textul nu pleacă deloc. Vezi [ShareViewModel].
  *
- * Un link YouTube partajat de tutorele unui copil arată întâi „Aprobă pentru …” (ShareForKidsScreen), cu
- * „Verifică mesajul” la îndemână; fără copii, totul e ca mai sus.
+ * Un link YouTube singur, partajat de tutorele unui copil, arată întâi „Aprobă pentru …” (ShareForKidsScreen), cu
+ * „Verifică mesajul” la îndemână. Un mesaj care conține și un astfel de link se verifică întâi, iar aprobarea e un
+ * buton sub rezultat. Fără copii, totul e ca mai sus.
  *
  * Tot aici, cu acțiunea internă CallAlerts.ACTION_SHOW, ecranul de rezervă al avertizării din apel
  * (când serviciul de accesibilitate nu e conectat). Avertizarea se citește din memorie (CallAlerts.current),
@@ -133,6 +134,8 @@ class ShareActivity : ComponentActivity() {
                 onCallSomeone = ::callSomeone,
                 onAskOpinion = viewModel::askOpinion,
                 onSkip = ::finish,
+                approveLabel = current.forKids?.let { approveLabel(it.kids) },
+                onApprove = viewModel::showApproval,
             )
         }
     }

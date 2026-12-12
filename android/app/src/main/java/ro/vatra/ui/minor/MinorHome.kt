@@ -66,7 +66,7 @@ fun MinorHomeContent(state: MinorHomeState, actions: MinorHomeActions, notices: 
     VatraScreen(title = state.name?.let { "Bună, $it" } ?: "Bună") {
         if (noticeWaiting) {
             InfoCard(color = VatraColors.EmberContainer) {
-                Text("Tutorele tău a pornit zona copilului", style = MaterialTheme.typography.titleMedium)
+                Text("Ceva nou în zona copilului", style = MaterialTheme.typography.titleMedium)
                 SecondaryButton("Citește ce vede tutorele", onClick = actions.onReadNotice)
             }
         }

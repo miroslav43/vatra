@@ -83,16 +83,16 @@ Pentru hackathon construim patru fluxuri care merg cap la cap pe două telefoane
 
 Zece reguli de design au prioritate în fața oricărei funcții; un plan sau un pull request care încalcă una se respinge.
 
-1. **Semnale, nu conținut.** Zona familiei nu primește și nu stochează transcrieri, texte de mesaje, capturi sau domenii vizitate.
+1. **Semnale, nu conținut.** Zona familiei nu primește și nu stochează transcrieri, texte de mesaje, capturi sau domenii vizitate. **Singura excepție e „Zona copilului”** (secțiunea de mai jos): doar pentru minori, doar către tutorii lor și doar după ce copilul a văzut informarea.
 2. **Poarta de consimțământ este cod determinist.** Niciun model nu decide ce trece spre familie.
 3. **AI-ul clasifică, regulile acționează.** Blocarea o face o regulă cunoscută, de exemplu o listă de domenii; modelul doar propune ce intră în listă. Google Play nu acceptă serviciul de accesibilitate pentru o aplicație care ia și execută singură decizii (politica pentru permisiuni sensibile).
 4. **Ajutorul urgent merge fără AI și fără rețea.** Butonul „Ajutor acum” folosește doar reguli locale și o coadă de trimitere.
 5. **Adulții nu sunt monitorizați.** Însoțitorul unui adult lucrează pentru el: avertizarea îi apare lui, iar cererea de ajutor pleacă în numele lui, după o regulă aleasă de el. Google Play nu permite urmărirea altui adult nici cu acordul lui (politica pentru aplicații de monitorizare).
-6. **La minori scutul este mereu activ**, iar familia vede doar dacă protecția funcționează.
+6. **La minori scutul este mereu activ**, iar familia vede doar dacă protecția funcționează. Cu „Zona copilului” pornită, tutorii văd și încercările blocate; restul familiei, nu.
 7. **Textul venit din afară este dată, nu instrucțiune.** Mesajele, transcrierile și paginile web pot conține încercări de a păcăli modelul; răspunsul fiecărui agent se validează pe schemă înainte de orice acțiune.
 8. **Niciun agent nu mută bani, nu blochează apeluri și nu schimbă setările altcuiva.**
 9. **Fără feed, serii de zile sau notificări care aduc omul înapoi în aplicație.** Ținta este sub două minute pe zi petrecute în ea.
-10. **Fiecare om vede într-un jurnal tot ce a plecat despre el** și poate opri oricând un tip de semnal.
+10. **Fiecare om vede într-un jurnal tot ce a plecat despre el** și poate opri oricând un tip de semnal. În „Zona copilului” istoricul îl oprește și îl șterge tutorele; copilul vede pe ecranul lui ce se colectează.
 
 ## Roluri și reacții
 
@@ -230,6 +230,28 @@ Un domeniu trece prin trei verificări, de la cea mai ieftină la cea mai scump�
 - DNS-ul criptat din unele browsere poate ocoli filtrul; de verificat pe telefonul de demo.
 - O pagină care arată serverului alt conținut decât telefonului poate păcăli clasificarea; de aceea rămân listele și verificarea umană.
 
+## Zona copilului
+
+Adăugată după hackathon, pentru pilotul cu familii reale: Vatra pe **Android TV / Google TV** și în **Chrome/Edge**, cu YouTube limitat la ce aprobă părintele, istoric și un profil săptămânal. Detaliile, regulile și treptele sunt în [`docs/plans/WP-K0-copii.md`](plans/WP-K0-copii.md); aici stau doar hotărârile care ating restul documentului.
+
+```text
+TV (varianta de build „tv”) ─┐
+Extensia (extension/, MV3) ──┼─▶ app/kids/ (tabele kid_*) ─▶ „Copiii mei” în Vatra
+Telefonul copilului ─────────┘
+Bunica, adulții ─────────────▶ companions/ ─▶ gate/ ─▶ family/    (neschimbat)
+```
+
+- **E singurul loc unde Vatra păstrează conținut văzut de altcineva**: ce a văzut copilul pe YouTube, ce a căutat, ce site-uri a deschis în browserul cu extensie. Cel mult 30 de zile; tutorele poate șterge oricând.
+- **Doar pentru `is_minor`.** Un adult nu poate avea zonă a copilului, nici cu acordul lui (principiul 5).
+- **Accesul îl dă tabelul `kid_guardians`, nu rolul `ADULT`.** O mătușă invitată în familie nu vede nimic până nu o adaugă un tutore.
+- **Nimic pe ascuns:** serverul refuză evenimentele (409) până când copilul a văzut informarea pe dispozitiv.
+- **Ce nu ajunge la tutore:** căutările după o linie de ajutor și cele care sugerează abuz în familie. Copilul vede 116 111 și 112; nu se salvează nimic.
+- **Ceva grav** produce o alertă cu categoria și ora, fără textul căutării, și ajutor pe loc pentru copil.
+- **Profilul** descrie cifre și schimbări, fără diagnostice sau note. Treapta o propune sistemul, o confirmă tutorele.
+- **Granița în cod:** `app/kids/` nu importă `gate/` și `companions/`, iar `family/` nu importă `kids/`.
+
+**Înainte de prima familie din afara echipei:** un jurist (acordul părintelui sub 16 ani, evaluarea de impact, informările), răspunsul YouTube la întrebările din WP-K0, un psiholog pentru alerte și profil, ștergerea completă verificată în bază.
+
 ## Modelul de date
 
 Trei forme de date trec prin sistem, de la cea mai privată la cea mai săracă: evenimentul și constatarea rămân în zona privată, iar semnalul este singurul care ajunge la familie.
@@ -328,6 +350,7 @@ Toate rutele stau sub `/v1`, cer un token de dispozitiv, cu excepția celei de s
 | `POST /shield/classify` | Minor | Primește doar `domain`; întoarce verdictul din cache sau pornește clasificarea |
 | `POST /shield/appeals` | Minor | „Cred că e o greșeală”, pentru un domeniu |
 | `POST /shield/status` | Minor | Scutul s-a oprit sau a repornit; produce semnalul `SHIELD_STATUS` |
+| `/pair/*`, `/kids/*`, `/me/kid/*` | Dispozitiv nou, tutore, copil | Zona copilului; lista completă e în `contracts_kids.py` și `KidsApi.kt` |
 | `GET /health` | Public | Starea serviciului |
 
 **Reguli de livrare:**
@@ -427,7 +450,9 @@ Fiecare tip de dată are un singur loc unde stă și o durată de viață scurt�
 | Semnalul | PostgreSQL, zona familiei | 90 de zile | Titularul și destinatarul |
 | Jurnalul | PostgreSQL și telefon | Până la ștergerea contului | Titularul |
 | Verdictele pe domenii | PostgreSQL, scut | Până la expirarea verdictului | Serviciul; fără legătură cu vreun om |
-| Domeniile cerute de un minor | Doar pe telefonul lui | Contoare zilnice, fără istoric | Doar minorul |
+| Domeniile cerute de un minor, fără zona copilului | Doar pe telefonul lui | Contoare zilnice, fără istoric | Doar minorul |
+| Zona copilului: video-uri, căutări, site-uri, încercări blocate | PostgreSQL, tabelele `kid_*` | 30 de zile sau până le șterge tutorele | Tutorii; copilul, după treaptă |
+| Zona copilului: profilul | PostgreSQL | Până îl șterge tutorele | Tutorii; copilul la treapta 3 |
 
 **Reguli de securitate:**
 
@@ -453,7 +478,9 @@ vatra/
     core/                   modele, Room, rețea, coadă de trimitere
     sensors/                share, call, context
     shield/                 VpnService, liste, ecran de blocare
-    ui/                     elder, helper, minor, journal
+    ui/                     elder, helper, minor, journal, kids
+    src/tv/                 varianta pentru televizor
+  extension/                extensia Chrome/Edge (Manifest V3)
   backend/
     app/
       api/                  rute, autentificare
@@ -462,6 +489,7 @@ vatra/
       gate/                 poarta de consimțământ
       family/               graf, coordonator, incidente, jurnal
       shield/               verdicte, clasificare, contestații
+      kids/                 zona copilului: aprobări, istoric, pericol, profil
       worker/               outbox, temporizări
     seed/                   familia de demo, liste de test, scenarii
     eval/                   opțional: script care rulează scenariile
@@ -480,7 +508,7 @@ vatra/
 | Cloud, pentru demo | Aceeași compoziție pe o singură mașină virtuală, în spatele unui proxy cu HTTPS | WebSocket-ul are nevoie de un certificat valid; domeniul și certificatul se pregătesc dinainte |
 | Țintă | API și proces de lucru scalate separat, bază de date gestionată | Doar dacă întârzierile măsurate o cer |
 
-**Variabile de mediu:** `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL=claude-haiku-5-5`, `STT_API_KEY`, `FCM_CREDENTIALS`, `DATABASE_URL`, `DEVICE_TOKEN_SECRET`.
+**Variabile de mediu:** `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL=claude-haiku-5-5`, `STT_API_KEY`, `FCM_CREDENTIALS`, `DATABASE_URL`, `DEVICE_TOKEN_SECRET`, `YOUTUBE_API_KEY` (zona copilului).
 
 ## Etape de execuție
 

@@ -37,6 +37,8 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         buildConfigField("String", "BASE_URL", "\"$vatraBaseUrl\"")
+        // Doar varianta tv o face true: scutul închide și YouTube-ul din afara aplicației (ShieldRules).
+        buildConfigField("boolean", "TV", "false")
         // ML Kit aduce câte ~11 MB de cod nativ pe ABI; x86 pe 32 de biți nu ne trebuie.
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
@@ -47,7 +49,10 @@ android {
     flavorDimensions += "device"
     productFlavors {
         create("phone") { dimension = "device" }
-        create("tv") { dimension = "device" }
+        create("tv") {
+            dimension = "device"
+            buildConfigField("boolean", "TV", "true")
+        }
     }
 
     buildTypes {

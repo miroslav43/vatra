@@ -1,7 +1,89 @@
-"""Zona copilului: profilul și propunerea de treaptă."""
+"""Zona copilului: profilul săptămânal și propunerea de treaptă.
+
+Tutorele: `/kids/{kid_id}/profile` și `/kids/{kid_id}/tier-advice/{advice_id}/answer`. Copilul:
+`/me/kid/profile`. Regulile sunt în `kids/profile_store.py` și `kids/advice_store.py`.
+"""
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+from collections.abc import Callable
+from typing import TypeVar
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+
+from app.api import EmptyRequest
+from app.contracts import OkResponse
+from app.contracts_kids import KidProfileOut, MyProfileResponse, ProfileReply, TierAdviceAnswer
+from app.db import get_db, utcnow
+from app.family.errors import FamilyError
+from app.kids import advice_store, profile_store
+from app.kids.access import KidAccess, guardian_access, kid_access
 
 router = APIRouter(tags=["kids"])
+
+T = TypeVar("T")
+
+
+def _run(db: Session, action: Callable[[], T]) -> T:
+    """Rulează comanda și face commit; o eroare a regulilor devine HTTPException, cu rollback."""
+    try:
+        result = action()
+    except FamilyError as exc:
+        db.rollback()
+        raise HTTPException(exc.http_status, exc.message) from None
+    db.commit()
+    return result
+
+
+@router.get("/kids/{kid_id}/profile", response_model=KidProfileOut)
+def get_profile(
+    access: KidAccess = Depends(guardian_access),
+    db: Session = Depends(get_db),
+) -> KidProfileOut:
+    """Ultimul profil, cu canalele propuse; 404 cât nu există încă unul."""
+    return _run(db, lambda: profile_store.current_profile(db, access.settings))
+
+
+@router.post("/kids/{kid_id}/profile", response_model=KidProfileOut)
+def build_profile(
+    body: EmptyRequest | None = None,
+    access: KidAccess = Depends(guardian_access),
+    db: Session = Depends(get_db),
+) -> KidProfileOut:
+    """Îl face acum: 409 dacă nu sunt destule date, 429 mai des de o dată la 10 minute."""
+    now = utcnow()
+    row = _run(db, lambda: profile_store.request_profile(db, access.kid, access.settings, now))
+    return profile_store.profile_out(db, row, access.settings)
+
+
+@router.post("/kids/{kid_id}/tier-advice/{advice_id}/answer", response_model=OkResponse)
+def answer_tier_advice(
+    advice_id: str,
+    body: TierAdviceAnswer,
+    access: KidAccess = Depends(guardian_access),
+    db: Session = Depends(get_db),
+) -> OkResponse:
+    """Treapta se schimbă doar la `accept=true`; 409 dacă s-a răspuns deja."""
+    now = utcnow()
+    _run(db, lambda: advice_store.answer_advice(db, access.kid.id, advice_id, body.accept, now))
+    return OkResponse()
+
+
+@router.get("/me/kid/profile", response_model=MyProfileResponse)
+def get_my_profile(
+    access: KidAccess = Depends(kid_access),
+    db: Session = Depends(get_db),
+) -> MyProfileResponse:
+    return profile_store.my_profile(db, access.settings)
+
+
+@router.post("/me/kid/profile/reply", response_model=OkResponse)
+def reply_to_profile(
+    body: ProfileReply,
+    access: KidAccess = Depends(kid_access),
+    db: Session = Depends(get_db),
+) -> OkResponse:
+    """Doar la treapta 3 (403 altfel); părintele vede răspunsul lângă profil."""
+    _run(db, lambda: profile_store.save_reply(db, access.settings, body.text, utcnow()))
+    return OkResponse()

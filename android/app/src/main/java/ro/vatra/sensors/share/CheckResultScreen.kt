@@ -41,6 +41,7 @@ import ro.vatra.ui.theme.VatraDimens
  * - „Cere părerea lui …”: HELP_REQUEST / ASKED_FOR_OPINION prin coada locală;
  * - „Sar peste”: închide și nu trimite nimic.
  * La risc „none”: „Nu am observat nimic suspect” și un singur buton, „Bine”.
+ * [approveLabel]: mesajul conține un link YouTube, iar omul e tutorele unui copil („Aprobă pentru …”).
  * Sus, după drum: „Verificare fără internet” (rezerva) sau, discret, „Verificat pe telefon” (setarea).
  */
 @Composable
@@ -51,6 +52,8 @@ fun CheckResultScreen(
     onCallSomeone: () -> Unit,
     onAskOpinion: () -> Unit,
     onSkip: () -> Unit,
+    approveLabel: String? = null,
+    onApprove: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -69,6 +72,7 @@ fun CheckResultScreen(
         } else {
             RiskContent(outcome, helperName, help, onCallSomeone, onAskOpinion, onSkip)
         }
+        if (approveLabel != null) SecondaryButton(approveLabel, onClick = onApprove)
     }
 }
 

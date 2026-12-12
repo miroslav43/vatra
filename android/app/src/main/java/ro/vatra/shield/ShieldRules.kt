@@ -2,14 +2,17 @@ package ro.vatra.shield
 
 import android.content.Context
 import android.util.Log
+import androidx.core.content.edit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import ro.vatra.BuildConfig
 import ro.vatra.core.db.ShieldDomain
 import ro.vatra.core.model.Category
 import ro.vatra.core.model.MINOR_BLOCKED_CATEGORIES
 import ro.vatra.core.model.ShieldAction
+import ro.vatra.core.net.TrustedClock
 import java.io.IOException
 import java.util.Locale
 
@@ -77,6 +80,23 @@ object ShieldRules {
     /** Sufixe care nu se trimit niciodată la clasificare (rețea locală, căutări inverse). */
     private val NEVER_CLASSIFY_SUFFIXES = listOf(".arpa", ".local", ".lan", ".home", ".internal")
 
+    /**
+     * Doar pe televizor (BuildConfig.TV): YouTube-ul oficial, închis pentru restul televizorului. Video-urile
+     * aprobate merg mai departe în Vatra, pe care ShieldVpnService o ține în afara VPN-ului.
+     */
+    private val YOUTUBE_DOMAINS = setOf(
+        "youtube.com", "youtu.be", "googlevideo.com", "ytimg.com", "youtubei.googleapis.com", "youtube-nocookie.com",
+    )
+    private const val PAUSE_PREFS = "vatra_shield_pause"
+    private const val PAUSE_KEY = "until_ms"
+
+    /**
+     * „Pauză pentru adulți”: până atunci scutul de pe televizor nu blochează și nu clasifică nimic. Se compară cu
+     * ora serverului; cât nu o știm (după o repornire, până răspunde serverul), pauza nu se aplică.
+     */
+    @Volatile
+    private var pausedUntilMs = 0L
+
     private class Snapshot(
         val staticLists: Map<String, Category>,
         val dynamic: Map<String, ShieldDomain>,
@@ -100,12 +120,24 @@ object ShieldRules {
         if (staticLoaded) return
         loadLock.withLock {
             if (staticLoaded) return
+            if (BuildConfig.TV) pausedUntilMs = withContext(Dispatchers.IO) { savedPause(context) }
             val lists = withContext(Dispatchers.IO) { readAssetLists(context.applicationContext) }
             setStatic(lists)
             staticLoaded = true
             Log.i(TAG, "Listele locale ale scutului: ${lists.size} domenii")
         }
     }
+
+    /** Doar pe televizor. Se salvează, ca pauza să țină și dacă sistemul repornește serviciul; 0 o oprește. */
+    fun pauseUntil(context: Context, untilMs: Long) {
+        if (!BuildConfig.TV) return
+        pausedUntilMs = untilMs
+        if (savedPause(context) == untilMs) return
+        context.getSharedPreferences(PAUSE_PREFS, Context.MODE_PRIVATE).edit { putLong(PAUSE_KEY, untilMs) }
+    }
+
+    private fun savedPause(context: Context): Long =
+        context.getSharedPreferences(PAUSE_PREFS, Context.MODE_PRIVATE).getLong(PAUSE_KEY, 0L)
 
     @Synchronized
     private fun setStatic(lists: Map<String, Category>) {
@@ -137,6 +169,12 @@ object ShieldRules {
         while (start > 0 && DnsPacket.isHostLabel(labels[start - 1])) start--
         val suffixes = (start until labels.size - 1).map { labels.subList(it, labels.size).joinToString(".") }
         if (suffixes.isEmpty()) return ShieldDecision.ALLOW_UNKNOWN
+        if (BuildConfig.TV) {
+            if (pausedUntilMs > 0 && TrustedClock.isExact && TrustedClock.nowMs() < pausedUntilMs) return ShieldDecision.ALLOW_UNKNOWN
+            suffixes.firstOrNull { it in YOUTUBE_DOMAINS }?.let {
+                return ShieldDecision(ShieldAction.BLOCK, Category.NONE, listed = true, suspicious = false, matched = it)
+            }
+        }
         val current = snapshot
 
         // Un BLOCK dinamic pe orice sufix blochează (de la cel mai specific); o excepție nu acoperă un părinte blocat.

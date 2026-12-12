@@ -4,8 +4,8 @@ import android.content.Context
 import android.database.SQLException
 import android.util.Log
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import ro.vatra.core.Session
 import ro.vatra.core.db.ShieldMeta
 import ro.vatra.core.db.VatraDb
@@ -15,7 +15,10 @@ import ro.vatra.core.net.Net
 import ro.vatra.ui.theme.UiResult
 import ro.vatra.ui.theme.uiCall
 
-/** Zona copilului pornită de un tutore: treapta și dacă cel mic a citit informarea cerută acum. */
+/**
+ * Zona copilului pornită de un tutore: treapta și dacă cel mic a citit informarea cerută acum, PE TELEFONUL ACESTA,
+ * la treapta de acum. Confirmarea de pe televizor sau din browser nu ajunge: aici nu i s-a arătat nimic.
+ */
 data class KidZoneInfo(val kidId: String, val tier: Int, val noticeVersion: Int, val noticeSeen: Boolean)
 
 /**
@@ -27,22 +30,31 @@ data class KidZoneInfo(val kidId: String, val tier: Int, val noticeVersion: Int,
 object KidZone {
     private const val TAG = "VatraKidZone"
     private const val KEY = "kid_zone"
+    private const val KEY_SHOWN = "kid_notice_here"
     private const val SEPARATOR = '|'
 
     /** Răspunsurile care spun sigur că zona nu e pornită pentru telefonul acesta; restul păstrează ce știam. */
     private val ZONE_OFF = setOf(403, 404, 409, 501)
 
     fun observe(context: Context): Flow<KidZoneInfo?> =
-        VatraDb.get(context.applicationContext).shieldMeta().observe(KEY)
-            .map { raw -> parse(raw)?.takeIf { it.kidId == Session.member()?.id } }
-            .distinctUntilChanged()
+        VatraDb.get(context.applicationContext).shieldMeta().let { meta ->
+            combine(meta.observe(KEY), meta.observe(KEY_SHOWN), ::mine).distinctUntilChanged()
+        }
 
     suspend fun current(context: Context): KidZoneInfo? = try {
-        val raw = VatraDb.get(context.applicationContext).shieldMeta().get(KEY)
-        parse(raw)?.takeIf { it.kidId == Session.member()?.id }
+        val meta = VatraDb.get(context.applicationContext).shieldMeta()
+        mine(meta.get(KEY), meta.get(KEY_SHOWN))
     } catch (e: SQLException) {
         Log.e(TAG, "Starea zonei nu poate fi citită (${e.javaClass.simpleName})")
         null
+    }
+
+    /** Zona copilului acestuia, cu `noticeSeen` adevărat doar dacă informarea a fost citită și aici. */
+    private suspend fun mine(raw: String?, shown: String?): KidZoneInfo? {
+        val info = parse(raw)?.takeIf { it.kidId == Session.member()?.id } ?: return null
+        val (kidId, version, tier) = shown?.split(SEPARATOR)?.takeIf { it.size == 3 } ?: return info.copy(noticeSeen = false)
+        val here = kidId == info.kidId && (version.toIntOrNull() ?: 0) >= info.noticeVersion && (tier.toIntOrNull() ?: 0) >= info.tier
+        return info.copy(noticeSeen = info.noticeSeen && here)
     }
 
     /** Întreabă serverul și păstrează răspunsul. Pe telefonul unui adult nu întreabă nimic. */
@@ -59,6 +71,7 @@ object KidZone {
         when (val result = uiCall(TAG, "informarea") { Net.kids().noticeSeen(NoticeSeen(info.noticeVersion)) }) {
             is UiResult.Ok -> {
                 save(context, info.copy(noticeSeen = true))
+                put(context, KEY_SHOWN, listOf(info.kidId, info.noticeVersion, info.tier))
                 UiResult.Ok(Unit)
             }
             is UiResult.Error -> result
@@ -67,10 +80,15 @@ object KidZone {
     private fun infoOf(policy: KidPolicy) =
         KidZoneInfo(policy.kidId, policy.tier, policy.noticeVersion, policy.noticeSeen)
 
+    /** [info]: cum o spune serverul; null (zona nu mai e pornită) șterge și ce s-a arătat aici. */
     private suspend fun save(context: Context, info: KidZoneInfo?) {
-        val value = info?.let { listOf(it.kidId, it.tier, it.noticeVersion, it.noticeSeen).joinToString(SEPARATOR.toString()) }
+        put(context, KEY, info?.let { listOf(it.kidId, it.tier, it.noticeVersion, it.noticeSeen) }.orEmpty())
+        if (info == null) put(context, KEY_SHOWN, emptyList())
+    }
+
+    private suspend fun put(context: Context, key: String, parts: List<Any>) {
         try {
-            VatraDb.get(context.applicationContext).shieldMeta().put(ShieldMeta(KEY, value.orEmpty()))
+            VatraDb.get(context.applicationContext).shieldMeta().put(ShieldMeta(key, parts.joinToString(SEPARATOR.toString())))
         } catch (e: SQLException) {
             Log.e(TAG, "Starea zonei nu poate fi salvată (${e.javaClass.simpleName})")
         }

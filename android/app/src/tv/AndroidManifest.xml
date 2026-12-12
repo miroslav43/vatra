@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Varianta de televizor (docs/plans/WP-K0-copii.md): o singură activitate, TvActivity, din telecomandă.
+  Ce ține de telefon (onboarding, partajare, apeluri, microfon) se scoate din manifestul comun.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" tools:node="remove" />
+    <!-- Scutul pornește și după repornirea televizorului (TvBootReceiver). Permisiune normală. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <application android:banner="@drawable/tv_banner">
+
+        <activity
+            android:name="ro.vatra.tv.TvActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:theme="@style/Theme.Vatra.Tv"
+            android:windowSoftInputMode="stateHidden|adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!--
+          Notificarea permanentă a scutului și setările VPN deschid MainActivity, scoasă mai jos:
+          aliasul, neexportat, le duce la TvActivity fără să schimbe codul comun.
+        -->
+        <activity-alias
+            android:name="ro.vatra.app.MainActivity"
+            android:exported="false"
+            android:targetActivity="ro.vatra.tv.TvActivity" />
+
+        <receiver
+            android:name="ro.vatra.tv.TvBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Același serviciu ca în manifestul comun; tipul e repetat pentru lint, care citește doar fișierul acesta. -->
+        <service
+            android:name="ro.vatra.shield.ShieldVpnService"
+            android:foregroundServiceType="systemExempted"
+            tools:ignore="ForegroundServicePermission" />
+
+        <activity android:name="ro.vatra.app.MainActivity" tools:node="remove" />
+        <activity android:name="ro.vatra.sensors.share.ShareActivity" tools:node="remove" />
+        <service android:name="ro.vatra.sensors.call.VatraAccessibilityService" tools:node="remove" />
+        <service android:name="ro.vatra.sensors.call.CallListenService" tools:node="remove" />
+        <service android:name="ro.vatra.sensors.context.VatraCallScreeningService" tools:node="remove" />
+        <!-- Cererile de ajutor și propunerile sunt pentru telefon, nu pentru un ecran din sufragerie. -->
+        <service android:name="ro.vatra.core.push.VatraMessagingService" tools:node="remove" />
+    </application>
+</manifest>

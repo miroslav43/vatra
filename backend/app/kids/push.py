@@ -8,6 +8,7 @@ from __future__ import annotations
 from datetime import datetime
 from enum import StrEnum
 
+from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from app.db import Outbox, OutboxKind, OutboxStatus, new_id
@@ -40,3 +41,10 @@ def notify_guardians(db: Session, kid_id: str, kind: KidPush, now: datetime) -> 
             )
         )
     return len(guardians)
+
+
+def forget_pushes(db: Session, kid_id: str) -> None:
+    """La ștergere: și un rând deja trimis spune că un anumit copil a avut o alertă."""
+    db.execute(
+        delete(Outbox).where(Outbox.kind == OutboxKind.KID_PUSH.value, Outbox.payload["kid_id"].astext == kid_id)
+    )

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bannerul din ecranul televizorului (320x180 dp): flacăra aplicației și numele VATRA, desenat din linii. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180"
+    tools:ignore="VectorRaster">
+    <path
+        android:fillColor="#B23A10"
+        android:pathData="M0,0 H320 V180 H0 Z" />
+    <group
+        android:scaleX="1.5"
+        android:scaleY="1.5"
+        android:translateX="-9"
+        android:translateY="12">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M54,28 C60,38 70,44 70,58 C70,68 63,76 54,76 C45,76 38,68 38,58 C38,50 43,45 46,40 C47,47 50,50 53,51 C51,43 52,35 54,28 Z" />
+        <path
+            android:fillColor="#FFC107"
+            android:pathData="M54,52 C57,57 61,60 61,65 C61,69 58,72 54,72 C50,72 47,69 47,65 C47,61 50,58 54,52 Z" />
+    </group>
+    <path
+        android:pathData="M118,68 L132,112 L146,68 M151,112 L165,68 L179,112 M156,98 L174,98 M180,68 L208,68 M194,68 L194,112 M217,112 L217,68 L229,68 A11.5,11.5 0 0 1 229,91 L217,91 M229,91 L241,112 M253,112 L267,68 L281,112 M258,98 L276,98"
+        android:strokeWidth="7"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

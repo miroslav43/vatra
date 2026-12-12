@@ -33,6 +33,7 @@ from app.db import Device, Family, Invite, Member, SupportLink, get_db, new_id, 
 from app.family.errors import FamilyError
 from app.family.membership import create_family as create_family_rows
 from app.family.membership import create_invite as create_invite_row
+from app.kids.policy import device_removed
 
 log = logging.getLogger(__name__)
 
@@ -168,7 +169,9 @@ def logout_device(
     db: Session = Depends(get_db),
 ) -> OkResponse:
     """„Ieși”: revocă doar dispozitivul din spatele tokenului; după asta tokenul primește 401."""
-    device.revoked_at = utcnow()
+    now = utcnow()
+    device_removed(db, device.id, now)  # un TV sau o extensie de copil: tutorii află că a ieșit
+    device.revoked_at = now
     device.push_token = None
     db.flush()
     others = db.scalar(

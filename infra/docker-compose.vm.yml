@@ -1,0 +1,21 @@
+# Doar pentru VM-ul comun, peste docker-compose.yml. Se încarcă prin COMPOSE_FILE din infra/.env.
+# nginx-ul central al VM-ului ajunge la API după nume, vatra-api:8000, pe rețeaua strawboss_default;
+# vhost-ul pentru cluj.solemtrix.ro e în configurarea lui, nu în acest repo.
+# Postgres și worker-ul rămân doar pe rețeaua internă a proiectului.
+services:
+  postgres:
+    container_name: vatra-postgres
+
+  api:
+    container_name: vatra-api
+    # 8000 e ocupat pe VM; 9330 e doar pentru verificări locale
+    ports: !override
+      - "127.0.0.1:9330:8000"
+    networks: [default, strawboss_default]
+
+  worker:
+    container_name: vatra-worker
+
+networks:
+  strawboss_default:
+    external: true

@@ -6,28 +6,30 @@ Scheletul din `android/`: un singur modul Gradle, `app`, cu package-ul și `appl
 
 ```bash
 cd android
-./gradlew assembleDebug                      # APK: app/build/outputs/apk/debug/app-debug.apk
+./gradlew assemblePhoneDebug                      # APK: app/build/outputs/apk/phone/debug/app-phone-debug.apk
 adb reverse tcp:8000 tcp:8000                # telefonul vede backend-ul laptopului pe localhost:8000
-./gradlew installDebug                       # pe toate dispozitivele din `adb devices`
-adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk   # pe un singur telefon
+./gradlew installPhoneDebug                       # pe toate dispozitivele din `adb devices`
+adb -s <serial> install -r app/build/outputs/apk/phone/debug/app-phone-debug.apk   # pe un singur telefon
 ```
 
 - `local.properties` (în `.gitignore`) conține `sdk.dir=/cale/către/Android/sdk`. Android Studio îl creează singur; altfel îl scrieți de mână.
 - Versiunile: Gradle 8.14.3 (wrapper), AGP 8.13.0, Kotlin 2.2.21, KSP 2.2.21-2.0.4, compileSdk și targetSdk 36, minSdk 29, Java 17 pentru bytecode (Gradle rulează pe JDK 17+). Toate bibliotecile sunt în `android/gradle/libs.versions.toml`. Nu le urcați fără să verificați `minCompileSdk` și versiunea de AGP cerută.
 - **BASE_URL.** `BuildConfig.BASE_URL` este gazda backend-ului, **fără `/v1`**. Implicit este `http://localhost:8000`, pentru debug cu `adb reverse`. Se schimbă la build:
-  - `./gradlew assembleDebug -Pvatra.baseUrl=https://cluj.solemtrix.ro` (demo pe VM);
-  - `./gradlew assembleDebug -Pvatra.baseUrl=http://10.0.2.2:8000` (emulator, fără `adb reverse`);
+  - `./gradlew assemblePhoneDebug -Pvatra.baseUrl=https://cluj.solemtrix.ro` (demo pe VM);
+  - `./gradlew assemblePhoneDebug -Pvatra.baseUrl=http://10.0.2.2:8000` (emulator, fără `adb reverse`);
   - sau permanent, cu linia `vatra.baseUrl=…` în `~/.gradle/gradle.properties`.
   - Build-ul se oprește cu mesaj clar dacă adresa nu începe cu `http://` sau `https://` ori dacă se termină cu `/v1`.
 - **Cleartext.** Doar în debug și doar spre `localhost` și `10.0.2.2` (`src/debug/res/xml/network_security_config.xml`). Release acceptă doar HTTPS, deci un APK release se face mereu cu `-Pvatra.baseUrl=https://…`.
 - **Firebase.** `app/google-services.json` nu intră în git; se dă de la om la om (S3). Dacă fișierul există, build-ul aplică pluginul `com.google.gms.google-services`. Fără el, build-ul merge, Firebase nu se inițializează, iar aplicația rămâne pe polling. Înainte de orice `FirebaseMessaging.getInstance()` verificați `Push.isAvailable(context)`.
+- **Capturi fără telefon.** `./gradlew :app:testPhoneDebugUnitTest -Pvatra.baseUrl=http://localhost:1` desenează ecranele principale, cu familia Pop, în `app/build/capturi/` și trece prin aplicația adevărată pe fiecare rol (`src/test`, Roborazzi). Rutele noi: `settings`, `check`, `proposePlan`. Ecranele au aspectul separat de logică (`…Content`), ca să poată fi desenate așa.
+- **RolePicker** (doar debug): apăsare lungă pe logo-ul din primul ecran.
 - **ABI.** APK-ul conține `arm64-v8a`, `armeabi-v7a` și `x86_64`. ML Kit aduce câte ~11 MB de cod nativ pe fiecare ABI, iar `x86` pe 32 de biți a fost scos.
 
 ## 2. Pachete și fișiere
 
 | Pachet | Fișiere | Ce conține |
 | --- | --- | --- |
-| `ro.vatra.app` | `VatraApp.kt`, `NotificationChannels.kt`, `MainActivity.kt`, `Nav.kt`, `RolePicker.kt` | Aplicația, canalele, activitatea, rutele, alegerea rolului |
+| `ro.vatra.app` | `VatraApp.kt`, `NotificationChannels.kt`, `MainActivity.kt`, `Nav.kt`, `Shell.kt`, `RolePicker.kt` | Aplicația, canalele, activitatea, rutele, meniul de jos (părinte și copil), alegerea rolului |
 | `ro.vatra.app.onboarding` | `OnboardingScreen.kt`, `WelcomeStep.kt`, `InviteCodeStep.kt`, `CreateFamilyStep.kt`, … | Onboarding: cod de invitație sau familie nouă, apoi pașii rolului |
 | `ro.vatra.core` | `Session.kt` | Sesiunea peste DataStore |
 | `ro.vatra.core.model` | `Contracts.kt`, `ContractsApi.kt`, `ContractsWs.kt` | Oglinda `backend/app/contracts.py` |
@@ -38,7 +40,8 @@ adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk   # pe un s
 | `ro.vatra.ui.{elder,helper,minor,journal,consents}` | câte un fișier pe ecran | Stub-uri de ecran |
 | `ro.vatra.ui.family` | `FamilyScreen.kt`, `InviteSection.kt`, `HelpersScreen.kt`, `HelpersEditor.kt`, `HelperCard.kt`, `FamilyData.kt` | „Familia mea” (membrii, invitațiile) și „Oamenii mei de sprijin” (alegere, ordine, acorduri, numere locale) |
 | `ro.vatra.ui.plans` | `PlansScreen.kt`, `PlanCards.kt`, `ProposePlan.kt`, `PlansHomeCard.kt`, `PlanTexts.kt`, `PlansData.kt` | „Planurile noastre” (coloana „Țintă”): lista pe stări, „Propune un plan”, întrebarea „A ajutat?” și cardul discret de pe ecranul principal |
-| `ro.vatra.ui.theme` | `Theme.kt`, `StubScreen.kt` | Tema (text mare, contrast mare), ecranul provizoriu |
+| `ro.vatra.ui.theme` | `Theme.kt`, `Components.kt`, `GroupedList.kt`, `Avatar.kt` | `VatraTheme(role)`: mărimile și accentul după rol (bunica: text 22sp, butoane 72dp, contrast peste 7:1); butoanele, cardurile, listele grupate și avatarele folosite de toate ecranele |
+| `ro.vatra.ui.settings`, `ro.vatra.ui.check` | `SettingsScreen.kt`, `CheckMessageScreen.kt` | „Setări” (tot ce se schimbă rar) și „Verifică un mesaj” (text lipit sau captură, prin `ShareActivity`) |
 | `ro.vatra.sensors.share` | `ShareActivity.kt` | Stub, WP-D1 |
 | `ro.vatra.sensors.call` | `CallListenService.kt`, `VatraAccessibilityService.kt` | Stub-uri, WP-D2 |
 | `ro.vatra.sensors.context` | `VatraCallScreeningService.kt` | Stub, WP-D2 |
@@ -199,7 +202,7 @@ Ecranele au nume exacte și stau fiecare în fișierul pachetului lui:
 | `ro.vatra.ui.helper.HelperInboxScreen(nav: NavController)` | `ui/helper/InboxScreen.kt` | WP-C1 |
 | `ro.vatra.ui.helper.RequestScreen(nav: NavController, incidentId: String)` | `ui/helper/RequestScreen.kt` | WP-C1 |
 | `ro.vatra.ui.minor.MinorHomeScreen(nav: NavController)` | `ui/minor/MinorScreens.kt` | WP-C3 |
-| `ro.vatra.ui.minor.BlockScreen(nav: NavController, domain: String, category: String)` | `ui/minor/MinorScreens.kt` | WP-C3 |
+| `ro.vatra.ui.minor.BlockScreen(nav: NavController, domain: String, category: String)` | `ui/minor/BlockScreen.kt` | WP-C3 |
 | `ro.vatra.ui.journal.JournalScreen(nav: NavController)` | `ui/journal/JournalScreen.kt` | WP-C2 |
 | `ro.vatra.ui.consents.ConsentsScreen(nav: NavController)` | `ui/consents/ConsentsScreen.kt` | WP-C2 |
 | `ro.vatra.ui.family.FamilyScreen(nav: NavController)` | `ui/family/FamilyScreen.kt` | configurarea familiei |

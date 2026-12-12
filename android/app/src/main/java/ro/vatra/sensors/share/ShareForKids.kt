@@ -54,6 +54,15 @@ internal fun youTubeLink(text: String): String? =
     YOUTUBE_LINK.find(text)?.value?.trimEnd('.', ',', ';', '!', ')', '”')
 
 /**
+ * Textul e doar linkul. Orice altceva în jur, și ce arată ca un titlu, se verifică întâi: oricine poate scrie
+ * „… - YouTube” la capătul unui mesaj. Aprobarea apare atunci sub rezultat.
+ */
+internal fun isOnlyYouTubeLink(text: String): Boolean {
+    val link = YOUTUBE_LINK.find(text) ?: return false
+    return text.removeRange(link.range).isBlank()
+}
+
+/**
  * Starea „Aprobă pentru …”, sau null când se aplică verificarea obișnuită: nu e link YouTube, omul nu e adult,
  * nu e tutorele nimănui ori serverul nu răspunde. Spre server pleacă aici doar `GET /kids`, fără mesaj.
  */
@@ -95,7 +104,7 @@ internal fun ShareForKidsScreen(state: ShareUiState.ForKids, onCheckMessage: () 
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(VatraDimens.ScreenPadding),
         verticalArrangement = Arrangement.spacedBy(VatraDimens.Gap),
     ) {
-        ScreenTitle("Aprobă pentru ${names(state.kids)}")
+        ScreenTitle(approveLabel(state.kids))
         val current = found
         when {
             current != null -> LookupPanel(current) { target, topic ->
@@ -128,8 +137,8 @@ internal fun ShareForKidsScreen(state: ShareUiState.ForKids, onCheckMessage: () 
     }
 }
 
-/** „Andrei”, „Andrei sau Ana”, „Andrei, Ana sau Luca”. */
-private fun names(kids: List<KidOut>): String {
+/** „Aprobă pentru Andrei”, „… Andrei sau Ana”, „… Andrei, Ana sau Luca”. */
+internal fun approveLabel(kids: List<KidOut>): String {
     val all = kids.map { it.displayName }
-    return if (all.size < 2) all.joinToString() else all.dropLast(1).joinToString(", ") + " sau " + all.last()
+    return "Aprobă pentru " + if (all.size < 2) all.joinToString() else all.dropLast(1).joinToString(", ") + " sau " + all.last()
 }

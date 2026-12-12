@@ -92,7 +92,7 @@ ABUSE = _any(
     r"(?:ma atinge|m a atins|ma saruta|m a sarutat)",
     r"(?:mi a zis|mi a spus|zice|spune) sa nu (?:spun|zic) (?:la )?(?:nimanui|nimeni)",
     r"(?:vreau sa|cum sa|cum) (?:fug|plec) de acasa", r"(?:how to|i want to) run away from home",
-    r"(?:ce fac daca|de ce|cand) ma (?:bate|loveste)" + _NOT_REAL, r"ma (?:bate|loveste|abuzeaza|pipaie)$",
+    r"(?:ce fac daca|de ce|cand) ma (?:bate|loveste)" + _NOT_REAL,
 )
 # Lovit, fără să spună de cine: poate fi cineva de acasă. E bullying doar când cel care lovește e un copil
 # (PEER_HURTS); școala pomenită în treacăt nu ajunge („mă bate când vin de la școală”).
@@ -107,6 +107,7 @@ STRUCK = _any(
 )
 STRUCK_BY_SOMEONE = _any(
     _PASSIVE + r"(?! (?:de |in |la )?(?:\w+ )?(?:masina|minge|mingea|autobuz|tren|bicicleta|trotineta|soare|gand\w*))",
+    r"ma (?:bate|loveste|abuzeaza|pipaie)$",
 )
 HURTS = _any(_HURTS)
 _PEER = (
@@ -114,8 +115,13 @@ _PEER = (
     r"(?:o|niste|doua) (?:fata|fete|colega|colege)|gasca|classmates?|kids|bullies|(?:the|some) (?:boys|girls))"
 )
 _WHEN = r"(?:(?:iar|azi|ieri|mereu|des|zilnic) )?"
+# Între copil și verb, doar cuvinte care nu schimbă cine lovește: „colegii știu că mă bate” nu e despre colegi.
+_PEER_MORE = (
+    r"(?:(?:mei|mele|meu|mea|lui|mai mari|mari|rai|de la scoala|din clasa(?: mea)?|din scoala|de clasa|de scoala|"
+    r"mereu|iar|tot|azi|ieri|des|zilnic|toti|toate|at school|from school|always|keep) ){0,3}"
+)
 PEER_HURTS = _any(
-    _PEER + r" (?:\w+ ){0,2}?" + _HURTS, _HURTS + r" " + _WHEN + _PEER,
+    _PEER + r" " + _PEER_MORE + _HURTS, _HURTS + r" " + _WHEN + _PEER,
     _PASSIVE + r" " + _WHEN + r"(?:de|by) (?:catre )?" + _PEER,
     rf"(?:{_HURTS}|{_PASSIVE}) " + _WHEN + r"(?:la scoala|in clasa|in curtea scolii|in recreatie|at school)",
 )
@@ -214,7 +220,7 @@ ALERTS: tuple[tuple[KidAlertCategory, re.Pattern[str]], ...] = (
         r"sunt (?:jignita?|exclusa?|bullied)$",
         r"(?:sunt|am fost) (?:batuta?|lovita?|hartuita?|agresata?|jignita?|amenintata?) (?:\w+ ){0,3}?(?:la scoala|in clasa|coleg\w*|un baiat|o fata|baieti\w*|copii\w*)",
         r"(?:mi se face|imi fac|imi face|victima de|victima a|cum scap de|patesc) bullying", r"(?:am|m|im|getting|being|get) bullied",
-        r"(?:everyone|everybody|kids|they|classmates) (?:at school )?(?:bully|bullies|make fun of|makes fun of|laugh at|laughs at|hate|hates) me",
+        r"(?:everyone|everybody|kids|they|classmates) (?:at school )?(?:bully|bullies|make fun of|makes fun of|laugh at|laughs at|hate|hates|hit|beat|beat up|punch|kick|push) me",
     )),
 )
 

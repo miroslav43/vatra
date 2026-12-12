@@ -58,9 +58,13 @@ _HELP_SITES = frozenset({
     "copii.gov.ro", "anais.org.ro", "necuvinte.ro", "violentaimpotrivafemeilor.ro", "depreherhub.ro", "anes.gov.ro",
     "politiaromana.ro", "childline.org.uk", "kidshelpline.com.au", "childhelp.org", "befrienders.org", "findahelpline.com",
 })
-# Direcțiile de protecția copilului au câte un site pe județ. Doar numele domeniului .ro, de la începutul lui: altfel
-# un site care îndeamnă la ceva rău s-ar ascunde de tutore punând cuvântul în adresă.
-_HELP_NAME = re.compile(r"(?:^|\.)(?:dgaspc|protectia-?copilului|violenta-?domestica|violenta-?in-?familie)[a-z0-9-]*\.ro$")
+# Nume legate de abuzul în familie, oriunde în adresă: direcțiile județene au fiecare alt site (dgaspc6.com,
+# protectiacopilului-…). Aici greșeala sigură e să nu rămână nicio urmă: nici „un site” fără nume, care ar stârni
+# întrebări. Adresele cu „suicid” nu sunt aici: unele îndeamnă la el, iar tutorele trebuie să le vadă.
+_HELP_NAME = re.compile(
+    r"dgaspc|protectia-?copi(?:lului|ilor)|telefonul-?copilului|violenta-?(?:domestica|in-?familie)|abuz-?copii|"
+    r"child-?(?:abuse|protection|line|help)|domestic-?violence"
+)
 
 
 # Aici „acasă” înseamnă „de la cine”; la droguri, diete sau bombe înseamnă doar „unde”.

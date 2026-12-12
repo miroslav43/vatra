@@ -22,6 +22,7 @@ object WsTypes {
     const val CALL_ENDED = "call_ended"
     const val LISTEN = "listen"
     const val SEGMENT = "segment"
+    const val CORRECTION = "correction"
     const val WARNING = "warning"
     const val HELP_OFFER = "help_offer"
     const val HELP_SENT = "help_sent"
@@ -67,6 +68,12 @@ data class WsSegment(
         require(speaker in setOf("other", "elder", "unknown")) { "speaker: other, elder sau unknown" }
     }
 }
+
+/** „Îl cunosc, nu e fraudă”: serverul anulează constatările de până acum ale apelului. */
+@Serializable
+data class WsCorrection(
+    val type: String = WsTypes.CORRECTION,
+) : WsClientMessage
 
 // ------------------------------------------------ de la server la telefon
 

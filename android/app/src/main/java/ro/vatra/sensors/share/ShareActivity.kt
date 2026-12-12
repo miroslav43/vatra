@@ -76,6 +76,7 @@ class ShareActivity : ComponentActivity() {
                         alert = current,
                         onPrimary = { CallAlerts.perform(this, current) },
                         onSkip = { CallAlerts.dismiss(this) },
+                        onCorrect = { CallAlerts.correct(this) },
                     )
                 }
             }

@@ -20,6 +20,7 @@ from fastapi import FastAPI, Request, Response, status
 from fastapi.responses import JSONResponse
 
 from app.api import (
+    routes_account,
     routes_availability,
     routes_companion,
     routes_dns_token,
@@ -116,6 +117,7 @@ app = FastAPI(
 )
 
 for _module in (
+    routes_account,      # conturile: intrarea, parola, dispozitivele mele
     routes_family,
     routes_help,
     routes_incidents,

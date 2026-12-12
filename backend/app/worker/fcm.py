@@ -36,12 +36,14 @@ BODIES: dict[str, str] = {
     KidPush.KID_REQUEST.value: "Cineva din familie îți cere voie",
     KidPush.KID_ALERT.value: "Ai ceva important de citit în Vatra",
     KidPush.KID_REMOVED.value: SHIELD_BODY,
+    KidPush.KID_DEVICE.value: "Un dispozitiv nou a intrat în familie",
     KidPush.KID_AGENT.value: "Vezi ce a hotărât Vatra azi",
     # ALL_GOOD nu are notificare (principiul 9): rezumatul se vede doar în inbox.
 }
 # Cu aplicația în fundal, canalul îl alege sistemul: fără asta, „Cer voie” ar suna ca o cerere de ajutor.
 CHANNELS: dict[str, str] = {
-    kind.value: "kids" for kind in (KidPush.KID_REQUEST, KidPush.KID_REMOVED, KidPush.KID_AGENT)
+    kind.value: "kids"
+    for kind in (KidPush.KID_REQUEST, KidPush.KID_REMOVED, KidPush.KID_DEVICE, KidPush.KID_AGENT)
 }
 _APP_NAME = "vatra"
 

@@ -42,6 +42,12 @@ def check(name: str, ok: bool, seen: object) -> None:
     print(f"{'OK    ' if ok else 'EȘUAT '} {name:<58} → {seen}")
 
 
+def verdict() -> int:
+    """Rândul de la final și codul de ieșire."""
+    print("toate cazurile trec" if _failures == 0 else f"{_failures} cazuri eșuate")
+    return 0 if _failures == 0 else 1
+
+
 class Caller:
     """Un om sau un dispozitiv: cererile lui, cu tokenul lui."""
 
@@ -309,8 +315,7 @@ def main() -> int:
             check("sonda s-a oprit", False, exc if isinstance(exc, Stopped) else type(exc).__name__)
         finally:
             clean_up(families, kids)
-    print("toate cazurile trec" if _failures == 0 else f"{_failures} cazuri eșuate")
-    return 0 if _failures == 0 else 1
+    return verdict()
 
 
 if __name__ == "__main__":

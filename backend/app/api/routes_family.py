@@ -21,18 +21,16 @@ from app.contracts import (
     AcceptResponse,
     CreateFamilyRequest,
     CreateInviteRequest,
-    FamilyOut,
     InviteOut,
-    MemberOut,
     OkResponse,
-    PersonRef,
     PushTokenRequest,
     Role,
 )
-from app.db import Device, Family, Invite, Member, SupportLink, get_db, new_id, utcnow
+from app.db import Device, Family, Invite, Member, get_db, new_id, utcnow
 from app.family.errors import FamilyError
 from app.family.membership import create_family as create_family_rows
 from app.family.membership import create_invite as create_invite_row
+from app.family.session import accept_response
 from app.kids.policy import device_removed
 
 log = logging.getLogger(__name__)
@@ -60,15 +58,7 @@ def create_family(
         db.rollback()
         raise HTTPException(exc.http_status, exc.message) from None
     member, family = created.member, created.family
-    response = AcceptResponse(
-        device_token=token,
-        member=MemberOut(
-            id=member.id, display_name=member.display_name, role=Role(member.role), is_minor=member.is_minor
-        ),
-        family=FamilyOut(id=family.id, name=family.name),
-        helpers=[],
-        supported=[],
-    )
+    response = accept_response(db, member, family, token)
     db.commit()
     return response
 
@@ -127,18 +117,7 @@ def accept_invite(
     db.add(device)
     invite.uses += 1
 
-    response = AcceptResponse(
-        device_token=token,
-        member=MemberOut(
-            id=member.id,
-            display_name=member.display_name,
-            role=Role(member.role),
-            is_minor=member.is_minor,
-        ),
-        family=FamilyOut(id=family.id, name=family.name),
-        helpers=_helpers_of(db, member.id),
-        supported=_supported_by(db, member.id),
-    )
+    response = accept_response(db, member, family, token)
     db.commit()
     log.info("invite.accepted member_id=%s device_id=%s", member.id, device.id)
     return response
@@ -226,23 +205,3 @@ def _member_for_invite(db: Session, invite: Invite) -> Member:
     db.flush()
     invite.member_id = member.id
     return member
-
-
-def _helpers_of(db: Session, member_id: str) -> list[PersonRef]:
-    rows = db.execute(
-        select(Member.id, Member.display_name)
-        .join(SupportLink, SupportLink.helper_id == Member.id)
-        .where(SupportLink.supported_id == member_id, SupportLink.active.is_(True))
-        .order_by(SupportLink.priority, Member.display_name)
-    )
-    return [PersonRef(id=row.id, display_name=row.display_name) for row in rows]
-
-
-def _supported_by(db: Session, member_id: str) -> list[PersonRef]:
-    rows = db.execute(
-        select(Member.id, Member.display_name)
-        .join(SupportLink, SupportLink.supported_id == Member.id)
-        .where(SupportLink.helper_id == member_id, SupportLink.active.is_(True))
-        .order_by(SupportLink.priority, Member.display_name)
-    )
-    return [PersonRef(id=row.id, display_name=row.display_name) for row in rows]

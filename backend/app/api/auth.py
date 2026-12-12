@@ -23,8 +23,8 @@ TOKEN_BYTES = 32
 LAST_SEEN_RESOLUTION = timedelta(seconds=60)
 _BEARER = "bearer"
 
-_MISSING_TOKEN = "Lipsește tokenul dispozitivului. Intră din nou cu codul de invitație."
-_INVALID_TOKEN = "Tokenul dispozitivului nu este valid sau a fost revocat. Intră din nou cu codul de invitație."
+_MISSING_TOKEN = "Lipsește tokenul dispozitivului. Intră din nou în cont sau cu un cod de invitație."
+_INVALID_TOKEN = "Acest dispozitiv nu mai e conectat la familie. Intră din nou în cont sau cu un cod de invitație."
 
 
 def hash_token(token: str) -> str:

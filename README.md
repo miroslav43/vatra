@@ -29,7 +29,16 @@ Plus **jurnalul de transparență**: fiecare vede ce semnal a plecat despre el, 
 - **Agentul Conținut** trebuie să citeze din pagină; un verdict fără citat verificat nu blochează, ci dă avertizare și intră la verificare.
 - **Lista ONJN ținută la zi:** worker-ul descarcă lista neagră oficială la fiecare `ONJN_SYNC_HOURS` (implicit 24 h) și aplică doar diferența: domeniile noi blochează, cele scoase din listă nu mai blochează, iar telefoanele le primesc la următoarea sincronizare. Dacă descărcarea eșuează sau lista nouă e sub jumătate din cea curentă, nu se schimbă nimic. De mână: `python -m app.shield.onjn_sync --once [--file cale]`.
 - **Verificarea umană a contestațiilor:** „Cred că e o greșeală” ajunge într-o coadă pe domenii, fără să se știe cine a întrebat. Un om din echipă o rezolvă pe pagina `/v1/review/` (tokenul `REVIEW_TOKEN`): „Deblochează” sau „Rămâne blocat”, cu categoria aleasă. Un domeniu din lista oficială ONJN nu se poate debloca.
-- **Pagina web pentru omul de sprijin** (mai jos).
+- **Disponibilitate pe fus orar și program** („Când pot fi anunțat”): fiecare om își alege fusul și, dacă vrea, ore de liniște. O cerere de ajutor merge întâi la cine e treaz (Coordonatorul alege doar dintre ei, dacă există), „Ajutor acum” anunță oricând, iar notificările care nu sunt urgente („protecția s-a oprit”, o propunere de apel) așteaptă sfârșitul orelor de liniște.
+- **Jurnalul, cu export:** „Exportă jurnalul” salvează un CSV (tot istoricul, ora locală, celule neutralizate împotriva formulelor), de pe server sau, fără rețea, din copia de pe telefon.
+- **Planul comun și „a ajutat?”:** doi oameni din familie își aleg un angajament dintr-un catalog fix („Înainte să trimit bani, îl sun pe Andrei”); după o săptămână, fiecare e întrebat o singură dată dacă a ajutat. „Nu acum” și „Sar peste” nu lasă nicio urmă; fără notificări.
+- **Agentul Legătură:** când cineva n-a mai avut de mult un contact cu familia în aplicație, îi propune lui (și numai lui) să sune pe cineva treaz acum; „Anunță-l că vrei să vorbiți” trimite prin poartă semnalul `PROPOSAL`, fără conținut. Modelul alege doar dintre candidații dați de reguli; rezerva e o regulă.
+- **Rezumatul săptămânal (`ALL_GOOD`):** cu acordul omului, telefonul trimite o dată pe săptămână doar patru numere (zile, mesaje verificate, avertizări, cereri de ajutor) celor aleși; niciodată despre un minor.
+- **Verificarea mesajelor doar pe telefon:** cu setarea pornită, textul nu pleacă deloc; telefonul aplică exact regulile serverului, exportate în `assets/rules/rules.json` (`python -m scripts.export_rules --check`). Aceleași reguli sunt rezerva fără rețea.
+- **DNS de familie:** minorul își face o adresă DNS-over-HTTPS pentru laptop („Scutul și pe laptop”), cu aceleași liste și verdicte ca scutul de pe telefon; serverul nu păstrează nimic despre cereri.
+- **Pagina web pentru omul de sprijin** (mai jos), cu planurile, propunerile, rezumatele și „Când pot fi anunțat”.
+
+Din coloana „Țintă” a specificației nu există doar puntea de telefonie (cere un operator) și scalarea separată a infrastructurii (nu e nevoie la volumul demo-ului). Teste automate nu există, la cererea echipei; setul de evaluare e `eval.run_scenarios`.
 
 ## Arhitectura
 

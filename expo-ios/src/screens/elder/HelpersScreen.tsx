@@ -351,7 +351,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  smallText: { fontSize: 20, fontWeight: '600', color: colors.ember },
+  smallText: { fontSize: 20, fontWeight: '600', color: colors.accent },
   switchBlock: { gap: space.xs, paddingVertical: space.s },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 56 },
   pressed: { opacity: 0.75 },

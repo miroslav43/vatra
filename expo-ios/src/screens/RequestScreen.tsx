@@ -118,7 +118,7 @@ export function RequestScreen({ session, incidentId, onBack, onSignedOut }: Prop
           <Card tone={incident.state === 'CLOSED' ? 'closed' : 'urgent'}>
             <Text style={text.title}>{incidentHeadline(incident)}</Text>
             {incident.state !== 'CLOSED' && urgencyText(incident.urgency) ? (
-              <Text style={[text.headline, { color: incident.urgency === 'high' ? colors.danger : colors.ember }]}>
+              <Text style={[text.headline, { color: incident.urgency === 'high' ? colors.danger : colors.attention }]}>
                 {urgencyText(incident.urgency)}
               </Text>
             ) : null}

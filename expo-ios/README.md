@@ -15,6 +15,13 @@ Aplicația alege ecranele după codul cu care intri:
 
 Codul unui copil nu intră: zona copilului nu e disponibilă pe iPhone în demo.
 
+Aspectul e același ca pe telefonul Android, în stilul Apple aprobat:
+- culorile și regulile sunt în `../.ux-profile.md`;
+- focul („vatra”) e desenat cu `@shopify/react-native-skia`, inclus în Expo Go, cu același shader și aceleași două imagini ca pe Android, în `assets/vatra/`;
+- iconițele sunt din `@expo/vector-icons`.
+
+Orice schimbare de interfață făcută pe Android se face și aici (regula 6 din `.ux-profile.md`).
+
 ## Cum rulează (Windows)
 
 ```powershell

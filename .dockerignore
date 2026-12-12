@@ -1,0 +1,14 @@
+# Contextul de build e rădăcina repo-ului; în imagine intră doar backend/ (vezi infra/Dockerfile).
+.git
+.claude
+android
+spikes
+docs
+infra/.env
+infra/secrets
+**/.env
+**/.venv
+**/__pycache__
+**/*.pyc
+**/build
+**/.gradle

@@ -16,6 +16,8 @@ from sqlalchemy.orm import Session
 
 from app.contracts import DeliveryStatus, SignalType
 from app.db import Delivery, Outbox, OutboxKind, OutboxStatus, Signal, new_id
+from app.family.availability import DEFERRABLE_PUSH_SIGNALS
+from app.family.availability_store import quiet_push_times
 from app.family.records import DeliveredSignal, SignalRecord
 
 # Ordinea stărilor unei livrări; FAILED e cea mai puțin avansată.
@@ -51,8 +53,16 @@ def add_deliveries(
     now: datetime,
     push: bool,
 ) -> tuple[str, ...]:
-    """O livrare PENDING pe destinatar (unic pe request_id + recipient_id) și, la cerere, un PUSH."""
+    """O livrare PENDING pe destinatar (unic pe request_id + recipient_id) și, la cerere, un PUSH.
+
+    Pentru un semnal care nu e urgent (`DEFERRABLE_PUSH_SIGNALS`, acum SHIELD_STATUS), PUSH-ul
+    către cineva aflat în orele lui de liniște primește `run_after` = sfârșitul lor; livrarea
+    apare oricum imediat în inbox. Notificările HELP_* pleacă mereu imediat.
+    """
     created: list[str] = []
+    push_after = (
+        quiet_push_times(db, recipients, now) if push and signal_type in DEFERRABLE_PUSH_SIGNALS else {}
+    )
     for recipient_id in recipients:
         statement = (
             insert(Delivery)
@@ -79,7 +89,7 @@ def add_deliveries(
                     payload={"delivery_id": delivery_id, "kind": signal_type},
                     status=OutboxStatus.PENDING.value,
                     attempts=0,
-                    run_after=now,
+                    run_after=push_after.get(recipient_id, now),
                     created_at=now,
                 )
             )
@@ -195,6 +205,7 @@ def record_status_signal(
     """
     if not insert_signal(db, record):
         return DeliveredSignal(record.signal_id, created=False, recipients=live_recipients(db, record.signal_id))
+    cancel_deferred_status_pushes(db, subject_id=record.subject_id, keep_signal_id=record.signal_id, now=now)
     add_deliveries(
         db,
         signal_id=record.signal_id,
@@ -205,3 +216,30 @@ def record_status_signal(
         push=record.active is False,
     )
     return DeliveredSignal(record.signal_id, created=True, recipients=tuple(recipients))
+
+
+def cancel_deferred_status_pushes(db: Session, *, subject_id: str, keep_signal_id: str, now: datetime) -> int:
+    """O stare nouă a scutului face inutilă notificarea amânată (ore de liniște) a celei vechi:
+    rândurile PUSH încă neplecate (`run_after` în viitor) ale stărilor anterioare ale aceluiași
+    minor trec pe CANCELLED. Livrările rămân (inbox-ul arată oricum doar starea cea mai nouă)."""
+    deliveries = (
+        select(Delivery.id)
+        .join(Signal, Signal.signal_id == Delivery.signal_id)
+        .where(
+            Signal.subject_id == subject_id,
+            Signal.type == SignalType.SHIELD_STATUS.value,
+            Signal.signal_id != keep_signal_id,
+        )
+    )
+    cancelled = db.scalars(
+        update(Outbox)
+        .where(
+            Outbox.kind == OutboxKind.PUSH.value,
+            Outbox.status == OutboxStatus.PENDING.value,
+            Outbox.run_after > now,
+            Outbox.payload["delivery_id"].astext.in_(deliveries),
+        )
+        .values(status=OutboxStatus.CANCELLED.value)
+        .returning(Outbox.id)
+    ).all()
+    return len(cancelled)

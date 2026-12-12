@@ -1,7 +1,7 @@
 # Vatra: extensia pentru browserul copilului
 
 Merge în Chrome și Edge (versiunea 111 sau mai nouă). Arată copilului video-urile aprobate, oprește site-urile
-nepotrivite și ține minutele de YouTube, după treapta aleasă de tine în aplicația Vatra.
+nepotrivite și ține minutele de YouTube, după treapta copilului din aplicația Vatra.
 
 ## Instalare
 
@@ -14,7 +14,10 @@ nepotrivite și ține minutele de YouTube, după treapta aleasă de tine în apl
 5. Se deschide o pagină cu un cod mare. Pe telefonul tău, în Vatra, la „Copiii mei”, alege copilul și scrie codul.
    Codul merge 10 minute.
 6. Copilul citește ce se vede și apasă „Am înțeles”. Până atunci nu pleacă nimic din browserul acesta, chiar dacă a
-   citit deja pe televizor. Când mărești treapta, informarea apare din nou.
+   citit deja pe televizor. Când crește treapta sau se schimbă textul, informarea apare din nou.
+
+Dacă scrie „Actualizează Vatra ca să continui”, copiază directorul nou peste cel vechi și apasă „Reîncarcă” la Vatra, în
+`chrome://extensions`.
 
 Cât nu e conectată, extensia nu blochează nimic. Semnul de pe iconiță spune starea: `?` neconectată,
 `!` deconectată de un părinte, `i` informarea necitită, `II` pauză pentru adulți.

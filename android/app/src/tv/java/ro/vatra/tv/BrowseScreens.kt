@@ -31,6 +31,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,7 +65,6 @@ fun HomeScreen(vm: TvViewModel, policy: KidPolicy) {
                 TvButton("Setări", { vm.open(TvPage.Settings) }, if (search) Modifier else firstButton)
             }
         }
-        if (vm.note != null) wide("note") { TvNote(vm.note) }
         if (vm.offline) wide("offline") { TvNote("Fără internet. Lista e cea de data trecută, iar video-urile pornesc când revine.") }
         if (channels.isNotEmpty()) {
             wide("channels-title") { Text("Canale", style = MaterialTheme.typography.headlineSmall) }
@@ -73,7 +75,7 @@ fun HomeScreen(vm: TvViewModel, policy: KidPolicy) {
             wide("empty") {
                 Text(
                     if (policy.tier >= 3) {
-                        "Caută ceva care îți place. Ce adaugă părintele apare aici."
+                        "Caută ceva care îți place. Ce se adaugă pe lista ta apare aici."
                     } else {
                         "Lista e goală încă. Părintele adaugă video-uri din Vatra, pe telefon: Copiii mei."
                     },
@@ -128,8 +130,7 @@ fun ChannelScreen(vm: TvViewModel, policy: KidPolicy, page: TvPage.Channel) {
                 TvButton("Înapoi", vm::back, back)
             }
         }
-        val note = vm.note ?: vm.browse.channelNote
-        if (note != null) wide("note") { TvNote(note) }
+        if (vm.browse.channelNote != null) wide("note") { TvNote(vm.browse.channelNote) }
         if (videos.isEmpty() && vm.browse.channelNote == null) {
             wide("loading") { Text("Se încarcă…", style = MaterialTheme.typography.bodyLarge) }
         }
@@ -158,8 +159,7 @@ fun SearchScreen(vm: TvViewModel, policy: KidPolicy) {
                 TvButton(if (browse.searching) "Caut…" else "Caută", browse::search, primary = true)
             }
         }
-        val note = vm.note ?: browse.searchNote
-        if (note != null) wide("note") { TvNote(note) }
+        if (browse.searchNote != null) wide("note") { TvNote(browse.searchNote) }
         if (results.isNotEmpty()) {
             wide("source") {
                 Text("Rezultate de pe YouTube", style = MaterialTheme.typography.bodyMedium, color = TvColors.TextSoft)
@@ -207,30 +207,41 @@ private fun VideoGrid(
     focus: ListFocus,
     header: LazyGridScope.() -> Unit,
 ) {
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(COLUMNS),
-        contentPadding = PaddingValues(horizontal = TvDimens.SideMargin, vertical = TvDimens.TopMargin),
-        horizontalArrangement = Arrangement.spacedBy(TvDimens.Gap),
-        verticalArrangement = Arrangement.spacedBy(TvDimens.Gap),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        header()
-        items(items.distinctBy { it.target }, key = { "item:${it.target}" }) { item ->
-            ItemCard(
-                item = item,
-                label = labelOf(policy, item),
-                onClick = { vm.choose(item) },
-                onFocus = { vm.lastFocus[page] = item.target },
-                modifier = Modifier.focusFor(item, focus),
-            )
+    Column(Modifier.fillMaxSize()) {
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(COLUMNS),
+            contentPadding = PaddingValues(horizontal = TvDimens.SideMargin, vertical = TvDimens.TopMargin),
+            horizontalArrangement = Arrangement.spacedBy(TvDimens.Gap),
+            verticalArrangement = Arrangement.spacedBy(TvDimens.Gap),
+            modifier = Modifier.fillMaxWidth().weight(1f),
+        ) {
+            header()
+            items(items.distinctBy { it.target }, key = { "item:${it.target}" }) { item ->
+                ItemCard(
+                    item = item,
+                    label = labelOf(vm, policy, item),
+                    onClick = { vm.choose(item) },
+                    onFocus = { vm.lastFocus[page] = item.target },
+                    modifier = Modifier.focusFor(item, focus),
+                )
+            }
         }
+        // Sub listă, nu în capul ei: răspunsul la „Cer voie” se vede și de la al treilea rând de carduri.
+        TvNote(
+            vm.note ?: ASKING.takeIf { vm.asks.asking != null },
+            Modifier
+                .padding(start = TvDimens.SideMargin, end = TvDimens.SideMargin, top = 12.dp, bottom = TvDimens.TopMargin)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+        )
     }
 }
 
 /** Ce se întâmplă la apăsare, scris pe card; null când pornește pur și simplu. */
-private fun labelOf(policy: KidPolicy, item: ItemOut): String? = when {
+private fun labelOf(vm: TvViewModel, policy: KidPolicy, item: ItemOut): String? = when {
     KidRules.allowed(policy, item) -> null
+    item.target == vm.asks.asking?.target -> ASKING
     item.target in policy.pending -> "Am cerut, așteaptă"
+    vm.asks.isRefused(item.target) -> "Întreabă un părinte"
     else -> "Cer voie"
 }
 
@@ -263,4 +274,5 @@ private fun ItemCard(item: ItemOut, label: String?, onClick: () -> Unit, onFocus
     }
 }
 
+private const val ASKING = "Întreb…"
 private const val COLUMNS = 4

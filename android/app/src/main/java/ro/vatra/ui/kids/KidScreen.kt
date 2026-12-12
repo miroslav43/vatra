@@ -23,6 +23,7 @@ import ro.vatra.core.model.KidOut
 import ro.vatra.core.model.KidRequestOut
 import ro.vatra.core.model.TierAdviceAnswer
 import ro.vatra.core.model.TierAdviceOut
+import ro.vatra.sensors.share.RomanianNames
 import ro.vatra.ui.theme.Avatar
 import ro.vatra.ui.theme.BigButton
 import ro.vatra.ui.theme.GroupedList
@@ -43,11 +44,11 @@ import ro.vatra.ui.theme.VatraScreen
 /** Cât se așteaptă un TV sau o extensie care tocmai a primit codul. */
 private const val DEVICES_POLL_MS = 4_000L
 
-enum class KidSection { HOME, DEVICES, APPROVALS, HISTORY, PROFILE, SETTINGS }
+enum class KidSection { HOME, DEVICES, APPROVALS, HISTORY, PROFILE, DECISIONS, AGENT, SETTINGS }
 
 /**
  * Ecranul unui copil: pe prima pagină, ce așteaptă un răspuns (alerte, cereri, propunerea de treaptă); restul
- * (dispozitive, listă, istoric, profil, setări) în secțiuni, cu „Înapoi” la prima pagină.
+ * (dispozitive, listă, istoric, profiluri, agentul, setări) în secțiuni, cu „Înapoi” la prima pagină.
  */
 @Composable
 fun KidScreen(nav: NavController, kidId: String) {
@@ -115,6 +116,8 @@ fun KidScreen(nav: NavController, kidId: String) {
         KidSection.APPROVALS -> KidApprovalsView(current, back)
         KidSection.HISTORY -> KidHistoryView(current, back)
         KidSection.PROFILE -> KidProfileView(current, back)
+        KidSection.DECISIONS -> KidDecisionsView(current, reload, back)
+        KidSection.AGENT -> KidAgentView(current, reload, onWriteProfile = { section = KidSection.PROFILE }, onBack = back)
         KidSection.SETTINGS -> KidSettingsView(current, reload, onLeave = { nav.popBackStack() }, onBack = back)
     }
 }
@@ -175,7 +178,26 @@ private fun KidHeader(kid: KidOut) {
 private fun KidMenu(kid: KidOut, onSection: (KidSection) -> Unit) {
     val devices = kid.devices.count { it.kind != KidDeviceKind.PHONE && KidTexts.deviceProblem(it) == null }
     GroupedList {
-        MenuRow("Profilul săptămânii", R.drawable.ic_visibility, { onSection(KidSection.PROFILE) }, tint = VatraColors.AccentMinor)
+        MenuRow(
+            "Profilul ${RomanianNames.genitive(kid.displayName)}",
+            R.drawable.ic_visibility,
+            { onSection(KidSection.PROFILE) },
+            tint = VatraColors.AccentMinor,
+        )
+        RowDivider()
+        MenuRow(
+            "Ce a hotărât Vatra",
+            R.drawable.ic_chat,
+            { onSection(KidSection.DECISIONS) },
+            detail = if (kid.unseenActions > 0) KidTexts.newDecisions(kid.unseenActions).replaceFirstChar(Char::uppercase) else null,
+        )
+        RowDivider()
+        MenuRow(
+            "Agentul familiei",
+            R.drawable.ic_group,
+            { onSection(KidSection.AGENT) },
+            detail = if (kid.agentEnabled) "Pornit" else "Oprit",
+        )
         RowDivider()
         MenuRow("Istoric", R.drawable.ic_history, { onSection(KidSection.HISTORY) }, tint = VatraColors.InkSecondary)
         RowDivider()

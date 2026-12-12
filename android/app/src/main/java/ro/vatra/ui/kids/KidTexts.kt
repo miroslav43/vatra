@@ -31,7 +31,7 @@ object KidTexts {
         2 -> "YouTube: ce ai aprobat tu, plus căutare cu „Cer voie”. Site-uri: cele de pariuri și pentru " +
             "adulți rămân închise, fără cerere. Pentru un site blocat de tine, copilul îți poate cere voie."
         else -> "YouTube: caută singur, cu filtru strict, în afară de ce blochezi tu. Site-uri: scutul. " +
-            "Copilul vede același profil ca tine și poate răspunde."
+            "Copilul vede profilul făcut de Vatra și poate răspunde."
     }
 
     /** Acordul tutorelui, GUARDIAN_CONSENT_VERSION = 1. O schimbare de sens cere o versiune nouă. */
@@ -53,6 +53,10 @@ object KidTexts {
     fun requests(count: Int): String = counted(count, "o cerere", "cereri")
 
     fun alerts(count: Int): String = counted(count, "o alertă", "alerte")
+
+    fun newDecisions(count: Int): String = counted(count, "o decizie nouă", "decizii noi")
+
+    fun differences(count: Int): String = counted(count, "o diferență", "diferențe")
 
     private fun counted(count: Int, one: String, many: String): String {
         val lastTwo = count % 100

@@ -453,7 +453,7 @@ Fiecare tip de dată are un singur loc unde stă și o durată de viață scurt�
 | Verdictele pe domenii | PostgreSQL, scut | Până la expirarea verdictului | Serviciul; fără legătură cu vreun om |
 | Domeniile cerute de un minor, fără zona copilului | Doar pe telefonul lui | Contoare zilnice, fără istoric | Doar minorul |
 | Zona copilului: video-uri, căutări, site-uri, încercări blocate | PostgreSQL, tabelele `kid_*` | 30 de zile sau până le șterge tutorele | Tutorii; copilul, după treaptă |
-| Zona copilului: profilul făcut de AI | PostgreSQL | Până îl șterge tutorele | Tutorii; copilul la treapta 3 |
+| Zona copilului: profilul făcut de AI | PostgreSQL | 30 de zile sau până îl șterge tutorele | Tutorii; copilul la treapta 3 |
 | Zona copilului: profilul scris de părinte | PostgreSQL | Până la ștergerea zonei copilului | Doar tutorii; copilul știe că există |
 | Zona copilului: deciziile agentului | PostgreSQL | Motivul, 30 de zile; decizia, până la ștergerea zonei | Tutorii |
 

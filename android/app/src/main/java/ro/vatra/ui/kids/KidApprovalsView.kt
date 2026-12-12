@@ -134,7 +134,11 @@ internal fun ApprovalList(title: String, empty: String, approvals: List<Approval
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    ItemRow(approval.item, note = approval.topic?.let { "Tema: ${it.label}" })
+                    val notes = listOfNotNull(
+                        approval.topic?.let { "Tema: ${it.label}" },
+                        "Hotărât de Vatra".takeIf { approval.byAgent },
+                    )
+                    ItemRow(approval.item, note = notes.joinToString(" · ").ifEmpty { null })
                 }
                 IconButton(onClick = { onRemove(approval) }, enabled = !busy, modifier = Modifier.size(48.dp)) {
                     Icon(

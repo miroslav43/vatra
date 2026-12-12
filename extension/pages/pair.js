@@ -76,7 +76,20 @@ function waiting() {
   );
 }
 
-const afterPair = (view) => (view.policy.notice_seen ? showDone(view) : showNotice(view));
+const afterPair = (view) => {
+  if (view.policy.notice_seen) showDone(view);
+  else if (view.policy.notice_version > NOTICE_VERSION) showOutdated();
+  else showNotice(view);
+};
+
+/** Serverul cere o informare mai nouă decât textul din extensia asta: nu avem ce să-i dăm copilului să confirme. */
+function showOutdated() {
+  sheet(
+    el("h1", {}, "Actualizează Vatra ca să continui"),
+    el("p", {}, "S-a schimbat textul despre ce se vede, iar extensia de aici e veche și nu îl are. Roagă un om mare să o actualizeze."),
+    el("p", { class: "soft" }, "Până atunci, din browserul acesta nu se trimite nimic despre tine."),
+  );
+}
 
 function showNotice(view) {
   const problem = el("p", { class: "error", role: "alert" });
@@ -84,7 +97,7 @@ function showNotice(view) {
     onclick: async () => {
       button.disabled = true;
       try {
-        showDone(await call("notice", { version: view.policy.notice_version, tier: view.policy.tier }));
+        showDone(await call("notice", { version: NOTICE_VERSION, tier: view.policy.tier }));
       } catch (error) {
         problem.textContent = error.message;
         button.disabled = false;
@@ -105,7 +118,7 @@ function showDone(view) {
   sheet(
     el("h1", {}, "Gata, poți începe"),
     el("p", {}, teen
-      ? "YouTube merge cu filtru strict, fără ce a blocat părintele."
+      ? "YouTube merge cu filtru strict, fără ce e blocat pentru tine."
       : "Video-urile și canalele aprobate sunt pe pagina ta."),
     el("div", { class: "actions" },
       el("a", { class: "button", href: teen ? "https://www.youtube.com/" : "home.html" },

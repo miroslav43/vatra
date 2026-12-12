@@ -89,6 +89,11 @@ button.tile:hover { background: none; }
 a.tile:hover .name, button.tile:hover .name { color: var(--ember); text-decoration: underline; }
 .channel img, .channel .blank { aspect-ratio: 1; border-radius: 50%; width: 7rem; }
 
+/* Trăsăturile din profil: cinci buline, de la puțin la mult */
+.level { display: flex; align-items: center; gap: 0.4rem; color: var(--ink-soft); font-size: 0.9rem; }
+.level i { width: 0.9rem; height: 0.9rem; border: 2px solid var(--ember); border-radius: 50%; }
+.level i.on { background: var(--ember); }
+
 /* Cardul de ajutor: tot ecranul */
 .help { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; background: #fff6f1; }
 .help .sheet { padding-top: 2rem; width: 100%; }

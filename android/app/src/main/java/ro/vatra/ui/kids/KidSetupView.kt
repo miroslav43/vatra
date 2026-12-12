@@ -1,25 +1,12 @@
 package ro.vatra.ui.kids
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role as SemanticsRole
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.unit.dp
 import ro.vatra.core.model.KidClaim
 import ro.vatra.core.model.KidCreate
 import ro.vatra.core.model.KidOut
@@ -31,7 +18,6 @@ import ro.vatra.ui.theme.InfoCard
 import ro.vatra.ui.theme.SectionNote
 import ro.vatra.ui.theme.SectionTitle
 import ro.vatra.ui.theme.SmallLink
-import ro.vatra.ui.theme.VatraDimens
 import ro.vatra.ui.theme.VatraField
 import ro.vatra.ui.theme.VatraScreen
 
@@ -53,18 +39,7 @@ fun KidSetupView(person: PersonRef?, onReady: (KidOut) -> Unit, onCancel: () -> 
         SectionTitle("Înainte să începi")
         InfoCard { Bullets(KidTexts.CONSENT_POINTS) }
         GroupedList {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .toggleable(value = agreed, role = SemanticsRole.Checkbox) { agreed = it }
-                    .heightIn(min = VatraDimens.ButtonHeight)
-                    .padding(VatraDimens.Gap),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Checkbox(checked = agreed, onCheckedChange = null)
-                Text("Sunt de acord și vreau să fiu tutorele copilului.", style = MaterialTheme.typography.titleMedium)
-            }
+            CheckRow("Sunt de acord și vreau să fiu tutorele copilului.", checked = agreed, onChange = { agreed = it })
         }
         if (!agreed) {
             SmallLink("Renunț", onClick = onCancel)

@@ -15,6 +15,7 @@ import ro.vatra.core.model.MyProfileResponse
 import ro.vatra.core.model.ProfileReply
 import ro.vatra.ui.kids.ActionMessages
 import ro.vatra.ui.kids.ItemRow
+import ro.vatra.ui.kids.KidAgentTexts
 import ro.vatra.ui.kids.ProfileContent
 import ro.vatra.ui.kids.kidCall
 import ro.vatra.ui.kids.rememberKidActions
@@ -69,14 +70,14 @@ fun KidAboutContent(current: MyProfileResponse?, error: String?, onBack: () -> U
         val profile = current.profile
         if (profile != null) {
             SectionTitle("Profilul tău, așa cum îl vede tutorele")
-            ProfileContent(profile)
+            ProfileContent(profile, forKid = true)
             if (profile.suggestions.isNotEmpty()) {
                 SectionTitle("Canale propuse tutorelui")
                 InfoCard { profile.suggestions.forEach { ItemRow(it.item) } }
             }
             ReplyCard(sent = profile.kidReply, reload = reload)
         } else if (current.tier >= TIER_WITH_PROFILE) {
-            EmptyState(R.drawable.ic_visibility, "Încă nu e un profil", "Se face o dată pe săptămână.")
+            EmptyState(R.drawable.ic_visibility, "Încă nu e un profil", KidAgentTexts.WHEN_MADE)
         }
         KidNoticeContent(current.tier)
     }

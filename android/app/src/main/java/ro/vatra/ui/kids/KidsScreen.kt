@@ -168,6 +168,7 @@ private fun KidCard(kid: KidOut, onOpen: () -> Unit) {
         ) {
             KidWaitingPills(kid)
             WatchTime(kid)
+            KidAgentTexts.card(kid)?.let { SecondaryText(it) }
             KidWarnings(kid)
         }
     }

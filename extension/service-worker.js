@@ -32,6 +32,16 @@ chrome.tabs.onUpdated.addListener((tabId, change) => {
 
 ready.then(applyMode);
 
+/** Chrome oprește un service worker după 30 s fără nicio mișcare; un apel chrome.* îl ține treaz cât așteptăm. */
+async function awake(work) {
+  const timer = setInterval(() => chrome.runtime.getPlatformInfo(), 10000);
+  try {
+    return await work();
+  } finally {
+    clearInterval(timer);
+  }
+}
+
 // ------------------------------------------------------------- mesajele
 
 const HANDLERS = {
@@ -63,12 +73,17 @@ const HANDLERS = {
   },
 
   // home.html și blocked.html
-  ask: async (message) => {
-    await api("POST", "/me/kid/requests", { kind: message.kind, target: message.target });
-    if (S.policy && !S.policy.pending.includes(message.target)) S.policy.pending.push(message.target);
-    await save("policy");
-    return view();
-  },
+  ask: ({ kind, target }) => awake(async () => {
+    const answer = await api("POST", "/me/kid/requests", { kind, target }, { timeoutMs: VATRA_CONFIG.askTimeoutMs });
+    if (answer.state === "OPEN") {
+      await refreshing;         // o citire pornită înaintea cererii n-o are încă în `pending`
+      if (S.policy && !S.policy.pending.includes(target)) S.policy.pending.push(target);
+      await save("policy");
+    } else {
+      await refreshPolicyAfter();
+    }
+    return { state: answer.state, answer_text: answer.answer_text ?? null, view: view() };
+  }),
   search: async (message, tabId) => {
     if (!view().policy?.notice_seen) throw new ApiError(409, "Citește întâi ce se vede, apoi poți căuta.");
     const result = await api("POST", "/me/kid/search", { query: message.query.trim().slice(0, 200) });

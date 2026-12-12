@@ -14,6 +14,7 @@ import ro.vatra.app.onboarding.ProtectionPage
 import ro.vatra.core.model.DnsTokenCreated
 import ro.vatra.core.model.DnsTokenStatus
 import ro.vatra.core.model.InviteOut
+import ro.vatra.core.model.KidProfilesOut
 import ro.vatra.core.model.KidsResponse
 import ro.vatra.core.model.MyProfileResponse
 import ro.vatra.core.model.PersonRef
@@ -38,10 +39,12 @@ import ro.vatra.ui.kids.ApprovalList
 import ro.vatra.ui.kids.KidDevicesView
 import ro.vatra.ui.kids.KidHistoryContent
 import ro.vatra.ui.kids.KidHomeContent
+import ro.vatra.ui.kids.KidProfileActions
 import ro.vatra.ui.kids.KidProfileViewContent
 import ro.vatra.ui.kids.KidSettingsContent
 import ro.vatra.ui.kids.KidSetupView
 import ro.vatra.ui.kids.KidsContent
+import ro.vatra.ui.kids.ProfilePart
 import ro.vatra.ui.kids.rememberKidActions
 import ro.vatra.ui.minor.KidAboutContent
 import ro.vatra.ui.minor.KidNoticeScreen
@@ -83,7 +86,10 @@ class CapturiRestul {
         KidHistoryContent("Andrei", Pop.history, null, rememberKidActions(), {}, {}, {})
     }
     @Test fun profil() = long("copii-4-profil", Role.ADULT) {
-        KidProfileViewContent("Andrei", Pop.profile, false, null, emptySet(), rememberKidActions(), {}, {}, {})
+        KidProfileViewContent(
+            "Andrei", KidProfilesOut(ai = Pop.profile), ProfilePart.AI, error = null, saved = false, approved = emptySet(),
+            state = rememberKidActions(), onBack = {}, actions = KidProfileActions({}, {}, {}, {}),
+        )
     }
     @Test fun dispozitive() = shot("copii-5-dispozitive", Role.ADULT) { KidDevicesView(Pop.kidFull, {}, {}) }
     @Test fun aprobate() = shot("copii-6-aprobate", Role.ADULT) {

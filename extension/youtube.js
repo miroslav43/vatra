@@ -22,6 +22,7 @@
   let confirmed = "";                 // adresa pentru care am cerut politica proaspătă înainte de refuz
   let rechecking = false;
   let closedBy = "";                  // listele cu care am refuzat un iframe
+  let refused = null;                 // { videoId, text }: „Cer voie” din iframe, refuzat pe loc
   let reported = null;
   let searched = null;
   let hiddenFor = "";
@@ -96,7 +97,8 @@
   }
 
   function refuse(videoId, channelId, why) {
-    const text = why === "DENIED" ? "Video-ul acesta e oprit de părinte." : "Video-ul acesta nu e pe lista ta.";
+    const text = refused?.videoId === videoId && videoId ? refused.text
+      : why === "DENIED" ? "Video-ul acesta rămâne închis acum." : "Video-ul acesta nu e pe lista ta.";
     return {
       to: "blocked", videoId, channelId, text, why,
       params: { kind: "VIDEO", why, ...(videoId && { target: videoId }), ...(channelId && { channel: channelId }) },
@@ -134,7 +136,7 @@
     }
   }
 
-  /** Înainte de un refuz, o politică proaspătă: poate părintele tocmai a aprobat. Fără rețea, rămâne cea veche. */
+  /** Înainte de un refuz, o politică proaspătă: poate tocmai s-a aprobat. Fără rețea, rămâne cea veche. */
   async function recheck() {
     if (gate === "OPEN") gate = "WAIT";
     Ui.hide();
@@ -154,16 +156,25 @@
   ]);
 
   function askAction({ why, videoId }) {
-    if (state.policy.tier >= 3 || why !== "NOT_APPROVED" || !videoId) return null;
+    const again = refused?.videoId === videoId;      // după un „nu” al programului, cererea ajunge la un părinte
+    if (state.policy.tier >= 3 || !videoId || (why !== "NOT_APPROVED" && !again)) return null;
     if (state.policy.pending.includes(videoId)) return { label: "Cererea a plecat", run: () => {} };
     return {
-      label: "Cer voie",
+      label: again ? "Întreabă un părinte" : "Cer voie",
       run: async (event) => {
         const button = event.currentTarget;
         button.disabled = true;
-        const fresh = await send({ type: "ask", kind: "VIDEO", target: videoId });
-        button.textContent = fresh ? "Cererea a plecat" : "N-a mers. Mai încearcă.";
-        button.disabled = Boolean(fresh);
+        button.textContent = "Întreb…";
+        const reply = await send({ type: "ask", kind: "VIDEO", target: videoId });
+        button.textContent = reply ? "Cererea a plecat" : "N-a mers. Mai încearcă.";
+        button.disabled = Boolean(reply);
+        if (!reply?.view.policy || reply.state === "OPEN") return;
+        state = reply.view;
+        if (reply.state === "DENIED") {
+          refused = { videoId, text: reply.answer_text ?? "Video-ul acesta rămâne închis acum." };
+          closedBy = lists(state.policy);      // doar refuzul e nou: mesajul rămâne, fără reîncărcare
+        }
+        tick();                                // aprobat: s-au schimbat listele, deci iframe-ul se reîncarcă
       },
     };
   }

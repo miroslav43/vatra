@@ -6,6 +6,7 @@ import android.util.Log
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import ro.vatra.core.KidNotice
 import ro.vatra.core.Session
 import ro.vatra.core.db.ShieldMeta
 import ro.vatra.core.db.VatraDb
@@ -19,7 +20,11 @@ import ro.vatra.ui.theme.uiCall
  * Zona copilului pornită de un tutore: treapta și dacă cel mic a citit informarea cerută acum, PE TELEFONUL ACESTA,
  * la treapta de acum. Confirmarea de pe televizor sau din browser nu ajunge: aici nu i s-a arătat nimic.
  */
-data class KidZoneInfo(val kidId: String, val tier: Int, val noticeVersion: Int, val noticeSeen: Boolean)
+data class KidZoneInfo(val kidId: String, val tier: Int, val noticeVersion: Int, val noticeSeen: Boolean) {
+
+    /** Serverul cere un text mai nou decât cel din aplicație: în loc de „Am înțeles”, [KidNotice.UPDATE_FIRST]. */
+    val needsUpdate: Boolean get() = KidNotice.isOutdated(noticeVersion)
+}
 
 /**
  * Ce știe telefonul copilului despre zona lui, din `GET /me/kid/policy`. Răspunsul se ține pe telefon, ca textele
@@ -66,16 +71,18 @@ object KidZone {
         }
     }
 
-    /** „Am înțeles” (`POST /me/kid/notice`). */
-    suspend fun confirmNotice(context: Context, info: KidZoneInfo): UiResult<Unit> =
-        when (val result = uiCall(TAG, "informarea") { Net.kids().noticeSeen(NoticeSeen(info.noticeVersion)) }) {
+    /** „Am înțeles” (`POST /me/kid/notice`), pe textul arătat aici. Dacă serverul cere unul mai nou, nu pleacă nimic. */
+    suspend fun confirmNotice(context: Context, info: KidZoneInfo): UiResult<Unit> {
+        if (info.needsUpdate) return UiResult.Error("${KidNotice.UPDATE_FIRST}.")
+        return when (val result = uiCall(TAG, "informarea") { Net.kids().noticeSeen(NoticeSeen(KidNotice.VERSION)) }) {
             is UiResult.Ok -> {
                 save(context, info.copy(noticeSeen = true))
-                put(context, KEY_SHOWN, listOf(info.kidId, info.noticeVersion, info.tier))
+                put(context, KEY_SHOWN, listOf(info.kidId, KidNotice.VERSION, info.tier))
                 UiResult.Ok(Unit)
             }
             is UiResult.Error -> result
         }
+    }
 
     private fun infoOf(policy: KidPolicy) =
         KidZoneInfo(policy.kidId, policy.tier, policy.noticeVersion, policy.noticeSeen)

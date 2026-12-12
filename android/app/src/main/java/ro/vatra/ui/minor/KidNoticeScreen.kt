@@ -84,7 +84,10 @@ internal fun KidNoticeScreen(zone: KidZoneInfo, onLater: () -> Unit, onHelp: () 
             style = MaterialTheme.typography.bodyLarge,
         )
         error?.let { MessageBox(it, MessageKind.ERROR) }
-        BigButton(
+        if (zone.needsUpdate) {
+            // Serverul cere un text mai nou decât cel de mai sus: aici nu e nimic de confirmat.
+            MessageBox("${KidNotice.UPDATE_FIRST}. Textul de aici e vechi.", MessageKind.INFO)
+        } else BigButton(
             text = if (sending) "Se trimite…" else "Am înțeles",
             enabled = !sending,
             onClick = {

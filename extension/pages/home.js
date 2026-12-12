@@ -118,21 +118,38 @@ async function search(query) {
 function resultTile({ item, allowed, pending }) {
   if (allowed) return item.kind === "CHANNEL" ? channelTile(item) : videoTile(item);
   return el("div", { class: `tile off${item.kind === "CHANNEL" ? " channel" : ""}` },
-    picture(item), ...labels(item), el("div", {}, askButton(item, pending)));
+    picture(item), ...labels(item), askPart(item, pending));
 }
 
-function askButton(item, pending) {
+/** „Cer voie” sub un rezultat; răspunsul, când vine pe loc, se scrie tot acolo. */
+function askPart(item, pending) {
+  const box = el("div", { "aria-live": "polite" });
   const button = el("button", { class: "quiet", disabled: pending, onclick: async () => {
     button.disabled = true;
+    button.textContent = "Întreb…";
     try {
-      await call("ask", { kind: item.kind, target: item.target });
-      button.textContent = "Cererea a plecat";
+      const { state, answer_text: text } = await askFor(item.kind, item.target);
+      if (state === "APPROVED") showApproved(box, item, text);
+      else if (state === "DENIED") {
+        button.textContent = ASK_PARENT;
+        button.disabled = false;
+        box.replaceChildren(el("p", { class: "soft small" }, text ?? REFUSED), button);
+      }
+      else button.textContent = "Cererea a plecat";
     } catch (error) {
       button.textContent = error.status === 0 ? "Fără internet. Mai încearcă." : "N-a mers. Mai încearcă.";
       button.disabled = false;
     }
   } }, pending ? "Cererea a plecat" : "Cer voie");
-  return button;
+  box.append(button);
+  return box;
+}
+
+function showApproved(box, item, text) {
+  box.closest(".tile")?.classList.remove("off");
+  box.replaceChildren(el("p", { class: "soft small" }, text ?? "Ai primit voie."),
+    item.kind === "CHANNEL" ? el("button", { onclick: () => openChannel(item) }, "Deschide")
+      : el("a", { class: "button", href: watchUrl(item.target) }, "Deschide"));
 }
 
 const showFailure = (error) => render(el("div", { class: "sheet" }, el("h1", {}, "Ceva n-a mers"), el("p", {}, error.message)));

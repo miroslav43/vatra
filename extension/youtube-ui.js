@@ -66,7 +66,7 @@ globalThis.VatraYouTubeUi = (() => {
     document.documentElement?.append(box);
   }
 
-  /** Treapta 3: ce a blocat părintele nu apare nici în rezultate. `paths`: adresele canalelor. */
+  /** Treapta 3: ce e blocat nu apare nici în rezultate. `paths`: adresele canalelor. */
   function hideTiles(videoIds, paths) {
     const links = [
       ...videoIds.flatMap((id) => [`a[href*="=${id}"]`, `a[href*="/shorts/${id}"]`]),

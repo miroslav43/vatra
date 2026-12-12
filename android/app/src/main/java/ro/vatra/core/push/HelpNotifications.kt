@@ -20,7 +20,7 @@ import ro.vatra.core.model.SignalType
  * Atingerea deschide MainActivity pe inbox (EXTRA_ROUTE = helperInbox).
  *
  * Zona copilului (KidPush) deschide „Copiii mei”. Doar KID_ALERT folosește canalul cererilor de ajutor;
- * „cer voie” și „extensia a fost scoasă” vin pe canalul KIDS, fără sunet.
+ * „cer voie”, „extensia a fost scoasă” și „ce a hotărât Vatra” vin pe canalul KIDS, fără sunet.
  */
 object HelpNotifications {
 
@@ -31,6 +31,7 @@ object HelpNotifications {
     private const val PROPOSAL_NOTIFICATION_ID = 5103
     private const val KID_NOTIFICATION_ID = 5104
     private const val KID_ALERT_NOTIFICATION_ID = 5105
+    private const val KID_AGENT_NOTIFICATION_ID = 5106
 
     fun show(context: Context, kind: String?) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -48,6 +49,8 @@ object HelpNotifications {
             isShield -> SHIELD_NOTIFICATION_ID
             isProposal -> PROPOSAL_NOTIFICATION_ID
             isKidAlert -> KID_ALERT_NOTIFICATION_ID
+            // Alt număr decât „cer voie”: rezumatul nu trebuie să acopere o cerere fără răspuns.
+            kind == KidPush.AGENT -> KID_AGENT_NOTIFICATION_ID
             isKid -> KID_NOTIFICATION_ID
             else -> HELP_NOTIFICATION_ID
         }
@@ -57,6 +60,7 @@ object HelpNotifications {
             isProposal -> "Cineva din familie vrea să vorbiți"
             isKidAlert -> "Ai ceva important de citit în Vatra"
             kind == KidPush.REMOVED -> "O protecție s-a oprit"
+            kind == KidPush.AGENT -> "Vezi ce a hotărât Vatra azi"
             isKid -> "Cineva din familie îți cere voie"
             else -> "Ai o cerere de ajutor"
         }

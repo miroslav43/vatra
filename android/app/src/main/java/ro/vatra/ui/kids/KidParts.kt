@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -27,6 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role as SemanticsRole
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ro.vatra.R
@@ -38,6 +42,7 @@ import ro.vatra.ui.theme.Choice
 import ro.vatra.ui.theme.ChoiceGroup
 import ro.vatra.ui.theme.SecondaryText
 import ro.vatra.ui.theme.VatraColors
+import ro.vatra.ui.theme.VatraDimens
 
 /*
  * Bucăți comune ale ecranelor „Copiii mei” și ale lui „Partajează”: ținta cu imagine, tema, treapta, confirmarea.
@@ -105,6 +110,35 @@ fun TopicPicker(selected: KidTopic?, onSelect: (KidTopic?) -> Unit) {
         },
         confirmButton = { TextButton(onClick = { open = false }) { Text("Închide", style = MaterialTheme.typography.labelLarge) } },
     )
+}
+
+/** Un rând cu bifă; se apasă tot. */
+@Composable
+internal fun CheckRow(title: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, enabled = enabled, role = SemanticsRole.Checkbox, onValueChange = onChange)
+            .heightIn(min = VatraDimens.ButtonHeight)
+            .padding(VatraDimens.Gap),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
+        Text(title, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+/** Acțiunea scurtă de la capătul unui rând. [spoken]: ce citește TalkBack când textul singur nu spune despre ce e. */
+@Composable
+internal fun RowAction(text: String, enabled: Boolean, spoken: String = text, onClick: () -> Unit) {
+    TextButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = spoken },
+    ) {
+        Text(text, style = MaterialTheme.typography.labelMedium)
+    }
 }
 
 /** Cele trei trepte, cu explicații. */

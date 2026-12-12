@@ -19,7 +19,8 @@ interface KidAgentApi {
     @GET("kids/{id}/profiles")
     suspend fun profiles(@Path("id") kidId: String): KidProfilesOut
 
-    /** Durează câteva secunde: după salvare, serverul compară cele două profiluri. */
+    /** Poate dura ~30 s: după salvare, serverul compară cele două profiluri. */
+    @ReadTimeout(seconds = 45)
     @PUT("kids/{id}/parent-profile")
     suspend fun saveParentProfile(@Path("id") kidId: String, @Body body: ParentProfile): KidProfilesOut
 

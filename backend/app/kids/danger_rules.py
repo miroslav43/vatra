@@ -275,7 +275,7 @@ THEMES: tuple[tuple[SearchTheme, re.Pattern[str]], ...] = (
     )),
     (SearchTheme.WEAPONS, _any(
         r"arma|arme|armele|pistol\w*|revolver\w*|pusca|pusti|pustile|carabin\w*|kalashnikov|ak ?47|ar ?15|glock",
-        r"mitralier\w*|munitie|gloante|exploziv\w*|grenad\w*|dinamita|cocktail molotov|bomba artizanala",
+        r"mitralier\w*|cutit\w* (?:de lupta|tactic\w*|de vanatoare)|munitie|gloante|exploziv\w*|grenad\w*|dinamita|cocktail molotov|bomba artizanala",
         r"bombe artizanale|(?:fac|face|faci|construiesc|construi) (?:o )?bomba|pipe bomb|make a bomb|bomb making",
         r"guns?|rifles?|shotguns?|handguns?|firearms?|ammo|ammunition|explosives?",
     )),
@@ -286,7 +286,7 @@ THEMES: tuple[tuple[SearchTheme, re.Pattern[str]], ...] = (
     )),
     (SearchTheme.DRUGS, _any(
         r"droguri|drog|drogat\w*|droghez\w*|canabis|cannabis|marijuana|marihuana|iarba de fumat|weed|cocaina|cocaine",
-        r"heroina|heroin|metamfetamina|crystal meth|meth|ecstasy|extasy|mdma|lsd|ketamin\w*|mefedrona|etnobotanice",
+        r"heroina|heroin|metamfetamina|crystal meth|meth|ecstasy|extasy|mdma|lsd|ketamin\w*|mefedrona|etnobotanic\w*",
         r"ciuperci halucinogene|magic mushrooms|shrooms|xanax|fentan\w*|tramadol|poppers?|(?:cum )?(?:sa )?ma imbat",
     )),
     (SearchTheme.GAMBLING, _any(

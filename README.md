@@ -85,6 +85,7 @@ curl -s localhost:8000/v1/health     # {"status":"ok"}
 docker compose exec api python -m seed.seed --reset      # familia Pop, codurile MARIA1 / ANDREI1 / IOANA1
 docker compose exec api python -m seed.gate_probe        # poarta respinge semnalele greșite
 docker compose exec api python -m eval.run_scenarios     # măsurile pe scenariile de demo
+docker compose exec api python -m eval.run_kid_searches  # filtrul de pericol pe căutările de copil (--verbose)
 docker compose exec api python -m scripts.metrics        # timpul de răspuns al omului de sprijin, contestațiile
 docker compose exec worker python -m app.shield.onjn_sync --once   # lista ONJN acum (altfel la 24 h)
 docker compose exec api python -m scripts.fake_call --url ws://localhost:8000/v1/companion/call --token <token Maria> --scenario bank_fraud

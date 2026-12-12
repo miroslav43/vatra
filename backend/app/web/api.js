@@ -1,9 +1,11 @@
 // Cererile către API (aceleași rute ca aplicația Android) și tokenul păstrat în localStorage.
 
-import { parseAccept, parseInbox, parseIncident, parseState } from './model.js';
+import {
+  parseAccept, parseInbox, parseIncident, parseOk, parseState,
+} from './model.js';
 
 const API = '/v1';
-const STORAGE_KEY = 'vatra.web.session';
+export const STORAGE_KEY = 'vatra.web.session';
 const REQUEST_TIMEOUT_MS = 10000;
 const NETWORK_MESSAGE = 'Nu am putut ajunge la server. Verifică internetul; încerc din nou.';
 const BAD_RESPONSE = 'Serverul a răspuns neașteptat. Încearcă din nou peste câteva secunde.';
@@ -35,9 +37,13 @@ export function saveSession(session) {
   }));
 }
 
-export function clearSession() {
+/**
+ * Șterge sesiunea salvată. Cu `token`, doar dacă e tot aceea: o intrare nouă, făcută între timp
+ * în altă filă, nu se pierde.
+ */
+export function clearSession(token) {
   try {
-    localStorage.removeItem(STORAGE_KEY);
+    if (token === undefined || loadSession()?.token === token) localStorage.removeItem(STORAGE_KEY);
   } catch {
     // localStorage indisponibil: nu e nimic de șters.
   }
@@ -91,6 +97,11 @@ function parsed(parse, data) {
 
 export async function acceptInvite(code) {
   return parsed(parseAccept, await send('POST', `/invites/${encodeURIComponent(code)}/accept`));
+}
+
+/** „Ieși”: serverul revocă dispozitivul acestei pagini; tokenul primește apoi 401 peste tot. */
+export async function logoutDevice(token) {
+  return parsed(parseOk, await send('POST', '/devices/logout', token));
 }
 
 export async function getInbox(token) {

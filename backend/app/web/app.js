@@ -13,6 +13,9 @@ const CODE_PATTERN = /^[A-Z0-9]{4,32}$/;
 const REQUEST_ROUTE = /^#\/cerere\/([^/]+)$/;
 const SIGNED_OUT = 'Nu mai ești conectat. Intră din nou cu codul de invitație.';
 const LOGGED_OUT = 'Ai ieșit. Pagina nu mai ține minte intrarea pe acest calculator.';
+const LOGOUT_UNCONFIRMED = 'Ai ieșit de pe acest calculator, dar serverul nu a putut fi anunțat. '
+  + 'Intrarea acestei pagini poate rămâne activă pe server.';
+const SIGNED_OUT_ELSEWHERE = 'Ai ieșit din altă filă. Intră din nou cu codul de invitație.';
 const BAD_CODE = 'Codul are doar litere și cifre (între 4 și 32), ca pe telefon.';
 const NOT_A_HELPER = 'Codul acesta nu e al unui om de sprijin. Pagina arată doar cererile primite de cei care ajută.';
 const STORAGE_BLOCKED = 'Browserul nu lasă pagina să țină minte intrarea. Încearcă într-o fereastră obișnuită, nu privată.';
@@ -118,8 +121,43 @@ function signIn(next) {
   route();
 }
 
+/** Șterge sesiunea salvată (doar dacă e tot a noastră) și golește pagina. */
 function signOut(errorText, infoText = '') {
-  api.clearSession();
+  api.clearSession(session?.token);
+  resetLocal(errorText, infoText);
+}
+
+/** „Ieși”: întâi serverul revocă dispozitivul, apoi pagina uită tokenul, chiar dacă serverul n-a răspuns. */
+async function onLogout() {
+  const token = session?.token;
+  if (!token) return;
+  inboxPoller.stop();
+  requestPoller.stop();
+  setLogoutBusy(true);
+  try {
+    await api.logoutDevice(token);
+    signOut('', LOGGED_OUT);
+  } catch (error) {
+    // 401: tokenul nu mai era valid, deci pe server nu a rămas nimic activ.
+    if (error.status === 401) signOut('', LOGGED_OUT);
+    else signOut(LOGOUT_UNCONFIRMED);
+  } finally {
+    setLogoutBusy(false);
+  }
+}
+
+function setLogoutBusy(busy) {
+  $('logout').disabled = busy;
+  $('logout').textContent = busy ? 'Se iese…' : 'Ieși';
+}
+
+/** Altă filă a ieșit sau a intrat cu alt cod (sau localStorage a fost golit): ieșim și aici. */
+function onStorageChange(event) {
+  if (event.key !== null && event.key !== api.STORAGE_KEY) return;
+  if (session && api.loadSession()?.token !== session.token) resetLocal('', SIGNED_OUT_ELSEWHERE);
+}
+
+function resetLocal(errorText, infoText) {
   session = null;
   inboxSignature = null;
   current = EMPTY_REQUEST;
@@ -230,6 +268,7 @@ async function runAction(action, notice) {
 // ------------------------------------------------------------------ pornire
 
 $('login-form').addEventListener('submit', onLoginSubmit);
-$('logout').addEventListener('click', () => signOut('', LOGGED_OUT));
+$('logout').addEventListener('click', onLogout);
 window.addEventListener('hashchange', route);
+window.addEventListener('storage', onStorageChange);
 route();

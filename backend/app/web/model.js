@@ -62,6 +62,12 @@ export function parseState(raw) {
   return raw.state;
 }
 
+/** `POST /devices/logout`: `{ok: true}`. */
+export function parseOk(raw) {
+  if (raw?.ok !== true) throw new TypeError('ok');
+  return true;
+}
+
 /** `POST /invites/{code}/accept`: doar ce păstrează pagina. */
 export function parseAccept(raw) {
   const member = raw?.member;

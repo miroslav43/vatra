@@ -131,6 +131,8 @@ data class KidOut(
     val guardians: List<PersonRef>,
     val devices: List<KidDeviceOut>,
     @SerialName("tier_advice") val tierAdvice: TierAdviceOut? = null,
+    @SerialName("agent_enabled") val agentEnabled: Boolean = false,
+    @SerialName("unseen_actions") val unseenActions: Int = 0,
 )
 
 @Serializable
@@ -195,6 +197,7 @@ data class ApprovalOut(
     val decision: Decision,
     val topic: KidTopic? = null,
     @SerialName("updated_at") val updatedAt: String,
+    @SerialName("by_agent") val byAgent: Boolean = false,
 )
 
 @Serializable
@@ -204,6 +207,8 @@ data class KidRequestOut(
     val channel: ItemOut? = null,
     val state: KidRequestState,
     @SerialName("created_at") val createdAt: String,
+    /** Pentru copil, când agentul a răspuns pe loc: [state] e APPROVED sau DENIED. */
+    @SerialName("answer_text") val answerText: String? = null,
 )
 
 @Serializable
@@ -345,6 +350,8 @@ data class KidProfileContent(
     val changes: List<ProfileNote>,
     @SerialName("talk_about") val talkAbout: List<ProfileNote>,
     val facts: List<ProfileFact>,
+    val portrait: List<PortraitNote> = emptyList(),
+    val traits: List<TraitNote> = emptyList(),
 )
 
 @Serializable

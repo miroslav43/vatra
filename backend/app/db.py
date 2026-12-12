@@ -326,3 +326,4 @@ from app import db_shield_lists  # noqa: E402,F401
 from app import db_availability  # noqa: E402,F401
 from app import db_connection  # noqa: E402,F401
 from app import db_kids  # noqa: E402,F401  (zona copilului)
+from app import db_agent  # noqa: E402,F401  (agentul familiei)

@@ -16,7 +16,7 @@ from pydantic import Field
 from app.contracts import AcceptResponse, Model, PersonRef
 
 GUARDIAN_CONSENT_VERSION = 1   # textul acordului dat de tutore
-NOTICE_VERSION = 1             # textul informării copilului; o versiune nouă cere din nou „Am înțeles”
+NOTICE_VERSION = 2             # textul informării copilului; o versiune nouă cere din nou „Am înțeles”
 PAIR_CODE_LENGTH = 6
 PAIR_TTL_MINUTES = 10
 PAIR_POLL_SECONDS = 3
@@ -87,6 +87,26 @@ class KidAlertCategory(StrEnum):
     BULLYING = "BULLYING"
     GROOMING = "GROOMING"
     VIOLENCE = "VIOLENCE"
+
+
+class Trait(StrEnum):
+    """Cele șase trăsături, aceleași în profilul părintelui și în cel AI. Alte scale nu există (WP-K1)."""
+
+    CURIOSITY = "CURIOSITY"          # Curiozitate
+    CREATIVITY = "CREATIVITY"        # Creativitate
+    SOCIAL = "SOCIAL"                # Sociabilitate
+    ROUTINE = "ROUTINE"              # Nevoie de rutină
+    PATIENCE = "PATIENCE"            # Răbdare
+    SELF_CONTROL = "SELF_CONTROL"    # Autocontrol la ecran
+
+
+class PortraitKind(StrEnum):
+    ATTRACTS = "ATTRACTS"    # Ce îl atrage
+    LEARNS = "LEARNS"        # Cum învață
+    ROUTINE = "ROUTINE"      # Rutina
+    LIMITS = "LIMITS"        # Cum reacționează la limite
+    MOOD = "MOOD"            # Semne din ultima vreme
+    HELPS = "HELPS"          # Ce ar ajuta
 
 
 class ProfileSource(StrEnum):
@@ -163,6 +183,8 @@ class KidOut(Model):
     guardians: list[PersonRef]
     devices: list[KidDeviceOut]
     tier_advice: TierAdviceOut | None = None
+    agent_enabled: bool = False        # agentul hotărăște singur cazurile clare (WP-K1)
+    unseen_actions: int = 0            # ce a hotărât el și niciun tutore n-a văzut încă
 
 
 class KidsResponse(Model):
@@ -241,6 +263,7 @@ class ApprovalOut(Model):
     decision: Decision
     topic: KidTopic | None = None
     updated_at: datetime
+    by_agent: bool = False             # hotărât de agent, nu de un tutore
 
 
 class KidRequestOut(Model):
@@ -249,6 +272,7 @@ class KidRequestOut(Model):
     channel: ItemOut | None = None
     state: KidRequestState
     created_at: datetime
+    answer_text: str | None = None     # pentru copil, din lista fixă, când agentul a răspuns pe loc
 
 
 class RequestAnswer(Model):
@@ -431,12 +455,29 @@ class ProfileNote(Model):
     facts: list[str] = Field(min_length=1, max_length=6)   # id-uri din `KidProfileContent.facts`
 
 
+class PortraitNote(Model):
+    kind: PortraitKind
+    text: str = Field(min_length=1, max_length=300)
+    facts: list[str] = Field(min_length=1, max_length=6)
+
+
+class TraitNote(Model):
+    """`level` None = „Nu știu încă”: prea puține zile sau nicio cifră care să susțină ceva."""
+
+    trait: Trait
+    level: int | None = Field(default=None, ge=1, le=5)      # 1 = puțin, 5 = mult
+    text: str = Field(default="", max_length=300)
+    facts: list[str] = Field(default_factory=list, max_length=6)
+
+
 class KidProfileContent(Model):
     summary: str = Field(max_length=500)
     interests: list[ProfileNote] = Field(max_length=5)
     changes: list[ProfileNote] = Field(max_length=5)
     talk_about: list[ProfileNote] = Field(max_length=5)
     facts: list[ProfileFact]
+    portrait: list[PortraitNote] = Field(default_factory=list, max_length=6)   # gol la profilurile vechi și RULES
+    traits: list[TraitNote] = Field(default_factory=list, max_length=6)
 
 
 class ChannelSuggestion(Model):

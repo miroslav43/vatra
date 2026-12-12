@@ -2,6 +2,7 @@ package ro.vatra.sensors.call
 
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import okhttp3.OkHttpClient
 import okhttp3.Response
@@ -56,6 +57,7 @@ internal class CallSocket(
 
     private var generation = 0
     private var attempts = 0
+    private var openedAt: Long? = null
 
     /** Firul principal. */
     fun connect() {
@@ -89,13 +91,19 @@ internal class CallSocket(
     private fun onOpened(gen: Int, ws: WebSocket) {
         if (gen != generation || closing) return
         open = true
-        attempts = 0
+        // attempts NU se resetează aici: serverul acceptă întâi și închide abia apoi (4401, 4503),
+        // deci un handshake reușit nu înseamnă o conexiune bună. Se resetează în onDropped,
+        // doar dacă conexiunea a ținut cel puțin STABLE_MS.
+        openedAt = SystemClock.elapsedRealtime()
         ws.send(WsCodec.encode(hello()))
         Log.i(TAG, "Conectat la server")
     }
 
     private fun onDropped(gen: Int, error: Throwable?, httpCode: Int?, closeCode: Int?) {
         if (gen != generation || closing) return
+        val lasted = openedAt?.let { SystemClock.elapsedRealtime() - it } ?: 0L
+        openedAt = null
+        if (lasted >= STABLE_MS) attempts = 0
         open = false
         socket = null
         when {
@@ -103,9 +111,18 @@ internal class CallSocket(
                 Log.i(TAG, "Serverul a încheiat sesiunea")
                 listener.onGaveUp(null)
             }
-            httpCode == HTTP_UNAUTHORIZED || httpCode == HTTP_FORBIDDEN || closeCode == POLICY_VIOLATION -> {
+            httpCode == HTTP_UNAUTHORIZED || httpCode == HTTP_FORBIDDEN ||
+                closeCode == POLICY_VIOLATION || closeCode == CLOSE_UNAUTHORIZED -> {
                 Log.w(TAG, "Serverul a refuzat conexiunea (http=$httpCode, close=$closeCode)")
                 listener.onGaveUp(userMessage(error, httpCode ?: HTTP_UNAUTHORIZED))
+            }
+            closeCode == CLOSE_STT_UNAVAILABLE -> {
+                Log.w(TAG, "Transcrierea nu e disponibilă pe server (close=$closeCode)")
+                listener.onGaveUp(STT_UNAVAILABLE_MESSAGE)
+            }
+            closeCode == CLOSE_SERVER_ERROR -> {
+                Log.w(TAG, "Eroare pe server (close=$closeCode)")
+                listener.onGaveUp(SERVER_ERROR_MESSAGE)
             }
             attempts < MAX_RECONNECTS -> {
                 val delayMs = BASE_DELAY_MS shl attempts
@@ -165,6 +182,15 @@ internal class CallSocket(
         private const val BASE_DELAY_MS = 1_000L
         private const val NORMAL_CLOSURE = 1000
         private const val POLICY_VIOLATION = 1008
+        // codurile serverului (backend/app/api/routes_companion.py)
+        private const val CLOSE_SERVER_ERROR = 1011
+        private const val CLOSE_UNAUTHORIZED = 4401
+        private const val CLOSE_STT_UNAVAILABLE = 4503
+        private const val STABLE_MS = 10_000L
+        private const val STT_UNAVAILABLE_MESSAGE =
+            "Nu pot asculta apelul acum: transcrierea nu merge pe server. Dacă ceva pare ciudat, închide și sună pe cineva cunoscut."
+        private const val SERVER_ERROR_MESSAGE =
+            "Serverul Vatra nu răspunde acum. Dacă ceva pare ciudat, închide și sună pe cineva cunoscut."
         private const val HTTP_BAD_REQUEST = 400
         private const val HTTP_UNAUTHORIZED = 401
         private const val HTTP_FORBIDDEN = 403

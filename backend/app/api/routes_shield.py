@@ -36,6 +36,12 @@ log = logging.getLogger("vatra.shield.api")
 
 SHIELD_SIGNAL_PREFIX = "sig_shield_"
 _ONLY_MINOR = "Doar telefonul unui minor, cu scutul pornit, trimite starea scutului."
+_LISTS_ONLY_MINOR = "Lista scutului se descarcă doar pe telefonul cu scutul (al unui minor)."
+
+
+def _require_minor(member: Member, detail: str) -> None:
+    if not member.is_minor:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail)
 
 
 @router.get("/shield/lists", response_model=ShieldListsResponse)
@@ -44,6 +50,8 @@ def get_lists(
     member: Member = Depends(current_member),
     db: Session = Depends(get_db),
 ) -> ShieldListsResponse:
+    # Verdictele AI vin din domeniile încercate de minori: un adult din familie nu le vede.
+    _require_minor(member, _LISTS_ONLY_MINOR)
     return list_changes(db, since)
 
 
@@ -78,8 +86,7 @@ def report_shield_status(
     member: Member = Depends(current_member),
     db: Session = Depends(get_db),
 ) -> DecisionResponse:
-    if not member.is_minor:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=_ONLY_MINOR)
+    _require_minor(member, _ONLY_MINOR)
     signal = {
         "signal_id": SHIELD_SIGNAL_PREFIX + uuid4().hex,
         "type": SignalType.SHIELD_STATUS.value,

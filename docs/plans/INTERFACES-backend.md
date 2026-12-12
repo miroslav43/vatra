@@ -124,10 +124,10 @@ Toate sub `/v1`, cu `Authorization: Bearer` în afară de `health` și `accept`.
 | `GET /me/consents` | `list[ConsentOut]` | 501 | WP-A2 |
 | `PUT /me/consents` | `ConsentOut` | 501 | WP-A2 |
 | `GET /me/journal` | `list[JournalEntryOut]` | 501 | WP-A2 |
-| `GET /shield/lists?since=N` | `ShieldListsResponse` | 501 | WP-A3 |
-| `POST /shield/classify` | `ClassifyResponse` | 501 | WP-A3 |
-| `POST /shield/appeals` | `AppealResponse` | 501 | WP-A3 |
-| `POST /shield/status` | `DecisionResponse` | 501 | WP-A3 |
+| `GET /shield/lists?since=N` | `ShieldListsResponse` | gata (doar `is_minor`) | WP-A3 |
+| `POST /shield/classify` | `ClassifyResponse` | gata | WP-A3 |
+| `POST /shield/appeals` | `AppealResponse` | gata | WP-A3 |
+| `POST /shield/status` | `DecisionResponse` | gata (doar `is_minor`) | WP-A3 |
 
 Stub-urile au deja dependențele (`current_member`, `get_db`) și corpul validat cu modelul din contract: o cerere fără token primește 401, una cu corp greșit 422, abia apoi 501.
 
@@ -203,6 +203,7 @@ def list_changes(db, since: int) -> ShieldListsResponse
   - `version` = floor(max(`decided_at`)) al rândurilor non-LIST, 0 dacă nu există;
   - `since=0` e instantaneul complet (telefonul își înlocuiește lista dinamică); `since` ∈ [0, 4102444800], altfel 422.
 - **Rutele:**
+  - `lists` cere `is_minor` (altfel 403): verdictele AI vin din domeniile încercate de minori, deci un adult din familie nu le descarcă;
   - `classify` e `async` și închide sesiunea cererii înainte de fetch;
   - `appeals` salvează domeniul (fără `www.`) și motivul, fără membru;
   - `status` cere `is_minor` (altfel 403), construiește `{"signal_id": "sig_shield_<uuid hex>", "type": "SHIELD_STATUS", "subject_id", "active", "created_at"}` și îl trimite prin `gate.submit(db, signal, auto=False)`, apoi face commit și întoarce `DecisionResponse(decision)`.

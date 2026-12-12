@@ -14,24 +14,19 @@ import ro.vatra.core.net.Net
 import java.io.File
 import java.io.IOException
 import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
+import java.time.OffsetDateTime
 
 private const val TAG = "VatraTv"
 
-/** Ultima politică primită, cu ziua ei: televizorul hotărăște singur și fără internet. Doar pe televizor. */
+/** Ultima politică primită: televizorul hotărăște singur și fără internet. Doar pe televizor. */
 class TvStore(context: Context) {
 
     private val prefs = context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
 
     fun policy(): KidPolicy? = prefs.getString(KEY_POLICY, null)?.let { decode(KidPolicy.serializer(), it) }
 
-    /** Ziua (după ora serverului) în care serverul a numărat `minutes_today`. */
-    fun policyDay(): LocalDate? = prefs.getString(KEY_DAY, null)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-
-    fun savePolicy(policy: KidPolicy, day: LocalDate) = prefs.edit {
+    fun savePolicy(policy: KidPolicy) = prefs.edit {
         putString(KEY_POLICY, Net.json.encodeToString(KidPolicy.serializer(), policy))
-        putString(KEY_DAY, day.toString())
     }
 
     /** Întrebarea despre blocarea YouTube-ului obișnuit apare singură o dată; apoi e în „Setări”. */
@@ -44,7 +39,6 @@ class TvStore(context: Context) {
     companion object {
         private const val NAME = "vatra_tv"
         private const val KEY_POLICY = "policy"
-        private const val KEY_DAY = "policy_day"
         private const val KEY_SHIELD_ASKED = "shield_asked"
     }
 }
@@ -70,15 +64,13 @@ class WatchQueue(context: Context) {
         store(events.filterNot { it.eventId in ids })
     }
 
-    /** Secundele de azi care nu sunt încă în `minutes_today`. */
+    /** Secundele care nu sunt încă în `minutes_today`, de la începutul zilei încoace; fără început, toate. */
     @Synchronized
-    fun secondsOn(day: LocalDate): Int = events.sumOf { if (dayOf(it) == day) it.seconds else 0 }
+    fun secondsSince(dayStart: Instant?): Int =
+        events.sumOf { if (dayStart == null || instantOrNull(it.at)?.isBefore(dayStart) != true) it.seconds else 0 }
 
     @Synchronized
     fun clear() = store(emptyList())
-
-    private fun dayOf(event: KidEventIn): LocalDate? =
-        runCatching { Instant.parse(event.at).atZone(ZoneId.systemDefault()).toLocalDate() }.getOrNull()
 
     private fun store(next: List<KidEventIn>) {
         events = next
@@ -104,6 +96,9 @@ class WatchQueue(context: Context) {
         private val LIST = ListSerializer(KidEventIn.serializer())
     }
 }
+
+/** Orele din JSON, cu „Z” sau cu fus (`+02:00`). */
+internal fun instantOrNull(raw: String): Instant? = runCatching { OffsetDateTime.parse(raw).toInstant() }.getOrNull()
 
 /** null pentru o copie stricată sau dintr-o versiune veche. Logul are doar tipul erorii. */
 private fun <T> decode(serializer: KSerializer<T>, raw: String): T? = try {

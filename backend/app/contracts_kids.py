@@ -313,6 +313,7 @@ class KidPolicy(Model):
     notice_seen: bool                  # false: arată informarea; serverul refuză evenimentele (409)
     daily_minutes: int | None
     minutes_today: int                 # pe toate dispozitivele
+    day_start: datetime                # când a început „azi”, în fusul familiei: clientul nu calculează ziua
     has_pin: bool
     paused_until: datetime | None      # „Pauză pentru adulți” pe dispozitivul acesta
     videos: list[ItemOut]              # aprobate, cele mai noi întâi

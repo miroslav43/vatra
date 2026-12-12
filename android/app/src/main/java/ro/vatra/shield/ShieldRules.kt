@@ -11,8 +11,8 @@ import ro.vatra.BuildConfig
 import ro.vatra.core.db.ShieldDomain
 import ro.vatra.core.model.Category
 import ro.vatra.core.model.MINOR_BLOCKED_CATEGORIES
-import ro.vatra.core.net.TrustedClock
 import ro.vatra.core.model.ShieldAction
+import ro.vatra.core.net.TrustedClock
 import java.io.IOException
 import java.util.Locale
 
@@ -92,7 +92,7 @@ object ShieldRules {
 
     /**
      * „Pauză pentru adulți”: până atunci scutul de pe televizor nu blochează și nu clasifică nimic. Se compară cu
-     * ora serverului; cât nu o știm (imediat după repornire), pauza nu se aplică.
+     * ora serverului; cât nu o știm (după o repornire, până răspunde serverul), pauza nu se aplică.
      */
     @Volatile
     private var pausedUntilMs = 0L
@@ -170,7 +170,7 @@ object ShieldRules {
         val suffixes = (start until labels.size - 1).map { labels.subList(it, labels.size).joinToString(".") }
         if (suffixes.isEmpty()) return ShieldDecision.ALLOW_UNKNOWN
         if (BuildConfig.TV) {
-            if (TrustedClock.isAnchored && TrustedClock.nowMs() < pausedUntilMs) return ShieldDecision.ALLOW_UNKNOWN
+            if (pausedUntilMs > 0 && TrustedClock.isExact && TrustedClock.nowMs() < pausedUntilMs) return ShieldDecision.ALLOW_UNKNOWN
             suffixes.firstOrNull { it in YOUTUBE_DOMAINS }?.let {
                 return ShieldDecision(ShieldAction.BLOCK, Category.NONE, listed = true, suspicious = false, matched = it)
             }

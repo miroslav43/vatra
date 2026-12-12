@@ -31,7 +31,7 @@ from app.db import Device
 from app.db_kids import KidDevice, KidRequest
 from app.family import errors
 from app.kids import youtube
-from app.kids.access import KidAccess
+from app.kids.access import KidAccess, day_start, family_zone
 from app.kids.decisions import load_rules
 from app.kids.pause import is_paused
 from app.kids.push import KidPush, notify_guardians
@@ -89,6 +89,7 @@ def build(db: Session, access: KidAccess, device: KidDevice, now: datetime) -> K
         notice_seen=access.notice_seen,
         daily_minutes=settings.daily_minutes,
         minutes_today=minutes_today(db, kid, now),
+        day_start=day_start(now, family_zone(db, kid)),
         has_pin=settings.pin_hash is not None,
         paused_until=device.paused_until if is_paused(device, now) else None,
         videos=[items[target] for target in videos],

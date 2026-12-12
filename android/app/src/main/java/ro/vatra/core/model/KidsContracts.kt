@@ -255,6 +255,8 @@ data class KidPolicy(
     @SerialName("notice_seen") val noticeSeen: Boolean,
     @SerialName("daily_minutes") val dailyMinutes: Int? = null,
     @SerialName("minutes_today") val minutesToday: Int,
+    /** Când a început „azi”, după server. null: o copie locală mai veche. */
+    @SerialName("day_start") val dayStart: String? = null,
     @SerialName("has_pin") val hasPin: Boolean,
     @SerialName("paused_until") val pausedUntil: String? = null,
     val videos: List<ItemOut>,

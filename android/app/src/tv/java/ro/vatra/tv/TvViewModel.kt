@@ -32,8 +32,6 @@ import ro.vatra.ui.theme.UiResult
 import ro.vatra.ui.theme.uiCall
 import java.time.Duration
 import java.time.Instant
-import java.time.LocalDate
-import java.time.OffsetDateTime
 
 enum class TvPhase { LOADING, PAIRING, CONNECTED }
 
@@ -79,14 +77,10 @@ class TvViewModel : ViewModel() {
     /** Tastele telecomenzii cât e deschis playerul; le dă mai departe TvActivity. */
     var playerKeys: ((KeyEvent) -> Boolean)? = null
 
-    private var policyDay: LocalDate? = null
-
-    /** Ultima discuție cu serverul a reușit: minutele de azi le spune el, nu ziua televizorului. */
-    private var confirmed = false
     private var shieldTried = false
 
     /** Ziua și limita la care s-a ajuns: serverul rotunjește minutele, iar „Gata pe azi” nu trebuie să pâlpâie. */
-    private var limitHit by mutableStateOf<Pair<LocalDate, Int?>?>(null)
+    private var limitHit by mutableStateOf<Pair<String?, Int?>?>(null)
     val limitReached: Boolean get() = limitHit != null
 
     private val pages = mutableStateListOf<TvPage>(TvPage.Home)
@@ -96,7 +90,6 @@ class TvViewModel : ViewModel() {
     init {
         viewModelScope.launch {
             policy = store.policy()
-            policyDay = store.policyDay()
             refreshClock()
             phase = if (Session.token().isNullOrBlank()) TvPhase.PAIRING else TvPhase.CONNECTED
             sync()
@@ -153,8 +146,6 @@ class TvViewModel : ViewModel() {
         Session.clear()
         browse.clear()
         policy = null
-        policyDay = null
-        confirmed = false
         pausedUntil = null
         limitHit = null
         help = null
@@ -183,7 +174,6 @@ class TvViewModel : ViewModel() {
                 is UiResult.Ok -> accept(result.value)
                 is UiResult.Error -> if (!handledDisconnect(result)) {
                     offline = true
-                    confirmed = false
                     problem = if (result.httpCode == CONFLICT) {
                         "Zona copilului nu e pornită. Cere-i unui părinte să deschidă „Copiii mei” în Vatra."
                     } else {
@@ -199,10 +189,7 @@ class TvViewModel : ViewModel() {
         offline = false
         problem = null
         policy = next
-        val today = TrustedClock.today()
-        policyDay = today
-        confirmed = true
-        store.savePolicy(next, today)
+        store.savePolicy(next)
         val playing = (page as? TvPage.Player)?.item
         if (playing != null && !KidRules.allowed(next, playing)) {
             back()
@@ -219,8 +206,6 @@ class TvViewModel : ViewModel() {
                 is UiResult.Ok -> {
                     queue.remove(batch)
                     policy = policy?.copy(minutesToday = result.value.minutesToday)
-                    policyDay = TrustedClock.today()
-                    confirmed = true
                     result.value.help?.let(::showHelp)
                 }
                 is UiResult.Error -> {
@@ -256,15 +241,14 @@ class TvViewModel : ViewModel() {
         pausedUntil = until?.takeIf { it > now }
         ShieldRules.pauseUntil(app, pausedUntil?.toEpochMilli() ?: 0)
 
-        // O zi nouă începe când o spune serverul; fără rețea, după ultima oră primită de la el.
-        val day = policyDay?.takeIf { confirmed } ?: TrustedClock.today()
-        val counted = if (policyDay == day) current.minutesToday * 60 else 0
-        usedSeconds = counted + queue.secondsOn(day) + meter.liveSeconds
+        // O zi nouă începe doar când o spune serverul; până atunci rămân minutele ultimei zile știute.
+        val unsent = queue.secondsSince(current.dayStart?.let(::instantOrNull))
+        usedSeconds = current.minutesToday * 60 + unsent + meter.liveSeconds
         val hit = limitHit
         if (KidRules.limitReached(current, usedSeconds)) {
             if (hit == null) goHome()
-            limitHit = day to current.dailyMinutes
-        } else if (hit != null && hit != day to current.dailyMinutes) {
+            limitHit = current.dayStart to current.dailyMinutes
+        } else if (hit != null && hit != current.dayStart to current.dailyMinutes) {
             limitHit = null
         }
     }
@@ -383,8 +367,5 @@ class TvViewModel : ViewModel() {
         private const val RETRY_SECONDS = 5
         private const val MAX_POLL_SECONDS = 60
         private val MAX_PAUSE: Duration = Duration.ofMinutes(120)   // ADULT_PAUSE_MINUTES
-
-        private fun instantOrNull(raw: String): Instant? =
-            runCatching { OffsetDateTime.parse(raw).toInstant() }.getOrNull()
     }
 }

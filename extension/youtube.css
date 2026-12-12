@@ -1,0 +1,61 @@
+/* Cât nu avem decizia, pagina YouTube nu se vede. youtube.js pune atributul data-vatra pe <html>. */
+html:not([data-vatra]) > body {
+  visibility: hidden !important;
+  opacity: 0 !important;
+}
+
+/* Treptele 1–2, pagina unui video aprobat: rămâne playerul, neatins; restul paginii nu se vede. */
+html[data-vatra="player"] > body { visibility: hidden !important; overflow: hidden !important; }
+html[data-vatra="player"] #movie_player { visibility: visible !important; }
+html[data-vatra="player"] :is(#comments, #related, ytd-comments, ytd-miniplayer, ytd-reel-shelf-renderer) {
+  display: none !important;
+}
+/* Acordul pentru cookie-uri al YouTube trebuie să se poată citi și apăsa. */
+html[data-vatra="player"] :is(ytd-consent-bump-v2-lightbox, ytm-consent-bump-v2-renderer),
+html[data-vatra="player"] :is(ytd-consent-bump-v2-lightbox, ytm-consent-bump-v2-renderer) * {
+  visibility: visible !important;
+}
+
+/* Bara noastră stă pe locul antetului YouTube (ascuns), deasupra playerului, nu peste el. */
+#vatra-bar {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 48px;
+  z-index: 2147483646;
+  display: none;
+  align-items: center;
+  padding: 0 12px;
+  background: #8a2a06;
+}
+html[data-vatra="player"] > #vatra-bar { display: flex; }
+html[data-vatra="player"]:has(:fullscreen) > #vatra-bar,
+html[data-vatra="player"]:fullscreen > #vatra-bar { display: none; }
+
+#vatra-bar button, #vatra-note button {
+  font: 600 16px/1.2 system-ui, sans-serif;
+  color: #8a2a06;
+  background: #ffffff;
+  border: 0;
+  border-radius: 10px;
+  padding: 8px 14px;
+  cursor: pointer;
+}
+
+/* Mesajul din locul unui video încorporat pe alt site (playerul e scos, nu acoperit). */
+#vatra-note {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 16px;
+  text-align: center;
+  background: #fff6f1;
+  color: #111111;
+  font: 500 17px/1.4 system-ui, sans-serif;
+}
+#vatra-note button { color: #ffffff; background: #8a2a06; }
+#vatra-note p { margin: 0; }

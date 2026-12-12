@@ -1,0 +1,40 @@
+{
+  "manifest_version": 3,
+  "name": "Vatra: zona copilului",
+  "version": "0.1.0",
+  "description": "YouTube și site-uri pe treapta aleasă de părinte. Copilul știe tot ce se vede.",
+  "minimum_chrome_version": "111",
+  "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "action": { "default_popup": "pages/popup.html", "default_title": "Vatra" },
+  "background": { "service_worker": "service-worker.js" },
+  "permissions": ["storage", "alarms", "tabs", "webNavigation", "declarativeNetRequestWithHostAccess"],
+  "host_permissions": [
+    "http://localhost/*",
+    "https://cluj.solemtrix.ro/*",
+    "*://*.youtube.com/*",
+    "*://*.youtube-nocookie.com/*",
+    "*://youtubei.googleapis.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "*://youtube.com/*", "*://www.youtube.com/*", "*://m.youtube.com/*", "*://music.youtube.com/*",
+        "*://youtube-nocookie.com/*", "*://www.youtube-nocookie.com/*"
+      ],
+      "css": ["youtube.css"],
+      "js": ["rules.js", "youtube-ui.js", "youtube.js"],
+      "run_at": "document_start",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "*://youtube.com/*", "*://www.youtube.com/*", "*://m.youtube.com/*", "*://music.youtube.com/*",
+        "*://youtube-nocookie.com/*", "*://www.youtube-nocookie.com/*"
+      ],
+      "js": ["youtube-page.js"],
+      "run_at": "document_start",
+      "all_frames": true,
+      "world": "MAIN"
+    }
+  ]
+}

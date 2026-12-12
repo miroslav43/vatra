@@ -28,7 +28,7 @@ from app.contracts_kids import (
 from app.db import Member, new_id
 from app.db_kids import KidEvent, KidProfile, KidSettings
 from app.family import errors
-from app.kids import danger, events, tier_advice
+from app.kids import danger, events, theme_notify, tier_advice
 from app.kids.access import KidAccess, family_zone, still_open
 from app.kids.phone.usage import phone_week
 from app.kids.profile_agent import build_content
@@ -38,9 +38,12 @@ from app.kids.profile_facts import (
     habit_facts,
     recent_queries,
     recent_titles,
+    watched_titles,
     week_stats,
+    with_video_themes,
 )
 from app.kids.recommendations import suggest
+from app.kids.title_themes import title_themes
 
 log = logging.getLogger(__name__)
 
@@ -92,10 +95,11 @@ def request_profile(db: Session, kid: Member, settings: KidSettings, now: dateti
     return made
 
 
-def generate(db: Session, kid: Member, settings: KidSettings, now: datetime) -> KidProfile:
+def generate(db: Session, kid: Member, settings: KidSettings, now: datetime, notify: bool = False) -> KidProfile:
     """Cifrele, textul (AI sau reguli), salvarea și, dacă e cazul, o propunere de treaptă. 409 fără date.
 
     Când modelul nu merge, textul din reguli nu ia locul profilului AI din aceeași săptămână: acela rămâne neatins.
+    [notify]: doar profilul făcut de worker anunță tutorii care au cerut-o (`theme_notify`).
     """
     if (settings.notice_version or 0) < NOTICE_VERSION:
         raise errors.conflict(_NOTICE_FIRST)
@@ -104,12 +108,15 @@ def generate(db: Session, kid: Member, settings: KidSettings, now: datetime) -> 
     if not stats.enough:
         raise errors.conflict(_NOT_ENOUGH)
     habits, active_days = habit_facts(db, settings, zone, now, stats.phone.days)
-    facts = facts_out(stats) + habits
     queries = recent_queries(db, kid.id, now)
     titles = recent_titles(db, kid.id, now)
+    watched = watched_titles(db, kid.id, now)
     monday = week_start(db, kid, now)
     last_event = db.scalar(select(func.max(KidEvent.seq)).where(KidEvent.kid_id == kid.id))
     db.commit()   # eliberează conexiunea cât lucrează modelul
+    if watched:
+        stats = with_video_themes(stats, watched, title_themes([item.title for item in watched]))
+    facts = facts_out(stats) + habits
     content, source = build_content(stats, facts, queries, titles, active_days)
     if not still_open(db, KidAccess(kid=kid, settings=settings, caller=kid)):
         raise errors.conflict(_CLOSED)
@@ -132,6 +139,8 @@ def generate(db: Session, kid: Member, settings: KidSettings, now: datetime) -> 
     if row is None:
         raise errors.not_found(_NONE_YET)
     tier_advice.consider(db, settings, zone, now)
+    if notify:
+        theme_notify.notify_if_rising(db, kid.id, stats, now)
     log.info("kids.profile_saved kid_id=%s profile_id=%s source=%s facts=%d", kid.id, row.id, source, len(facts))
     return row
 

@@ -200,6 +200,7 @@ def probe_profile_kept(kid_id: str) -> None:
     with session_scope() as db:
         db.execute(delete(KidProfileCompare).where(KidProfileCompare.kid_id == kid_id))
     with patch.object(compare, "run_agent_sync", silent):
+        # informarea veche, apoi cea de acum (de două ori): versiunea curentă, nu un număr scris de mână
         seen = [refresh(NOTICE_VERSION - 1), refresh(NOTICE_VERSION), refresh(NOTICE_VERSION)]
     check("comparația: după informare, și o singură dată când nu e nimic de spus", seen == [0, 1, 1], seen)
 

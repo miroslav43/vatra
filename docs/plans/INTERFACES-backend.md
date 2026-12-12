@@ -234,11 +234,15 @@ Stub-urile au deja dependențele (`current_member`, `get_db`) și corpul validat
   - `delivery_status` este cea mai avansată dintre livrări, iar `helper_name` este omul de sprijin asignat.
 - `accept`: doar destinatarii cu acces (titularul primește 403). Trece cererea în `ACCEPTED` și anulează `ESCALATE`; pe o cerere deja `ACCEPTED` întoarce tot `ACCEPTED`, pe una `CLOSED` dă 409.
 - `close`: titularul sau un destinatar cu acces; repetat, întoarce tot `CLOSED`.
-- `POST /devices/logout` (corp `{}`): revocă doar dispozitivul curent, cel din spatele tokenului (`revoked_at` = acum, `push_token` = null), apoi întoarce `{ok: true}`. Același token primește apoi 401 (și la un al doilea `logout`); celelalte dispozitive ale membrului rămân valide.
+- `POST /devices/logout` (corp `{}`): revocă doar dispozitivul curent, cel din spatele tokenului (`revoked_at` = acum, `push_token` = null), apoi întoarce `{ok: true}`. Același token primește apoi 401 (și la un al doilea `logout`); celelalte dispozitive ale membrului rămân valide. Pe telefonul unui copil cu zona pornită răspunde 403: de acolo se iese cu `POST /me/kid/logout` și PIN-ul părintelui.
 - `PUT /me/consents`: 422 dacă nu cere nicio schimbare, 404 pentru consimțământul altcuiva, 409 pentru o schimbare pe un consimțământ revocat.
 - Citirea (`/inbox`, `/incidents/{id}`, `accept`, `close`) după `family.access`: un om scos din listă pierde și cererile `HELP_NOW` deja văzute (403); o cerere `HELP_REQUEST` trimisă sub un acord revocat rămâne 403 chiar dacă titularul face apoi un acord nou.
 
-**`accept`**: codul se normalizează la majuscule; 404 dacă nu există, 410 dacă a expirat sau și-a atins `max_uses`. Dacă invitația are `member_id`, dispozitivul nou se leagă de acel membru (invitațiile din seed sunt reutilizabile, deci fiecare accept creează încă un dispozitiv, fără să le revoce pe cele vechi); altfel se creează un membru nou din invitație. `helpers` și `supported` vin din `support_links` active, ordonate după `priority`.
+**`accept`**: codul se normalizează la majuscule; 404 dacă nu există, 410 dacă a expirat sau și-a atins `max_uses`. Dacă invitația are `member_id`, dispozitivul nou se leagă de acel membru (invitațiile din seed sunt reutilizabile, deci fiecare accept creează încă un dispozitiv, fără să le revoce pe cele vechi); altfel se creează un membru nou din invitație. `helpers` și `supported` vin din `support_links` active, ordonate după `priority`. La un membru nou, ceilalți adulți primesc `FAMILY_JOINED`.
+
+**Conturile și „Familia mea”** (`api/routes_account.py`, `routes_family_manage.py`, `routes_kid_account.py`): regulile în `WP-K3-conturi.md`, formele în `contracts_accounts.py` și `contracts_family.py`. Fără token: `POST /account/login`, `POST /account/recover`. Contul meu: `GET|POST /me/account`, `POST /me/account/password`, `POST /me/account/recovery-code`, `GET /me/devices`, `DELETE /me/devices/{id}`. Familia: `GET /families/{id}/invites`, `DELETE /families/{id}/invites/{code}`, `PATCH /me`, `POST /me/leave`, `POST /families/{id}/members/{mid}/adult`, `DELETE /families/{id}/members/{mid}`. Copilul: `PUT /kids/{id}/account`, `POST /kids/{id}/devices/preview`, `POST|DELETE /kids/{id}/guardian-offer`, `POST /me/kid/logout`.
+
+**Erorile 422** au `detail` în română și `fields` cu locul greșelii, fără valoarea trimisă.
 
 ## Seed (00-MASTER §3)
 

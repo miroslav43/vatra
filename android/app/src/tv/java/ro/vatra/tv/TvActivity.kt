@@ -67,9 +67,10 @@ private fun TvRoot(vm: TvViewModel) {
         vm.phase == TvPhase.PAIRING -> PairScreen(vm)
         help != null -> HelpScreen(help, vm::closeHelp)
         policy == null -> LoadingScreen(vm.problem)
+        vm.shield.pinStep -> ShieldPinScreen(vm.shield)
+        vm.shield.asking -> ShieldScreen(vm.shield)
         !vm.noticeRead -> NoticeScreen(vm, policy)
         pausedUntil != null -> PausedScreen(vm, pausedUntil)
-        vm.shieldStep -> ShieldScreen(vm)
         else -> {
             BackHandler(enabled = vm.canGoBack, onBack = vm::back)
             if (vm.limitReached && vm.page != TvPage.Pin) {
@@ -86,7 +87,13 @@ private fun PageContent(vm: TvViewModel, policy: KidPolicy) {
     when (val page = vm.page) {
         TvPage.Home -> HomeScreen(vm, policy)
         TvPage.Search -> SearchScreen(vm, policy)
-        TvPage.Pin -> PinScreen(vm)
+        TvPage.Pin -> PinScreen(
+            title = "Pauză pentru adulți",
+            text = "Scrie PIN-ul părintelui. Două ore, Vatra nu blochează și nu notează nimic pe acest televizor.",
+            note = vm.note,
+            busy = vm.busy,
+            onSubmit = vm::startPause,
+        )
         TvPage.Settings -> SettingsScreen(vm)
         TvPage.Notice -> NoticeScreen(vm, policy, onClose = vm::back)
         is TvPage.Channel -> ChannelScreen(vm, policy, page)

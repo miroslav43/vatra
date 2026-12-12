@@ -29,6 +29,8 @@ data class MemberOut(
     @SerialName("display_name") val displayName: String,
     val role: Role,
     @SerialName("is_minor") val isMinor: Boolean,
+    /** false doar la un copil care nu e pe niciun telefon: nu are cum să fie sunat. */
+    @SerialName("has_phone") val hasPhone: Boolean = true,
 )
 
 @Serializable

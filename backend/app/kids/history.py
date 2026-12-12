@@ -19,6 +19,7 @@ from app.contracts_kids import (
     HistoryResponse,
     ItemOut,
     KidEventKind,
+    SearchTheme,
     TargetKind,
 )
 from app.db import Member
@@ -45,6 +46,7 @@ class _Row:
     query: str | None
     device_id: str | None
     seconds: int = 0
+    theme: SearchTheme | None = None
 
 
 def _target(event: KidEvent) -> tuple[TargetKind, str] | None:
@@ -59,6 +61,13 @@ def _key(event: KidEvent) -> tuple[object, ...]:
     if event.kind == KidEventKind.SEARCH.value:
         return event.kind, event.seq
     return event.kind, _target(event) or event.topic
+
+
+def _theme(event: KidEvent) -> SearchTheme | None:
+    """Tema grea a unei căutări (în `topic`); la WATCH, `topic` e tema aleasă de tutore, nu una grea."""
+    if event.kind != KidEventKind.SEARCH.value or event.topic not in SearchTheme:
+        return None
+    return SearchTheme(event.topic)
 
 
 def _minutes(seconds: int) -> int:
@@ -80,7 +89,7 @@ def history(db: Session, kid: Member, days: int, now: datetime) -> HistoryRespon
         rows = by_day.setdefault(event.at.astimezone(zone).date(), {})
         row = rows.setdefault(
             _key(event),
-            _Row(KidEventKind(event.kind), event.at, _target(event), event.query, event.device_id),
+            _Row(KidEventKind(event.kind), event.at, _target(event), event.query, event.device_id, theme=_theme(event)),
         )
         if row.kind is KidEventKind.WATCH:
             row.seconds += event.seconds
@@ -115,6 +124,7 @@ def _item(
         item=items[row.target] if row.target else None,
         query=row.query,
         device_label=labels.get(row.device_id) if row.device_id else None,
+        theme=row.theme,
     )
 
 

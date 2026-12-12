@@ -45,7 +45,7 @@ import ro.vatra.ui.theme.VatraScreen
 /** Cât se așteaptă un TV sau o extensie care tocmai a primit codul. */
 private const val DEVICES_POLL_MS = 4_000L
 
-enum class KidSection { HOME, DEVICES, APPROVALS, HISTORY, PROFILE, DECISIONS, AGENT, SETTINGS, PHONE }
+enum class KidSection { HOME, DEVICES, ACCOUNT, NOTICE, APPROVALS, HISTORY, PROFILE, DECISIONS, AGENT, SETTINGS, PHONE }
 
 /**
  * Ecranul unui copil: pe prima pagină, ce așteaptă un răspuns (alerte, cereri, propunerea de treaptă); restul
@@ -59,6 +59,7 @@ fun KidScreen(nav: NavController, kidId: String) {
     var error by remember { mutableStateOf<String?>(null) }
     var gone by remember { mutableStateOf(false) }
     var section by rememberSaveable { mutableStateOf(KidSection.HOME) }
+    var heavyHistory by rememberSaveable { mutableStateOf(false) }   // istoricul deschis din profil: doar temele grele
 
     val reload: suspend () -> Unit = {
         var failed: String? = null
@@ -117,13 +118,21 @@ fun KidScreen(nav: NavController, kidId: String) {
             error = error,
             actions = actions,
             onBack = { nav.popBackStack() },
-            onSection = { section = it },
+            onSection = {
+                if (it == KidSection.HISTORY) heavyHistory = false   // de pe prima pagină: tot istoricul
+                section = it
+            },
             phone = phone,
         )
         KidSection.DEVICES -> KidDevicesView(current, reload, back)
+        KidSection.ACCOUNT -> KidAccountView(current, reload, back)
+        KidSection.NOTICE -> KidNoticeView(current, back)
         KidSection.APPROVALS -> KidApprovalsView(current, back)
-        KidSection.HISTORY -> KidHistoryView(current, back)
-        KidSection.PROFILE -> KidProfileView(current, back)
+        KidSection.HISTORY -> KidHistoryView(current, back, heavyOnly = heavyHistory)
+        KidSection.PROFILE -> KidProfileView(current, back, onHeavySearches = {
+            heavyHistory = true
+            section = KidSection.HISTORY
+        })
         KidSection.DECISIONS -> KidDecisionsView(current, reload, back)
         KidSection.AGENT -> KidAgentView(current, reload, onWriteProfile = { section = KidSection.PROFILE }, onBack = back)
         KidSection.SETTINGS -> KidSettingsView(current, reload, onLeave = { nav.popBackStack() }, onBack = back)
@@ -220,6 +229,15 @@ private fun KidMenu(kid: KidOut, phone: KidPhoneOut?, onSection: (KidSection) ->
             { onSection(KidSection.DEVICES) },
             detail = if (devices == 0) "Nimic conectat" else if (devices == 1) "Un dispozitiv conectat" else "$devices dispozitive conectate",
         )
+        RowDivider()
+        MenuRow(
+            "Contul ${RomanianNames.genitive(kid.displayName)}",
+            R.drawable.ic_lock,
+            { onSection(KidSection.ACCOUNT) },
+            detail = kid.accountUsername ?: "Încă nu are cont",
+        )
+        RowDivider()
+        MenuRow("Ce i se spune copilului", R.drawable.ic_info, { onSection(KidSection.NOTICE) })
         RowDivider()
         MenuRow("Setări și tutori", R.drawable.ic_settings, { onSection(KidSection.SETTINGS) }, tint = VatraColors.InkSecondary)
         RowDivider()

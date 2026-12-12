@@ -71,7 +71,8 @@ fun ProposePlanView(onSent: (String) -> Unit, onCancel: () -> Unit) {
             if (error == null) LoadingBlock()
         } else {
             PartnerChoice(
-                candidates = all.filter { it.id != me?.id },
+                // Un copil fără telefon nu poate face planuri cu nimeni.
+                candidates = all.filter { it.id != me?.id && it.hasPhone },
                 selected = partner,
                 onSelect = { chosen ->
                     partner = chosen

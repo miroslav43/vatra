@@ -30,6 +30,8 @@ import ro.vatra.ui.family.rememberPersonCaller
 import ro.vatra.ui.kids.KidsAvailability
 import ro.vatra.ui.kids.KidsHomeButton
 import ro.vatra.ui.plans.PlansHomeCard
+import ro.vatra.ui.settings.AccountReminderCard
+import ro.vatra.ui.settings.rememberNeedsAccount
 import ro.vatra.ui.theme.EmptyState
 import ro.vatra.ui.theme.GroupedList
 import ro.vatra.ui.theme.LoadingBlock
@@ -107,6 +109,7 @@ private fun ParentHome(nav: NavController, items: List<InboxItem>?, error: Strin
         (loadFamily() as? UiResult.Ok)?.let { family = it.value }
     }
     val kidsAvailable by KidsAvailability.available.collectAsStateWithLifecycle()
+    val needsAccount = rememberNeedsAccount()
 
     val caller = rememberPersonCaller()
     ParentHomeContent(
@@ -120,6 +123,8 @@ private fun ParentHome(nav: NavController, items: List<InboxItem>?, error: Strin
             onProposePlan = { nav.navigate(Routes.proposePlan) },
         ),
         notices = {
+            // Cine a intrat înainte de conturi nu e dat afară: primește cardul până își face cont.
+            if (needsAccount) AccountReminderCard(onOpen = { nav.navigate(Routes.account) })
             // „Maria ar vrea să vorbiți” și rezumatele săptămânale: sub cereri, fiindcă nu sunt urgente.
             FamilySignalList(
                 items.orEmpty().filter { it.kind in FAMILY_SIGNAL_KINDS },
@@ -138,7 +143,8 @@ private fun ParentHome(nav: NavController, items: List<InboxItem>?, error: Strin
             member = member,
             detail = if (current != null) memberDetail(member, current, items.orEmpty()) else "",
             onDismiss = { selected = null },
-            onCall = { selected = null; caller.call(person) },
+            // Un copil fără telefon nu are cum să fie sunat.
+            onCall = if (member.hasPhone) ({ selected = null; caller.call(person) }) else null,
             onChangePhone = { selected = null; changePhone = person },
             onProposePlan = { selected = null; nav.navigate(Routes.proposePlan) },
             onKidZone = if (kidsAvailable == true) ({ selected = null; nav.navigate(Routes.kids) }) else null,

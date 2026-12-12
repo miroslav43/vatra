@@ -72,6 +72,8 @@ fun LimitScreen(vm: TvViewModel, policy: KidPolicy) {
             if (policy.hasPin) {
                 TvButton("Pauză pentru adulți", { vm.open(TvPage.Pin) }, Modifier.focusRequester(first))
             }
+            // Fără PIN, „Ajutor” e singurul buton: el ține focusul.
+            TvButton("Ajutor", vm::openHelp, if (policy.hasPin) Modifier else Modifier.focusRequester(first))
         }
         TvNote(vm.note)
     }
@@ -82,7 +84,10 @@ fun LimitScreen(vm: TvViewModel, policy: KidPolicy) {
 fun PausedScreen(vm: TvViewModel, until: Instant) {
     TvReadScreen(
         title = "Pauză pentru adulți până la ${TvTexts.hour(until)}",
-        buttons = { first -> TvButton("Oprește pauza", vm::endPause, first, primary = true) },
+        buttons = { first ->
+            TvButton("Oprește pauza", vm::endPause, first, primary = true)
+            TvButton("Ajutor", vm::openHelp)
+        },
     ) {
         Text(
             "YouTube-ul obișnuit merge pe acest televizor, iar Vatra nu notează nimic. Apasă „Acasă” pe telecomandă " +
@@ -98,14 +103,23 @@ fun PausedScreen(vm: TvViewModel, until: Instant) {
     }
 }
 
-/** PIN-ul se scrie cu săgețile, pe tastele de pe ecran, sau cu cifrele telecomenzii, dacă le are. */
+/**
+ * PIN-ul se scrie cu săgețile, pe tastele de pe ecran, sau cu cifrele telecomenzii, dacă le are. Același ecran
+ * merge pentru pauză și pentru „Nu acum” de la scut: [onSubmit] primește PIN-ul și ce să facă la un PIN greșit.
+ */
 @Composable
-fun PinScreen(vm: TvViewModel) {
+fun PinScreen(
+    title: String,
+    text: String,
+    note: String?,
+    busy: Boolean,
+    onSubmit: (pin: String, onWrong: () -> Unit) -> Unit,
+) {
     var pin by remember { mutableStateOf("") }
     val first = remember { FocusRequester() }
     FocusOnStart(first)
-    val add: (Char) -> Unit = { digit -> if (pin.length < PIN_MAX && !vm.busy) pin += digit }
-    val submit = { if (pin.length >= PIN_MIN) vm.startPause(pin, onWrong = { pin = "" }) }
+    val add: (Char) -> Unit = { digit -> if (pin.length < PIN_MAX && !busy) pin += digit }
+    val submit = { if (pin.length >= PIN_MIN) onSubmit(pin, { pin = "" }) }
     Row(
         modifier = Modifier
             .fillMaxSize()
@@ -119,17 +133,14 @@ fun PinScreen(vm: TvViewModel) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TvDimens.Gap)) {
-            Text("Pauză pentru adulți", style = MaterialTheme.typography.headlineLarge)
-            Text(
-                "Scrie PIN-ul părintelui. Două ore, Vatra nu blochează și nu notează nimic pe acest televizor.",
-                style = MaterialTheme.typography.bodyLarge,
-            )
+            Text(title, style = MaterialTheme.typography.headlineLarge)
+            Text(text, style = MaterialTheme.typography.bodyLarge)
             Text(
                 if (pin.isEmpty()) "PIN din 4–8 cifre" else "●".repeat(pin.length),
                 style = MaterialTheme.typography.headlineLarge,
                 color = if (pin.isEmpty()) TvColors.TextSoft else TvColors.Text,
             )
-            TvNote(vm.note)
+            TvNote(note)
         }
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             listOf("123", "456", "789").forEachIndexed { index, row ->

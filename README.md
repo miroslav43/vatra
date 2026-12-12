@@ -48,6 +48,8 @@ Ce nu poate: nu vede ce scrie copilul, pozele, conversația deja deschisă pe ec
 - **Agentul Legătură:** când cineva n-a mai avut de mult un contact cu familia în aplicație, îi propune lui (și numai lui) să sune pe cineva treaz acum; „Anunță-l că vrei să vorbiți” trimite prin poartă semnalul `PROPOSAL`, fără conținut. Modelul alege doar dintre candidații dați de reguli; rezerva e o regulă.
 - **Rezumatul săptămânal (`ALL_GOOD`):** cu acordul omului, telefonul trimite o dată pe săptămână doar patru numere (zile, mesaje verificate, avertizări, cereri de ajutor) celor aleși; niciodată despre un minor.
 - **Verificarea mesajelor doar pe telefon:** cu setarea pornită, textul nu pleacă deloc; telefonul aplică exact regulile serverului, exportate în `assets/rules/rules.json` (`python -m scripts.export_rules --check`). Aceleași reguli sunt rezerva fără rețea.
+- **Căutarea sigură impusă:** scutul de pe telefon și TV răspunde la Google cu `forcesafesearch.google.com` și la YouTube cu „Modul restricționat” (strict la treptele 1–2, moderat altfel), în orice browser sau aplicație; DNS-ul de familie face la fel pentru Google, iar extensia pune parametrul sigur pe Google, Bing, DuckDuckGo, Yahoo și Brave. Nu se aplică în „Pauză pentru adulți”.
+- **Temele grele din profilul copilului:** căutările (și, cu `KIDS_TITLE_ANALYSIS`, video-urile) se numără pe violență, arme, extremism, droguri, pariuri și sex; istoricul arată tema lângă fiecare căutare, iar tutorele poate cere o notificare săptămânală când o temă crește mult (oprită implicit). Intenția de a se alătura unei grupări extremiste dă alertă imediată.
 - **DNS de familie:** minorul își face o adresă DNS-over-HTTPS pentru laptop („Scutul și pe laptop”), cu aceleași liste și verdicte ca scutul de pe telefon; serverul nu păstrează nimic despre cereri.
 - **Pagina web pentru omul de sprijin** (mai jos), cu planurile, propunerile, rezumatele și „Când pot fi anunțat”.
 
@@ -99,6 +101,7 @@ curl -s localhost:8000/v1/health     # {"status":"ok"}
 docker compose exec api python -m seed.seed --reset      # familia Pop, codurile MARIA1 / ANDREI1 / IOANA1
 docker compose exec api python -m seed.gate_probe        # poarta respinge semnalele greșite
 docker compose exec api python -m eval.run_scenarios     # măsurile pe scenariile de demo
+docker compose exec api python -m eval.run_kid_searches  # filtrul de pericol pe căutările de copil (--verbose)
 docker compose exec api python -m scripts.metrics        # timpul de răspuns al omului de sprijin, contestațiile
 docker compose exec worker python -m app.shield.onjn_sync --once   # lista ONJN acum (altfel la 24 h)
 docker compose exec api python -m scripts.fake_call --url ws://localhost:8000/v1/companion/call --token <token Maria> --scenario bank_fraud
@@ -129,6 +132,8 @@ cd android
 adb reverse tcp:8000 tcp:8000 && ./gradlew installPhoneDebug
 ./gradlew assemblePhoneDebug assembleTvDebug -Pvatra.baseUrl=https://cluj.solemtrix.ro   # telefonul și televizorul, spre VM
 ```
+
+Instalarea pentru părinți: [pe televizor](docs/INSTALARE-TV.md) și [în Chrome sau Edge](extension/README.md).
 
 `app/google-services.json` (Firebase) nu e în repo: fără el aplicația merge, iar inbox-ul se reîmprospătează cât e deschis. Detaliile sunt în [`docs/plans/INTERFACES-android.md`](docs/plans/INTERFACES-android.md).
 

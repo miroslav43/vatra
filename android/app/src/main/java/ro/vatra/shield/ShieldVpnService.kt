@@ -50,6 +50,10 @@ class ShieldVpnService : VpnService() {
     @Volatile
     private var session: TunnelSession? = null
 
+    /** Citit de tunel la fiecare întrebare: o valoare simplă, schimbată din [KidZone.observe]. */
+    @Volatile
+    private var strictYoutube = false
+
     /** Tot ce ține de un tunel pornit; se oprește dintr-o bucată. [appGate]: doar pe telefon (WP-K2). */
     private class TunnelSession(val tunnel: DnsTunnel, val scope: CoroutineScope, val appGate: AppGate?)
 
@@ -134,6 +138,7 @@ class ShieldVpnService : VpnService() {
             scope = workScope,
             onBlocked = { domain, category -> workScope.launch { reportBlock(domain, category) } },
             onSuspicious = classifier::maybeClassify,
+            strictYoutube = { strictYoutube },
         )
         // Serviciul acesta rulează mereu, deci tot el oprește și jocurile. AppGate pornește singur doar la un copil.
         val appGate = if (BuildConfig.TV) null else AppGate(applicationContext)
@@ -142,6 +147,9 @@ class ShieldVpnService : VpnService() {
         appGate?.start()
         workScope.launch {
             VatraDb.get(applicationContext).shieldDomains().observeAll().collect { ShieldRules.setDynamic(it) }
+        }
+        workScope.launch {
+            KidZone.observe(applicationContext).collect { strictYoutube = it != null && it.tier <= STRICT_YOUTUBE_MAX_TIER }
         }
         ShieldController.setLastError(null)
         ShieldController.setRunning(true)
@@ -246,6 +254,8 @@ class ShieldVpnService : VpnService() {
 
     companion object {
         private const val TAG = "VatraShield"
+        /** Până la treapta asta inclusiv, YouTube primește „Modul restricționat” strict; peste ea, cel moderat. */
+        private const val STRICT_YOUTUBE_MAX_TIER = 2
         const val ACTION_START = "ro.vatra.shield.START"
         const val ACTION_STOP = "ro.vatra.shield.STOP"
 

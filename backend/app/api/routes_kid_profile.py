@@ -1,6 +1,7 @@
 """Zona copilului: profilul săptămânal și propunerea de treaptă.
 
-Tutorele: `/kids/{kid_id}/profile` și `/kids/{kid_id}/tier-advice/{advice_id}/answer`. Copilul:
+Tutorele: `/kids/{kid_id}/profile`, `/kids/{kid_id}/tier-advice/{advice_id}/answer` și notificarea lui săptămânală
+`/kids/{kid_id}/theme-notify`. Copilul:
 `/me/kid/profile`. Regulile sunt în `kids/profile_store.py` și `kids/advice_store.py`.
 """
 
@@ -14,10 +15,10 @@ from sqlalchemy.orm import Session
 
 from app.api import EmptyRequest
 from app.contracts import OkResponse
-from app.contracts_kids import KidProfileOut, MyProfileResponse, ProfileReply, TierAdviceAnswer
+from app.contracts_kids import KidProfileOut, MyProfileResponse, ProfileReply, ThemeNotify, TierAdviceAnswer
 from app.db import get_db, utcnow
 from app.family.errors import FamilyError
-from app.kids import advice_store, profile_store
+from app.kids import advice_store, profile_store, theme_notify
 from app.kids.access import KidAccess, guardian_access, kid_access
 from app.kids.agent import compare
 
@@ -89,3 +90,17 @@ def reply_to_profile(
     """Doar la treapta 3 (403 altfel); părintele vede răspunsul lângă profil."""
     _run(db, lambda: profile_store.save_reply(db, access.settings, body.text, utcnow()))
     return OkResponse()
+
+
+@router.get("/kids/{kid_id}/theme-notify", response_model=ThemeNotify)
+def get_theme_notify(access: KidAccess = Depends(guardian_access), db: Session = Depends(get_db)) -> ThemeNotify:
+    """Notificarea săptămânală a tutorelui care întreabă (temele grele cresc mult); oprită implicit."""
+    return ThemeNotify(on=theme_notify.is_on(db, access))
+
+
+@router.put("/kids/{kid_id}/theme-notify", response_model=ThemeNotify)
+def put_theme_notify(
+    body: ThemeNotify, access: KidAccess = Depends(guardian_access), db: Session = Depends(get_db)
+) -> ThemeNotify:
+    _run(db, lambda: theme_notify.set_on(db, access, body.on, utcnow()))
+    return ThemeNotify(on=body.on)

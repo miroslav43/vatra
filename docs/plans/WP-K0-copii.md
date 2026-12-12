@@ -10,7 +10,8 @@ Contractul: `backend/app/contracts_kids.py` (modelele, cu ruta în docstring), `
 (tabelele), `android/.../core/model/KidsContracts.kt` și `core/net/KidsApi.kt` (oglinda și toate rutele).
 
 AI-ul poate hotărî singur cazurile clare, în limitele puse de părinte: `WP-K1-agent.md`. Aplicațiile, minutele și
-mesajele de pe telefonul copilului: `WP-K2-telefon.md`.
+mesajele de pe telefonul copilului: `WP-K2-telefon.md`. Contul copilului, telefonul lui și al doilea tutore:
+`WP-K3-conturi.md`.
 
 ## Treptele
 
@@ -35,8 +36,8 @@ serverului, nu din ceasul aparatului, pe care copilul îl poate muta.
 
 1. **Tutorii, nu rolul.** Accesul îl dă `kid_guardians`. Alt adult din familie: 403. Alt copil/familie: 404.
    Primul tutore: cel mai vechi ADULT al familiei (cel care a creat-o) preia un minor existent, sau orice
-   ADULT adaugă un copil nou fără telefon. Apoi doar un tutore adaugă alt tutore. Ultimul tutore nu se poate
-   scoate (409): șterge zona copilului.
+   ADULT adaugă un copil nou. Apoi doar un tutore propune alt tutore, care citește acordul și acceptă singur.
+   Ultimul tutore nu se poate scoate (409): șterge zona copilului.
 2. **Informarea întâi.** `POST /me/kid/events`, `/search`, `/requests`, `/messages` și `PUT /me/kid/phone` → 409 până la
    `notice`. Textele sunt aceleași pe telefon, pe TV (`core/KidNotice.kt`) și în extensie (`pages/notice.js`). O
    schimbare de sens cere un `NOTICE_VERSION` nou, iar copilul o citește din nou.
@@ -44,7 +45,8 @@ serverului, nu din ceasul aparatului, pe care copilul îl poate muta.
    - caută o linie de ajutor (116 111, Telefonul Copilului, „cu cine pot vorbi”) → nu se salvează nimic;
    - abuz în familie → copilul vede 116 111 și 112, **nu se salvează nimic și nu află niciun tutore**,
      `guardian_told=false`; nici în log nu apare categoria;
-   - ceva grav (`KidAlertCategory`) → copilul vede ajutorul, tutorele primește categoria și ora, textul
+   - ceva grav (`KidAlertCategory`, inclusiv EXTREMISM: vrea să se alăture unei grupări sau să facă un atentat,
+     nu curiozitatea) → copilul vede ajutorul, tutorele primește categoria și ora, textul
      căutării nu se salvează, `guardian_told=true`;
    - la îndoială între abuz și altceva grav → se tratează ca abuz. Îndoială înseamnă: o rudă sau „acasă” într-o
      căutare gravă, ori „sunt bătută” fără să spună de cine (bullying doar când cel care lovește e un copil: „colegii mă bat”);
@@ -56,12 +58,24 @@ serverului, nu din ceasul aparatului, pe care copilul îl poate muta.
    - restul → istoric, cu text doar dacă modelul a apucat să verifice căutarea. Model oprit, timeout sau eroare:
      în istoric rămâne „O căutare”, fără text, ca o căutare despre abuz nerecunoscută de reguli să nu ajungă la
      tutore. Cu `LLM_ENABLED=false` părintele nu vede deci textul niciunei căutări.
+   - o căutare care trece are și o **temă grea**, dacă e cazul (`SearchTheme`: violență, arme, terorism și
+     extremism, droguri, pariuri, sex): o dă modelul, regulile din `danger_rules.THEMES` sunt pragul minim, iar
+     jocurile, temele de școală și istoria nu se numără. Tema stă în `kid_events.topic` al rândului SEARCH și
+     ajunge la tutore doar ca număr în profil, nu ca alertă. Ca textul, doar pentru căutările verificate de model.
+   - căutările vin de pe YouTube (TV, extensie) și, în extensie, de pe Google, Bing, DuckDuckGo, Yahoo, Ecosia,
+     Brave, Yandex și Startpage (`SEARCH_ENGINES` din `extension/background/sites.js`). Mesajele nu se citesc.
 4. **Fără diagnostice, scoruri sau note** în profil. Fiecare observație trimite la cifrele din care vine. Singura
    excepție: cele șase trăsături pe o scală puțin–mult din `WP-K1-agent.md`, care nu sunt note.
+   Temele grele apar ca cifre („Căutări despre violență: 7, față de 2”) și, pentru cele din ultimele 7 zile,
+   cu o idee de discuție fixă, pusă de cod și când modelul nu o pune. Notificarea „Profilul săptămânii are ceva de
+   discutat” e oprită implicit și o pornește fiecare tutore pentru el (`kid_theme_notify`): pleacă doar din profilul
+   făcut de worker, cel mult o dată la 7 zile pe tutore, când o temă grea cel puțin se dublează (3 căutări, 15
+   minute de video), după orele de liniște.
 5. **YouTube:** fără elemente peste player, fără blocarea reclamelor, cu `Referer` corect. Nu spunem că un
    video e „sigur” și nu-i deducem categoria; tema o alege părintele. Agentul spune doar dacă se potrivește unui copil. Datele din API: cel mult 30 de zile.
    `made_for_kids` True sau necunoscut → în istoric doar minutele și tema, fără video. Titlurile nu intră în
-   analiza AI cât `KIDS_TITLE_ANALYSIS=false`.
+   analiza AI cât `KIDS_TITLE_ANALYSIS=false`. Cu el pornit, titlurile săptămânii dau și minutele pe teme grele din
+   profil („Video-uri despre violență: 40 de minute”, `kids/title_themes.py`): modelul, cu regulile ca prag minim.
 6. **Logurile** au doar id-uri interne, numere și durate. Niciodată titluri, căutări, domenii, ID-uri YouTube,
    aplicații, pachete, expeditori, mesaje, coduri sau categoria unei alerte.
    Răspunsul copilului la profil trece prin același filtru și ajunge la tutore doar dacă modelul l-a
@@ -78,11 +92,14 @@ Dispozitivul: `POST /pair/start` → arată codul de 6 caractere și întreabă 
 Părintele scrie codul în „Copiii mei” → `POST /kids/{id}/devices`. Următorul `poll` creează dispozitivul și
 întoarce `READY` cu `session` (forma `AcceptResponse`), o singură dată. Codul ține 10 minute.
 
+A doua cale, și singura pentru telefonul copilului: contul lui, `POST /account/login` (`WP-K3-conturi.md`). Tutorii sunt
+anunțați la fiecare dispozitiv nou.
+
 ## Cum se lucrează
 
 - Repo-ul de lucru e `~/vatra-copii`. **`/srv/apps/vatra/vatra` și containerele `vatra-*` fără `-dev` sunt
   Vatra live: nu se ating.** Fără push și fără deploy.
 - Server de dezvoltare: proiectul Docker `vatra-dev`, `http://localhost:9340`, `LLM_ENABLED=false`.
-- Fără teste automate (decizia echipei): verificare de mână și prin probe rulabile, ca `seed.gate_probe`.
+- Fără teste automate (decizia echipei): verificare de mână și prin probe rulabile, ca `seed.kids_probe` și `seed.family_probe`.
 - Comentariile, docstring-urile și textele sunt în română, cu diacritice, în stilul fișierelor vecine.
   Fișiere sub 400 de linii. Textele pentru copil: scurte, calde, fără amenințări.

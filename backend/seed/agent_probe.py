@@ -24,9 +24,10 @@ from sqlalchemy import delete, update
 from app.contracts_kids import TargetKind
 from app.db import Member, session_scope, utcnow
 from app.db_agent import KidAgentAction, KidAgentSettings
-from app.db_kids import KidTierAdvice, YoutubeItem
+from app.db_kids import KidRequest, KidTierAdvice, YoutubeItem
 from app.kids import youtube
 from app.kids.agent import daily, limits
+from app.kids.asks import ASK_AGAIN_AFTER
 from app.kids.youtube_api import YtData
 from app.main import app
 from seed import kids_probe
@@ -94,10 +95,24 @@ def probe_start(parent: Caller, other: Caller, stranger: Caller, device: Caller,
     check("copilul însuși", seen == [FORBIDDEN] * 3, seen)
 
 
+def a_day_later(kid_id: str) -> None:
+    """Mută răspunsurile de până acum cu peste 24 h în urmă."""
+    with session_scope() as db:
+        db.execute(
+            update(KidRequest)
+            .where(KidRequest.kid_id == kid_id, KidRequest.answered_at.is_not(None))
+            .values(answered_at=KidRequest.answered_at - ASK_AGAIN_AFTER - timedelta(minutes=1))
+        )
+
+
 def probe_answers(parent: Caller, device: Caller, kid_id: str) -> None:
     quiet = len(pushes(kid_id))
+    again = ask(device, GOOD)
+    silent = len(pushes(kid_id)) == quiet
+    check("un om a refuzat azi → același „nu”, fără agent", again["state"] == "DENIED" and silent, again["state"])
+    a_day_later(kid_id)
     human = ask(device, GOOD)
-    check("un om a refuzat deja → tot la părinte", human["state"] == "OPEN", human["state"])
+    check("un om a refuzat mai demult → tot la părinte", human["state"] == "OPEN", human["state"])
     good, bad = ask(device, RACE), ask(device, BAD)
     check("caz clar bun → aprobat pe loc", good["state"] == "APPROVED" and bool(good["answer_text"]), good["state"])
     check("caz clar rău → refuzat pe loc", bad["state"] == "DENIED" and bool(bad["answer_text"]), bad["state"])

@@ -1,5 +1,8 @@
 package ro.vatra.capturi
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
@@ -41,11 +44,15 @@ class Trasee {
 
     private var scenario: ActivityScenario<MainActivity>? = null
 
-    private fun start(member: MemberOut?, helpers: List<PersonRef> = emptyList()) {
+    private fun start(member: MemberOut?, helpers: List<PersonRef> = emptyList(), accountPending: Boolean = false) {
         scenario?.close()
         runBlocking {
             Session.clear()
-            if (member != null) Session.save(AcceptResponse("token-de-proba", member, FamilyOut("f-pop", "Familia Pop"), helpers, emptyList()))
+            if (member != null) {
+                val family = FamilyOut("f-pop", "Familia Pop")
+                val accept = AcceptResponse("token-de-proba", member, family, helpers, emptyList())
+                Session.save(accept, accountPending)
+            }
         }
         // Același intent ca MainActivity.cleanIntent(): altfel ActivityScenario nu mai recunoaște activitatea și așteaptă degeaba.
         val app = ApplicationProvider.getApplicationContext<Context>()
@@ -54,6 +61,10 @@ class Trasee {
 
     private fun waitFor(text: String) = compose.waitUntil(10_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
     private fun click(text: String) = compose.onNodeWithText(text).performClick()
+
+    /** O filă din bara de jos: titlul mare al ecranului poate avea același text („Acasă”, „Scut”). */
+    private fun tab(text: String) =
+        compose.onNode(hasText(text) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
 
     /** În aplicație îl pornește manifestul (androidx.startup); aici nu rulează. */
     @Before fun workManager() {
@@ -66,6 +77,7 @@ class Trasee {
     /** Toate într-un singur test: DataStore e un singleton și nu suportă o a doua pornire a aplicației în același proces. */
     @Test fun toateRolurile() {
         faraSesiune()
+        contRamasLaMijloc()
         parintele()
         copilul()
         bunica()
@@ -74,14 +86,28 @@ class Trasee {
     private fun faraSesiune() {
         start(null)
         waitFor("Bine ai venit în Vatra")
+        // „Am cont”: numele și parola; „Am uitat parola” duce la codul de recuperare; fără ele, „Intră” nu se apasă.
+        compose.onNodeWithText("Am cont").performScrollTo().performClick()
+        waitFor("Intru în cont")
+        compose.onNodeWithText("Intră").assertIsNotEnabled()
+        click("Am uitat parola"); waitFor("Schimbă parola și intră")
+        click("Înapoi la intrare"); waitFor("Intru în cont")
+        click("Înapoi"); waitFor("Bine ai venit în Vatra")
         compose.onNodeWithText("Am un cod de invitație").performScrollTo().performClick()
         waitFor("Codul de invitație")
         compose.onNodeWithText("Intră în familie").assertIsNotEnabled()
     }
 
+    /** Aplicația s-a închis înainte de cont: la pornire pasul se reia (fără server: „Încearcă din nou”). */
+    private fun contRamasLaMijloc() {
+        start(Pop.ioana, accountPending = true)
+        waitFor("Încearcă din nou")
+        compose.onNodeWithText("Contul tău").assertIsDisplayed()
+    }
+
     private fun parintele() {
         start(Pop.ioana)
-        waitFor("Bună, Ioana")
+        waitFor("Ce poți face")
         click("Setări"); waitFor("Confidențialitate")
         click("Jurnal"); waitFor("Înapoi")
         click("Înapoi"); waitFor("Confidențialitate")
@@ -89,8 +115,10 @@ class Trasee {
         click("Înapoi"); waitFor("Confidențialitate")
         click("Ore de liniște"); waitFor("Înapoi")
         click("Înapoi"); waitFor("Confidențialitate")
+        click("Contul meu"); waitFor("Încearcă din nou")
+        click("Înapoi"); waitFor("Confidențialitate")
         click("Planuri"); waitFor("Planurile noastre")
-        click("Acasă"); waitFor("Bună, Ioana")
+        tab("Acasă"); waitFor("Ce poți face")
         compose.onNodeWithText("Verifică un mesaj").performScrollTo().performClick()
         waitFor("Alege o captură de ecran")
         compose.onNode(hasText("Lipește mesajul aici")).performTextInput("Mama, mi-am schimbat numărul, trimite bani")
@@ -106,12 +134,14 @@ class Trasee {
 
     private fun copilul() {
         start(Pop.andrei)
-        waitFor("Bună, Andrei")
-        click("Familia"); waitFor("Familia mea")
+        waitFor("Verifică un mesaj")
+        tab("Familia"); waitFor("Familia mea")
         click("Setări"); waitFor("Scutul și pe laptop")
         click("Scutul și pe laptop"); waitFor("Înapoi")
         click("Înapoi"); waitFor("Scutul și pe laptop")
-        click("Scut"); waitFor("Bună, Andrei")
+        click("Contul meu"); waitFor("Încearcă din nou")
+        click("Înapoi"); waitFor("Scutul și pe laptop")
+        tab("Scut"); waitFor("Verifică un mesaj")
     }
 
     private fun bunica() {

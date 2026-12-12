@@ -60,6 +60,8 @@ object DnsPacket {
     private const val MAX_LABEL = 63
     private const val MAX_NAME = 253
     private const val TYPE_OPT = 41
+    private const val CLASS_IN = 1
+    private const val NAME_POINTER = 0xC00C      // numele din întrebare, de la poziția 12
 
     private const val FLAG_QR = 0x8000
     private const val FLAG_OPCODE = 0x7800
@@ -113,6 +115,37 @@ object DnsPacket {
 
     /** Răspunsul când serverul DNS real nu a răspuns: aplicația află imediat, nu după 5 secunde. */
     fun servfail(query: DnsQuery): ByteArray = wrapResponse(query, errorMessage(query, RCODE_SERVFAIL))
+
+    /**
+     * Răspunsul cu adresa căutării sigure ([SafeSearch]): A sau AAAA după întrebare, cu TTL [ttlSeconds]; la alt tip
+     * (HTTPS, MX…) răspunsul e gol, fără eroare, ca aplicația să rămână la adresele A/AAAA.
+     */
+    fun safeAnswer(query: DnsQuery, addresses: SafeSearch.Addresses, ttlSeconds: Long): ByteArray {
+        val questionBytes = query.questionEnd - DNS_HEADER
+        val rdata = when (query.type) {
+            TYPE_A -> addresses.ipv4
+            TYPE_AAAA -> addresses.ipv6
+            else -> null
+        }
+        val answerBytes = if (rdata != null) 12 + rdata.size else 0
+        val out = ByteArray(DNS_HEADER + questionBytes + answerBytes)
+        putU16(out, 0, query.id)
+        putU16(out, 2, FLAG_QR or (query.flags and FLAG_RD_CD) or FLAG_RA)
+        putU16(out, 4, 1)
+        putU16(out, 6, if (rdata != null) 1 else 0)
+        query.message.copyInto(out, DNS_HEADER, DNS_HEADER, query.questionEnd)
+        if (rdata != null) {
+            var pos = DNS_HEADER + questionBytes
+            putU16(out, pos, NAME_POINTER)
+            putU16(out, pos + 2, query.type)
+            putU16(out, pos + 4, CLASS_IN)
+            putU32(out, pos + 6, ttlSeconds)
+            putU16(out, pos + 10, rdata.size)
+            pos += 12
+            rdata.copyInto(out, pos)
+        }
+        return wrapResponse(query, out)
+    }
 
     /** true dacă [response] (primii [length] octeți) este răspunsul la [query]: același id și QR=1. */
     fun isResponseTo(query: DnsQuery, response: ByteArray, length: Int): Boolean =

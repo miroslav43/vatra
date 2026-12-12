@@ -61,19 +61,24 @@ import ro.vatra.ui.theme.uiCall
 private const val TAG = "VatraInvite"
 private const val HTTP_FORBIDDEN = 403
 
-/** Rolurile care se pot invita, cu explicația pe înțeles. */
+/** Rolurile care se pot invita, cu explicația pe înțeles. Un copil nu se invită: se adaugă din „Copiii mei”. */
 private val INVITE_ROLES: List<Choice<Role>> = listOf(
     Choice(Role.ELDER, roleLabel(Role.ELDER), "Primește avertizări la apeluri și mesaje și are butonul „Ajutor acum”."),
-    Choice(Role.MINOR, roleLabel(Role.MINOR), "Are scutul pentru site-urile de pariuri și pentru adulți."),
     Choice(Role.ADULT, roleLabel(Role.ADULT), "Poate ajuta pe ceilalți și poate invita alți membri."),
 )
 
 /**
  * „Invită pe cineva” (doar pentru un ADULT): rolul + numele → `POST /families/{id}/invites` → codul
  * mare, cu „Trimite codul” (ACTION_SEND) și „Copiază codul”. Codul nu se loghează.
+ * [onKids]: un rând „Pentru un copil, folosește «Copiii mei»”, care duce la „Copiii mei”; fără el, rândul nu apare.
  */
 @Composable
-fun InviteSection(familyId: String, startOpen: Boolean = false, onInvited: () -> Unit = {}) {
+fun InviteSection(
+    familyId: String,
+    startOpen: Boolean = false,
+    onInvited: () -> Unit = {},
+    onKids: (() -> Unit)? = null,
+) {
     val scope = rememberCoroutineScope()
     var open by rememberSaveable { mutableStateOf(startOpen) }
     var role by rememberSaveable { mutableStateOf<Role?>(null) }
@@ -107,6 +112,7 @@ fun InviteSection(familyId: String, startOpen: Boolean = false, onInvited: () ->
             onRole = { role = it; error = null },
             onName = { name = it.take(NAME_MAX_LENGTH); error = null },
             onCancel = { reset(); open = false },
+            onKids = onKids,
             onCreate = {
                 val chosen = role
                 if (chosen != null && !creating) {
@@ -141,10 +147,21 @@ private fun InviteForm(
     onRole: (Role) -> Unit,
     onName: (String) -> Unit,
     onCancel: () -> Unit,
+    onKids: (() -> Unit)?,
     onCreate: () -> Unit,
 ) {
     SectionTitle("Pe cine inviți?")
     ChoiceGroup(INVITE_ROLES, selected = role, onSelect = onRole)
+    if (onKids != null) {
+        GroupedList {
+            ListRow(
+                title = "Pentru un copil, folosește „Copiii mei”",
+                detail = "Copilul își primește acolo contul și zona lui",
+                onClick = onKids,
+                leading = { IconTile(R.drawable.ic_face) },
+            )
+        }
+    }
     VatraField(
         value = name,
         onValueChange = onName,
@@ -198,7 +215,7 @@ internal fun InviteCodeCard(invite: InviteOut, onAnother: () -> Unit) {
     }
 }
 
-private fun shareCode(context: Context, code: String): Boolean {
+internal fun shareCode(context: Context, code: String): Boolean {
     val send = Intent(Intent.ACTION_SEND)
         .setType("text/plain")
         .putExtra(Intent.EXTRA_TEXT, inviteShareText(code))
@@ -215,7 +232,7 @@ private fun shareCode(context: Context, code: String): Boolean {
 }
 
 /** Copiază codul, marcat ca sensibil (Android 13+ nu îl arată în previzualizare). */
-private fun copyCode(context: Context, code: String): Boolean {
+internal fun copyCode(context: Context, code: String): Boolean {
     val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return false
     val clip = ClipData.newPlainText("Cod Vatra", code)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

@@ -21,7 +21,7 @@ from app.db_kids import KidDevice, KidRequest, KidSettings
 from app.db_phone import APP_TITLE_LENGTH, KidApp, KidPhoneState
 from app.family import errors
 from app.kids.access import KidAccess, family_zone, require_notice, still_open
-from app.kids.guardians import SILENT_AFTER
+from app.kids.devices import SILENT_AFTER
 from app.kids.pause import is_paused
 from app.kids.phone import apps, catalog, messages, usage
 

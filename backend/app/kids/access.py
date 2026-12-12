@@ -14,12 +14,14 @@ from app.api.auth import current_device, current_member
 from app.contracts import Role
 from app.contracts_kids import NOTICE_VERSION
 from app.db import DEFAULT_TIME_ZONE, Device, Family, Member, get_db
+from app.family import errors
 from app.db_kids import KidDevice, KidGuardian, KidSettings
 
 _NOT_FOUND = "Nu am găsit acest copil în familia ta."
 _NOT_GUARDIAN = "Doar un tutore al copilului poate vedea și schimba asta."
 _NOT_KID = "Asta e doar pentru dispozitivul unui copil."
 _NO_ZONE = "Un părinte trebuie să pornească întâi zona copilului, din „Copiii mei”."
+_NO_LONGER_GUARDIAN = "Nu mai ești tutore al acestui copil."
 _NOTICE_FIRST = "Copilul trebuie să vadă întâi informarea."
 
 
@@ -94,6 +96,31 @@ def still_open(db: Session, access: KidAccess) -> bool:
 
 def guardian_ids(db: Session, kid_id: str) -> tuple[str, ...]:
     return tuple(db.scalars(select(KidGuardian.guardian_id).where(KidGuardian.kid_id == kid_id)))
+
+
+def guardian_names(db: Session, kid_id: str) -> list[str]:
+    return list(
+        db.scalars(
+            select(Member.display_name)
+            .join(KidGuardian, KidGuardian.guardian_id == Member.id)
+            .where(KidGuardian.kid_id == kid_id)
+            .order_by(KidGuardian.created_at, Member.id)
+        )
+    )
+
+
+def lock_kid(db: Session, kid_id: str) -> Member | None:
+    """Blochează rândul copilului până la commit, fără să oprească inserările care doar îl referă."""
+    return db.scalar(select(Member).where(Member.id == kid_id).with_for_update(key_share=True))
+
+
+def lock_guardians(db: Session, access: KidAccess) -> tuple[str, ...]:
+    """Tutorii de acum, cu copilul blocat; cine a fost scos între timp primește 403."""
+    lock_kid(db, access.kid.id)
+    current = guardian_ids(db, access.kid.id)
+    if access.caller.id not in current:
+        raise errors.forbidden(_NO_LONGER_GUARDIAN)
+    return current
 
 
 def family_zone(db: Session, kid: Member) -> ZoneInfo:

@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.api.auth import hash_token, issue_device_token
 from app.api.ratelimit import ClientLimit, SlidingWindowLimiter
-from app.contracts import AcceptResponse, FamilyOut, MemberOut, Role
+from app.contracts_accounts import PairPreview
 from app.contracts_kids import (
     PAIR_CODE_LENGTH,
     PAIR_TTL_MINUTES,
@@ -32,6 +32,7 @@ from app.db_kids import KidDevice, KidGuardian, KidSettings, PairCode
 from app.family import errors
 from app.family.errors import ErrorKind, FamilyError
 from app.family.membership import INVITE_ALPHABET
+from app.family.session import accept_response
 from app.kids.access import KidAccess
 
 log = logging.getLogger(__name__)
@@ -108,12 +109,7 @@ def claim(db: Session, access: KidAccess, raw_code: str, now: datetime) -> None:
 
     Repetarea de către același tutore nu strică nimic, cât dispozitivul nu și-a luat încă tokenul.
     """
-    code = _SEPARATORS.sub("", raw_code).upper()
-    row = None
-    if _CODE.fullmatch(code):
-        row = db.scalar(select(PairCode).where(PairCode.code_hash == hash_token(code)).with_for_update())
-    if row is None:
-        raise errors.not_found(_UNKNOWN_CODE)
+    row = _by_code(db, raw_code)
     if row.used_at is None and row.kid_id == access.kid.id and row.claimed_by == access.caller.id:
         return
     if row.used_at is not None or row.kid_id is not None:
@@ -125,6 +121,26 @@ def claim(db: Session, access: KidAccess, raw_code: str, now: datetime) -> None:
     row.expires_at = max(row.expires_at, now + CLAIMED_GRACE)
     db.flush()
     log.info("kids.pair_claimed pair_id=%s kid_id=%s by=%s", row.id, access.kid.id, access.caller.id)
+
+
+def preview(db: Session, raw_code: str, now: datetime) -> PairPreview:
+    """Ce dispozitiv arată codul, ca tutorele să confirme că e al lui; aceleași erori ca la `claim`."""
+    row = _by_code(db, raw_code)
+    if row.used_at is not None or row.kid_id is not None:
+        raise PairGone(_USED)
+    if row.expires_at <= now:
+        raise PairGone(_EXPIRED)
+    return PairPreview(kind=KidDeviceKind(row.kind), label=row.label)
+
+
+def _by_code(db: Session, raw_code: str) -> PairCode:
+    code = _SEPARATORS.sub("", raw_code).upper()
+    row = None
+    if _CODE.fullmatch(code):
+        row = db.scalar(select(PairCode).where(PairCode.code_hash == hash_token(code)).with_for_update())
+    if row is None:
+        raise errors.not_found(_UNKNOWN_CODE)
+    return row
 
 
 def poll(db: Session, poll_secret: str, now: datetime) -> PairPollResponse:
@@ -162,19 +178,20 @@ def poll(db: Session, poll_secret: str, now: datetime) -> PairPollResponse:
     token = _create_device(db, row, kid.id, now)
     return PairPollResponse(
         state="READY",
-        session=AcceptResponse(
-            device_token=token,
-            member=MemberOut(
-                id=kid.id, display_name=kid.display_name, role=Role(kid.role), is_minor=kid.is_minor
-            ),
-            family=FamilyOut(id=family.id, name=family.name),
-            helpers=[],     # un TV sau o extensie nu are nevoie de oamenii de sprijin
-            supported=[],
-        ),
+        session=accept_response(db, kid, family, token, with_people=False),
     )
 
 
 def _create_device(db: Session, row: PairCode, kid_id: str, now: datetime) -> str:
+    token, device = new_device(db, kid_id, KidDeviceKind(row.kind), row.label, now)
+    row.used_at = now
+    db.flush()
+    log.info("kids.device_paired pair_id=%s device_id=%s", row.id, device.id)
+    return token
+
+
+def new_device(db: Session, kid_id: str, kind: KidDeviceKind, label: str, now: datetime) -> tuple[str, Device]:
+    """Un dispozitiv al copilului, din cod sau din contul lui; întoarce și tokenul, care pleacă o singură dată."""
     token, token_hash = issue_device_token()
     device = Device(
         id=new_id("dev"), member_id=kid_id, token_hash=token_hash, created_at=now, last_seen_at=now
@@ -185,16 +202,15 @@ def _create_device(db: Session, row: PairCode, kid_id: str, now: datetime) -> st
         KidDevice(
             device_id=device.id,
             kid_id=kid_id,
-            kind=row.kind,
-            label=row.label,
-            uninstall_hash=uninstall_hash(device.id) if row.kind == KidDeviceKind.BROWSER.value else None,
+            kind=kind.value,
+            label=label,
+            uninstall_hash=uninstall_hash(device.id) if kind is KidDeviceKind.BROWSER else None,
             created_at=now,
         )
     )
-    row.used_at = now
     db.flush()
-    log.info("kids.device_paired pair_id=%s kid_id=%s device_id=%s kind=%s", row.id, kid_id, device.id, row.kind)
-    return token
+    log.info("kids.device_created kid_id=%s device_id=%s kind=%s", kid_id, device.id, kind.value)
+    return token, device
 
 
 def _unused_code(db: Session) -> tuple[str, str]:

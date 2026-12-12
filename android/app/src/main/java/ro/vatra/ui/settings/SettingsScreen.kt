@@ -43,6 +43,7 @@ fun SettingsScreen(nav: NavController) {
     var profile by remember { mutableStateOf<SettingsProfile?>(null) }
     var showProtection by rememberSaveable { mutableStateOf(false) }
     val zone = rememberKidZone()
+    val needsAccount = rememberNeedsAccount()
 
     LaunchedEffect(Unit) {
         profile = Session.member()?.let { SettingsProfile(it.id, it.displayName, Session.family()?.name) }
@@ -58,6 +59,7 @@ fun SettingsScreen(nav: NavController) {
         onBack = tabBack(nav, Routes.settings),
         onOpen = { route -> nav.navigate(route) },
         onProtection = { showProtection = true },
+        needsAccount = needsAccount,
     )
 }
 
@@ -68,10 +70,12 @@ fun SettingsContent(
     onBack: (() -> Unit)?,
     onOpen: (String) -> Unit,
     onProtection: () -> Unit,
+    needsAccount: Boolean = false,
 ) {
     val role = LocalVatraStyle.current.role
     VatraScreen(title = "Setări", onBack = onBack) {
         profile?.let { ProfileCard(it) }
+        if (needsAccount) AccountReminderCard(onOpen = { onOpen(Routes.account) })
         SectionTitle("Ajutor")
         GroupedList {
             MenuRow("Oamenii mei de sprijin", R.drawable.ic_favorite, { onOpen(Routes.helpers) }, tint = VatraColors.Danger)
@@ -95,6 +99,15 @@ fun SettingsContent(
                     MenuRow("Planurile noastre", R.drawable.ic_event, { onOpen(Routes.plans) }, tint = VatraColors.Attention)
                 }
             }
+        }
+        SectionTitle("Cont")
+        GroupedList {
+            MenuRow(
+                "Contul meu",
+                R.drawable.ic_lock,
+                { onOpen(Routes.account) },
+                detail = if (role == Role.MINOR) "Cu ce nume intri" else "Nume de utilizator, parolă, dispozitive",
+            )
         }
         SectionTitle("Confidențialitate")
         GroupedList {

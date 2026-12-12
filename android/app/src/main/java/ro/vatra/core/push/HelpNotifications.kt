@@ -19,8 +19,8 @@ import ro.vatra.core.model.SignalType
  * sau „O protecție s-a oprit”. Fără nume, situație sau conținut; detaliile se citesc din aplicație.
  * Atingerea deschide MainActivity pe inbox (EXTRA_ROUTE = helperInbox).
  *
- * Zona copilului (KidPush) deschide „Copiii mei”. Doar KID_ALERT folosește canalul cererilor de ajutor;
- * „cer voie”, „extensia a fost scoasă” și „ce a hotărât Vatra” vin pe canalul KIDS, fără sunet.
+ * Zona copilului (KidPush) deschide „Copiii mei”, iar schimbările din familie, „Familia mea”. Doar KID_ALERT folosește
+ * canalul cererilor de ajutor; restul vin pe canalul KIDS, fără sunet.
  */
 object HelpNotifications {
 
@@ -32,6 +32,8 @@ object HelpNotifications {
     private const val KID_NOTIFICATION_ID = 5104
     private const val KID_ALERT_NOTIFICATION_ID = 5105
     private const val KID_AGENT_NOTIFICATION_ID = 5106
+    private const val KID_OTHER_NOTIFICATION_ID = 5107
+    private const val FAMILY_NOTIFICATION_ID = 5108
 
     fun show(context: Context, kind: String?) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -45,32 +47,36 @@ object HelpNotifications {
         val isProposal = kind == SignalType.PROPOSAL.wire
         val isKidAlert = kind == KidPush.ALERT
         val isKid = KidPush.isKid(kind)
+        val isFamily = KidPush.isFamily(kind)
         val notificationId = when {
             isShield -> SHIELD_NOTIFICATION_ID
             isProposal -> PROPOSAL_NOTIFICATION_ID
             isKidAlert -> KID_ALERT_NOTIFICATION_ID
-            // Alt număr decât „cer voie”: rezumatul nu trebuie să acopere o cerere fără răspuns.
+            // Alt număr decât „cer voie”: restul nu trebuie să acopere o cerere fără răspuns.
             kind == KidPush.AGENT -> KID_AGENT_NOTIFICATION_ID
-            isKid -> KID_NOTIFICATION_ID
+            kind == KidPush.REQUEST -> KID_NOTIFICATION_ID
+            isKid -> KID_OTHER_NOTIFICATION_ID
+            isFamily -> FAMILY_NOTIFICATION_ID
             else -> HELP_NOTIFICATION_ID
         }
         // Fără nume în notificare (ca pe server): numele se vede doar în aplicație.
         val body = when {
             isShield -> "O protecție s-a oprit"
             isProposal -> "Cineva din familie vrea să vorbiți"
-            isKidAlert -> "Ai ceva important de citit în Vatra"
-            kind == KidPush.REMOVED -> "O protecție s-a oprit"
-            kind == KidPush.AGENT -> "Vezi ce a hotărât Vatra azi"
-            isKid -> "Cineva din familie îți cere voie"
-            else -> "Ai o cerere de ajutor"
+            else -> KidPush.body(kind) ?: "Ai o cerere de ajutor"
+        }
+        val route = when {
+            isKid -> Routes.kidsNow
+            isFamily -> Routes.family
+            else -> Routes.helperInbox
         }
         val open = PendingIntent.getActivity(
             context,
             notificationId,
-            MainActivity.intentFor(context, if (isKid) Routes.kids else Routes.helperInbox),
+            MainActivity.intentFor(context, route),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val quiet = isKid && !isKidAlert
+        val quiet = isFamily || (isKid && !isKidAlert)
         val channel = if (quiet) NotificationChannels.KIDS else NotificationChannels.HELP
         val notification = NotificationCompat.Builder(context, channel)
             .setSmallIcon(android.R.drawable.ic_dialog_info)

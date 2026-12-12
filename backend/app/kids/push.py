@@ -5,6 +5,7 @@ Payload-ul are doar id-uri și felul notificării. Textul e generic, fără nume
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from datetime import datetime
 from enum import StrEnum
 
@@ -21,13 +22,25 @@ class KidPush(StrEnum):
 
     KID_REQUEST = "KID_REQUEST"    # „Cineva din familie îți cere voie”
     KID_ALERT = "KID_ALERT"        # pleacă imediat, și în orele de liniște
-    KID_REMOVED = "KID_REMOVED"    # extensia a fost scoasă
+    KID_REMOVED = "KID_REMOVED"    # un dispozitiv a fost scos sau a ieșit din cont
+    KID_TIER = "KID_TIER"          # o propunere de treaptă așteaptă răspuns
+    KID_DEVICE = "KID_DEVICE"      # copilul a intrat cu contul lui pe un dispozitiv nou
     KID_AGENT = "KID_AGENT"        # ce a hotărât agentul, cel mult una pe zi, seara
+    KID_THEMES = "KID_THEMES"      # profilul săptămânii: temele grele au crescut mult (doar cine a cerut-o)
 
 
-def notify_guardians(db: Session, kid_id: str, kind: KidPush, now: datetime) -> int:
-    """Pune câte o notificare pentru fiecare tutore; cele neurgente așteaptă sfârșitul orelor de liniște."""
-    guardians = guardian_ids(db, kid_id)
+def notify_guardians(
+    db: Session, kid_id: str, kind: KidPush, now: datetime, *, skip: str | None = None,
+    only: Collection[str] | None = None,
+) -> int:
+    """Câte o notificare pentru fiecare tutore, în afară de `skip` (cel care tocmai a făcut schimbarea) și, cu
+    `only`, doar pentru tutorii de acolo (notificarea temelor grele, pe care o cere fiecare pentru el).
+
+    Cele neurgente așteaptă sfârșitul orelor de liniște.
+    """
+    guardians = tuple(
+        guardian for guardian in guardian_ids(db, kid_id) if guardian != skip and (only is None or guardian in only)
+    )
     later = {} if kind is KidPush.KID_ALERT else quiet_push_times(db, guardians, now)
     for guardian_id in guardians:
         db.add(

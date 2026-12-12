@@ -29,6 +29,7 @@ from app.family.consents import update_consent as update_consent_rows
 from app.family.errors import FamilyError
 from app.family.journal import list_entries
 from app.family.support import my_family, set_helpers
+from app.kids.devices import without_phone
 
 router = APIRouter(tags=["me"])
 
@@ -40,11 +41,14 @@ def get_family(
 ) -> MyFamilyResponse:
     """Doar familia mea: numele, fusul orar, membrii și legăturile mele active.
 
-    Oamenii mei de sprijin au în plus `local_time` și `quiet_now` (adăugare compatibilă)."""
+    Oamenii mei de sprijin au în plus `local_time` și `quiet_now`, iar membrii `has_phone` (adăugări compatibile)."""
     try:
-        return my_family(db, member)
+        family = my_family(db, member)
     except FamilyError as exc:
         raise HTTPException(exc.http_status, exc.message) from None
+    no_phone = without_phone(db, member.family_id)
+    members = [item.model_copy(update={"has_phone": item.id not in no_phone}) for item in family.members]
+    return family.model_copy(update={"members": members})
 
 
 @router.put("/me/helpers", response_model=list[PersonRef])

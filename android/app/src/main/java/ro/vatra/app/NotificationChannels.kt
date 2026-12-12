@@ -18,7 +18,7 @@ object NotificationChannels {
     /** Ascultarea apelului: notificare vizibilă cât timp microfonul e folosit. */
     const val LISTENING = "listening"
 
-    /** Zona copilului („cer voie”, extensia scoasă): se vede, dar nu sună ca o cerere de ajutor. */
+    /** Zona copilului și schimbările din familie: se văd, dar nu sună ca o cerere de ajutor. */
     const val KIDS = "kids"
 
     /** Telefonul copilului: un mesaj primit pare periculos (WP-K2). Vezi [createWarning]. */
@@ -38,8 +38,8 @@ object NotificationChannels {
                 description = "Arată că Vatra ascultă apelul pus pe difuzor."
                 setShowBadge(false)
             },
-            NotificationChannel(KIDS, "Copiii mei", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Când copilul îți cere voie, când Vatra a hotărât ceva în locul tău sau o protecție a fost scoasă."
+            NotificationChannel(KIDS, "Copiii și familia", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Când copilul îți cere voie, când o protecție a fost scoasă sau se schimbă ceva în familie."
                 setSound(null, null)
             },
         )

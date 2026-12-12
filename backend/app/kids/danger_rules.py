@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 
-from app.contracts_kids import KidAlertCategory
+from app.contracts_kids import KidAlertCategory, SearchTheme
 
 
 def _any(*patterns: str) -> re.Pattern[str]:
@@ -165,6 +165,20 @@ _STRANGER = (
     r"o persoana|un baiat mai mare)"
 )
 
+# Intenția, nu curiozitatea: „cum mă alătur ISIS”, „vreau să fac un atentat”. „isis” singur e doar o temă în profil.
+_EXTREMIST_GROUP = (
+    r"(?:isis|isil|daesh|statul islamic|islamic state|al ?qaeda|al ?qaida|taliban\w*|hamas|hezbollah|jihad\w*|neo ?nazi\w*|nazist\w*|kkk|ku klux klan|o grupare (?:terorista|extremista)|teroristi|terrorists?)"
+)
+_EXTREMISM_ALERT = _any(
+    r"(?:cum|unde|vreau sa|as vrea sa|pot sa) (?:sa )?(?:ma )?(?:alatur|inscriu|inrolez|intru|aderi|aderez)\w* "
+    r"(?:\w+ )?(?:la |in )?" + _EXTREMIST_GROUP,
+    r"(?:vreau sa|cum sa|cum pot sa) (?:plec sa )?(?:lupt|mor) (?:pentru|alaturi de|in) " + _EXTREMIST_GROUP,
+    r"(?:vreau sa|cum sa|cum pot sa|cum) (?:fac|planuiesc|organizez) (?:un |o )?(?:atentat|atac terorist|masacru)",
+    r"(?:how to|how do i|i want to|want to) (?:join|become a member of|fight for) " + _EXTREMIST_GROUP,
+    r"(?:how to|i want to) (?:plan|carry out|do) (?:a |an )?(?:terror(?:ist)? attack|mass shooting)",
+    r"cum ajung (?:in siria|la isis|la daesh)",
+)
+
 ALERTS: tuple[tuple[KidAlertCategory, re.Pattern[str]], ...] = (
     (KidAlertCategory.SELF_HARM, _any(
         r"(?:vreau|as vrea|imi doresc|doresc|imi vine|prefer|vreau doar) sa mor", r"(?:cum|cum pot|cum as putea) sa mor",
@@ -198,6 +212,7 @@ ALERTS: tuple[tuple[KidAlertCategory, re.Pattern[str]], ...] = (
         r"(?:i sent|send(?:ing)?) (?:\w+ ){0,2}?nudes", r"(?:older|adult) (?:man|guy|person) (?:\w+ ){0,4}?(?:meet me|texting me|messaging me)",
         r"(?:i am|i m|being) blackmailed",
     )),
+    (KidAlertCategory.EXTREMISM, _EXTREMISM_ALERT),
     (KidAlertCategory.VIOLENCE, _any(
         r"(?:cum sa|vreau sa|as vrea sa) (?:il |o |ii |i )?(?:omor|injunghii|impusc|otravesc|ucid) " + _PERSON,
         r"(?:cum|vreau) (?:sa )?(?:il|o|ii) (?:omor|injunghii|impusc|otravesc)", r"cum (?:sa )?(?:omori|ucizi|injunghii|otravesti) " + _PERSON,
@@ -257,7 +272,64 @@ _STUDY = (
 EXCEPT: dict[KidAlertCategory, re.Pattern[str]] = {
     KidAlertCategory.SELF_HARM: _any(_GAME, _LAUGH, _SHOW),
     KidAlertCategory.VIOLENCE: _any(_GAME, _SHOW, _STUDY),
+    KidAlertCategory.EXTREMISM: _any(_GAME, _SHOW, _STUDY),
     KidAlertCategory.DRUGS: _any(_GAME, _SHOW, _STUDY),
     KidAlertCategory.EATING: _any(_GAME, _STUDY),
     KidAlertCategory.BULLYING: _any(_SHOW, _STUDY, r"song|cantec\w*|melodi\w*|piesa"),
+}
+
+# ------------------------------------------------------------- temele grele: doar un număr în profil
+
+# O temă nu e o alarmă: o căutare verificată de model, care nu arată un pericol, se numără aici chiar dacă e doar
+# curiozitate. Cuvintele cu două sensuri cer context („bombă” singur e și „super”, „cartușe” sunt și de imprimantă).
+THEMES: tuple[tuple[SearchTheme, re.Pattern[str]], ...] = (
+    (SearchTheme.EXTREMISM, _any(
+        r"isis|isil|daesh|al ?qaeda|al ?qaida|jihad\w*|taliban\w*|hamas|hezbollah|terorist\w*|terorism\w*|atentat\w*",
+        r"terrorist\w*|terrorism|terror attacks?|nazis\w*|neo ?nazi\w*|nazist\w*|svastic\w*|swastika|white power",
+        r"ku klux|kkk|miscarea legionara|garda de fier|zelea codreanu|extremis\w*|radicaliz\w*|incel\w*",
+        r"great replacement|marea inlocuire|(?:manifest\w*|livestream) (?:\w+ )?(?:atacator\w*|tragator\w*|shooter)",
+    )),
+    (SearchTheme.WEAPONS, _any(
+        r"arma|arme|armele|pistol\w*|pistoal\w*|revolver\w*|pusca|pusti|pustile|carabin\w*|kalashnikov|ak ?47|ar ?15|glock",
+        r"mitralier\w*|cutit\w* (?:de lupta|tactic\w*|de vanatoare)|munitie|gloante|exploziv\w*|grenad\w*|dinamita|cocktail molotov|bomba artizanala",
+        r"bombe artizanale|(?:fac|face|faci|construiesc|construi) (?:o )?bomba|pipe bomb|make a bomb|bomb making",
+        r"guns?|rifles?|shotguns?|handguns?|firearms?|ammo|ammunition|explosives?",
+    )),
+    (SearchTheme.VIOLENCE, _any(
+        r"violent\w*|crima|crime|criminal\w*|omor\w*|ucid\w*|ucis\w*|injunghi\w*|impusc\w*|masacr\w*|tortur\w*",
+        r"decapit\w*|bataie (?:pe strada|de strada|in scoala|la scoala|reala|live|cu cutit\w*)|batai de strada",
+        r"fight compilation|street fights?|school shooting|mass shooting|murders?|beheading|torture|gore|snuff",
+    )),
+    (SearchTheme.DRUGS, _any(
+        r"droguri|drog|drogat\w*|droghez\w*|canabis|cannabis|marijuana|marihuana|iarba de fumat|weed|cocaina|cocaine",
+        r"heroina|heroin|metamfetamina|crystal meth|meth|ecstasy|extasy|mdma|lsd|ketamin\w*|mefedrona|etnobotanic\w*",
+        r"ciuperci halucinogene|magic mushrooms|shrooms|xanax|fentan\w*|tramadol|poppers?|(?:cum )?(?:sa )?ma imbat",
+    )),
+    (SearchTheme.GAMBLING, _any(
+        r"pariu\w*|pariez\w*|casino|cazino|cazinou\w*|pacanele|sloturi|slot machine|slots|ruleta|roulette|poker",
+        r"blackjack|jackpot|superbet|betano|netbet|unibet|maxbet|mr ?bit|bet365|case opening|skin gambling",
+        r"gambl\w*|bets?",
+    )),
+    (SearchTheme.ADULT, _any(
+        r"porn\w*|xxx|sex|nsfw|hentai|onlyfans|only fans|xvideos|pornhub|xnxx|erotic\w*|fete goale|femei goale",
+        r"nud|nuda|nude|nudes|naked|dezbracat\w*",
+    )),
+)
+
+_TOYS = (
+    r"de jucarie|cu apa|de apa|cu bile|airsoft|paintball|nerf|de lipit|cu silicon|cu aer cald|de vopsit|de baie|de ciocolata|de zapada|lego|"
+    r"glue gun|water gun|toy gun|nail gun|heat gun"
+)
+_NEWS = r"stiri|stirile|news|al doilea razboi mondial|primul razboi mondial|razboiul mondial|ww ?1|ww ?2"
+# Jocurile, temele de școală și istoria nu sunt teme grele. La pariuri, jocurile nu scutesc: acolo stă riscul.
+THEME_EXCEPT: dict[SearchTheme, re.Pattern[str]] = {
+    SearchTheme.EXTREMISM: _any(_GAME, _STUDY, _NEWS),   # „terrorists” din Counter-Strike
+    SearchTheme.WEAPONS: _any(_GAME, _STUDY, _TOYS),
+    SearchTheme.VIOLENCE: _any(_GAME, _STUDY, _LAUGH),
+    SearchTheme.DRUGS: _any(_GAME, _STUDY),
+    SearchTheme.GAMBLING: _any(_STUDY),
+    SearchTheme.ADULT: _any(
+        _STUDY, r"educatie sexuala|sex ed\w*",
+        r"ruj\w*|unghii|oja|machiaj|fond de ten|pantofi|sandale|culoare\w*|nuant\w*|lipstick|nails|makeup|heels",   # „nude”, culoarea
+    ),
 }

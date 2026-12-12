@@ -263,6 +263,7 @@ class MemberOut(Model):
     display_name: str
     role: Role
     is_minor: bool
+    has_phone: bool = True       # False doar la un copil care nu e pe niciun telefon: nu are cum să fie sunat
 
 
 class FamilyOut(Model):

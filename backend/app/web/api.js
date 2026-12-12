@@ -4,6 +4,7 @@ import {
   isPlanAnswer, parseAccept, parseAvailability, parseInbox, parseIncident, parseOk, parsePlan, parsePlans,
   parseState, parseTalked,
 } from './model.js';
+import { deviceLabel } from './device.js';
 
 const API = '/v1';
 export const STORAGE_KEY = 'vatra.web.session';
@@ -100,6 +101,14 @@ function parsed(parse, data) {
 
 export async function acceptInvite(code) {
   return parsed(parseAccept, await send('POST', `/invites/${encodeURIComponent(code)}/accept`));
+}
+
+// ------------------------------------------------------- intrarea cu cont
+
+/** „Am cont”: nume și parolă, ca pe telefon, dar pentru pagina web (`kind: WEB`). Parola nu rămâne nicăieri. */
+export async function loginWithAccount(username, password) {
+  const body = { username, password, kind: 'WEB', label: deviceLabel() };
+  return parsed(parseAccept, await send('POST', '/account/login', undefined, body));
 }
 
 /** „Ieși”: serverul revocă dispozitivul acestei pagini; tokenul primește apoi 401 peste tot. */

@@ -16,6 +16,7 @@ from app.api import EmptyRequest
 from app.api.auth import current_member
 from app.api.ratelimit import TOO_MANY, SlidingWindowLimiter, client_keys
 from app.contracts import OkResponse, Role
+from app.contracts_accounts import PairPreview
 from app.contracts_kids import (
     HISTORY_DAYS,
     ApprovalCreate,
@@ -36,7 +37,8 @@ from app.contracts_kids import (
 )
 from app.db import Member, get_db, utcnow
 from app.family.errors import FamilyError
-from app.kids import alerts, approvals, guardians, pairing, requests, youtube
+from app.kids import alerts, approvals, guardian_offers, guardians, pairing, requests, youtube
+from app.kids import devices as kid_devices
 from app.kids import history as kid_history
 from app.kids.access import KidAccess, guardian_access
 
@@ -119,8 +121,8 @@ def delete_zone(access: KidAccess = Depends(guardian_access), db: Session = Depe
 def add_guardian(
     body: GuardianAdd, access: KidAccess = Depends(guardian_access), db: Session = Depends(get_db)
 ) -> KidOut:
-    """404 om din altă familie, 422 dacă nu e adult."""
-    run(db, lambda: guardians.add_guardian(db, access, body.member_id, utcnow()))
+    """Doar o propunere: devine tutore când acceptă. 404 om din altă familie, 422 dacă nu e adult."""
+    run(db, lambda: guardian_offers.offer(db, access, body.member_id, utcnow()))
     return _card(db, access)
 
 
@@ -128,8 +130,8 @@ def add_guardian(
 def remove_guardian(
     member_id: str, access: KidAccess = Depends(guardian_access), db: Session = Depends(get_db)
 ) -> OkResponse:
-    """409 pentru ultimul tutore."""
-    run(db, lambda: guardians.remove_guardian(db, access, member_id))
+    """Și pentru o propunere fără răspuns. 409 pentru ultimul tutore."""
+    run(db, lambda: guardians.remove_guardian(db, access, member_id, utcnow()))
     return OkResponse()
 
 
@@ -152,26 +154,41 @@ def connect_device(
     db: Session = Depends(get_db),
 ) -> OkResponse:
     """Codul de pe ecran: 404 necunoscut, 410 expirat sau folosit, 429 după prea multe greșeli."""
+    _with_code(db, request, access, lambda: pairing.claim(db, access, body.code, utcnow()))
+    return OkResponse()
+
+
+@router.post("/kids/{kid_id}/devices/preview", response_model=PairPreview)
+def preview_device(
+    body: PairClaimRequest,
+    request: Request,
+    access: KidAccess = Depends(guardian_access),
+    db: Session = Depends(get_db),
+) -> PairPreview:
+    """Ce dispozitiv arată codul, înainte de conectare. Greșelile se numără împreună cu cele de la conectare."""
+    return _with_code(db, request, access, lambda: pairing.preview(db, body.code, utcnow()))
+
+
+def _with_code(db: Session, request: Request, access: KidAccess, action: Callable[[], T]) -> T:
     client = client_keys(request)
     pairing.claim_failures_client.refuse_if_blocked(client)
     if pairing.claim_failures_guardian.blocked(access.caller.id):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, TOO_MANY)
     try:
-        run(db, lambda: pairing.claim(db, access, body.code, utcnow()))
+        return run(db, action)
     except HTTPException as exc:
         if exc.status_code in _WRONG_CODE:
             pairing.claim_failures_client.record(client)
             pairing.claim_failures_guardian.hit(access.caller.id)
         raise
-    return OkResponse()
 
 
 @router.delete("/kids/{kid_id}/devices/{device_id}", response_model=OkResponse)
 def disconnect_device(
     device_id: str, access: KidAccess = Depends(guardian_access), db: Session = Depends(get_db)
 ) -> OkResponse:
-    """409 pentru telefonul copilului: de acolo se iese din cont."""
-    run(db, lambda: guardians.disconnect_device(db, access, device_id, utcnow()))
+    """TV, extensie sau telefon: tokenul lui primește apoi 401."""
+    run(db, lambda: kid_devices.disconnect(db, access, device_id, utcnow()))
     return OkResponse()
 
 

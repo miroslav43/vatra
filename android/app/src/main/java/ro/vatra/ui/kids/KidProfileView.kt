@@ -36,11 +36,13 @@ class KidProfileActions(
     val onEdit: () -> Unit,
     val onApprove: (ChannelSuggestion) -> Unit,
     val onBuild: () -> Unit,
+    /** Sub cifre, „Vezi căutările pe teme grele”: istoricul filtrat. null = fără link. */
+    val onHeavySearches: (() -> Unit)? = null,
 )
 
 /** Cele două profiluri ale copilului, cel scris de părinte și cel făcut de AI, și unde diferă. */
 @Composable
-fun KidProfileView(kid: KidOut, onBack: () -> Unit) {
+fun KidProfileView(kid: KidOut, onBack: () -> Unit, onHeavySearches: (() -> Unit)? = null) {
     var profiles by remember { mutableStateOf<KidProfilesOut?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var approved by remember { mutableStateOf(emptySet<String>()) }
@@ -108,6 +110,7 @@ fun KidProfileView(kid: KidOut, onBack: () -> Unit) {
                     profiles = profiles?.copy(ai = built)
                 }
             },
+            onHeavySearches = onHeavySearches,
         ),
     )
 }
@@ -135,7 +138,9 @@ fun KidProfileViewContent(
         ChoiceGroup(choices = partChoices(profiles), selected = part, onSelect = actions.onPart)
         when (part) {
             ProfilePart.PARENT -> ParentProfilePart(profiles.parent, actions.onEdit)
-            ProfilePart.AI -> AiProfilePart(kidName, profiles.ai, approved, state.busy, actions.onApprove, actions.onBuild)
+            ProfilePart.AI -> AiProfilePart(
+                kidName, profiles.ai, approved, state.busy, actions.onApprove, actions.onBuild, actions.onHeavySearches,
+            )
             ProfilePart.COMPARE -> ComparePart(profiles, state.busy, actions.onEdit, actions.onBuild)
         }
     }

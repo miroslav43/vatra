@@ -55,6 +55,17 @@ class KidGuardian(Base):
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
 
+class KidGuardianOffer(Base):
+    """Un tutore îi propune altui adult să fie și el tutore. Până acceptă singur, după acord, nu vede nimic."""
+
+    __tablename__ = "kid_guardian_offers"
+
+    kid_id: Mapped[str] = _member_fk(primary_key=True)
+    member_id: Mapped[str] = _member_fk(primary_key=True)
+    offered_by: Mapped[str] = _member_fk(index=False)      # nu mai e tutore: propunerea nu mai e valabilă
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
 class KidSettings(Base):
     __tablename__ = "kid_settings"
 
@@ -181,6 +192,7 @@ class KidEvent(Base):
     channel_id: Mapped[str | None] = mapped_column(String(64))
     query: Mapped[str | None] = mapped_column(String(QUERY_LENGTH))
     domain: Mapped[str | None] = mapped_column(String(TARGET_LENGTH))
+    # WATCH: tema aleasă de tutore (KidTopic). SEARCH: tema grea a căutării (SearchTheme), doar pentru profil.
     topic: Mapped[str | None] = mapped_column(String(ENUM_LENGTH))
 
 
@@ -194,6 +206,17 @@ class KidAlert(Base):
     category: Mapped[str] = mapped_column(String(ENUM_LENGTH))
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     seen_at: Mapped[datetime | None]
+
+
+class KidThemeNotify(Base):
+    """Tutorele a cerut notificarea săptămânală când temele grele din profil cresc mult. Implicit nu există."""
+
+    __tablename__ = "kid_theme_notify"
+
+    kid_id: Mapped[str] = _member_fk(primary_key=True)
+    guardian_id: Mapped[str] = _member_fk(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    last_sent_at: Mapped[datetime | None]   # profilul se reface zilnic; notificarea pleacă cel mult o dată la 7 zile
 
 
 class KidProfile(Base):

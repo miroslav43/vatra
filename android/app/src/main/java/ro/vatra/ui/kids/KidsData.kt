@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
+import ro.vatra.core.model.KidOut
 import ro.vatra.core.model.KidsResponse
 import ro.vatra.core.net.KidsApi
 import ro.vatra.core.net.Net
@@ -53,6 +54,25 @@ object KidsAvailability {
             result is UiResult.Ok -> state.value = true
             result is UiResult.Error && result.httpCode in ROUTE_MISSING -> state.value = false
         }
+    }
+}
+
+/** Are copilul ceva de văzut: cerere, alertă, acțiuni nevăzute, propunere de treaptă sau dispozitiv cu probleme? */
+fun KidOut.needsAttention(): Boolean =
+    openRequests > 0 || unseenAlerts > 0 || unseenActions > 0 || tierAdvice != null ||
+        devices.any { KidTexts.deviceProblem(it) != null }
+
+/**
+ * Copilul pe care „Copiii mei” îl deschide direct, din notificare: singurul care are ceva de văzut sau, dacă nu are
+ * niciunul, singurul copil din listă. null = rămâne lista, și când așteaptă o propunere de tutore (ea se vede acolo).
+ */
+fun KidsResponse.singleToOpen(): KidOut? {
+    if (offers.isNotEmpty()) return null
+    val waiting = kids.filter(KidOut::needsAttention)
+    return when {
+        waiting.size == 1 -> waiting.single()
+        waiting.isEmpty() && kids.size == 1 -> kids.single()
+        else -> null
     }
 }
 

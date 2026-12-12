@@ -8,26 +8,24 @@ copilului blocat, ca două cereri simultane să nu dea doi „primi tutori” ș
 from __future__ import annotations
 
 import logging
-import unicodedata
-from datetime import datetime, timedelta
+from datetime import datetime
 
-from sqlalchemy import and_, delete, func, or_, select, update
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.contracts import PersonRef, Role
 from app.contracts_agent import AgentActionKind
 from app.contracts_kids import (
-    GUARDIAN_CONSENT_VERSION,
     KidClaim,
     KidCreate,
     KidDeviceKind,
-    KidDeviceOut,
     KidOut,
     KidRequestState,
     KidSettingsUpdate,
     KidsResponse,
 )
-from app.db import Device, Member, new_id
+from app.db import Member, SupportLink, new_id
+from app.db_accounts import Account
 from app.db_agent import KidAgentAction, KidAgentSettings, KidParentProfile, KidProfileCompare
 from app.db_kids import (
     KidAlert,
@@ -35,16 +33,21 @@ from app.db_kids import (
     KidDevice,
     KidEvent,
     KidGuardian,
+    KidGuardianOffer,
     KidProfile,
     KidRequest,
     KidSettings,
+    KidThemeNotify,
     KidTierAdvice,
     PairCode,
 )
 from app.db_phone import KidApp, KidAppUsage, KidMessageAlert, KidPhoneSettings, KidPhoneState
 from app.family import errors
-from app.kids import advice_store, usage
-from app.kids.access import KidAccess, guardian_ids
+from app.family.membership import clean_name
+from app.family.push import FamilyPush, notify_members
+from app.kids import advice_store, guardian_offers, pause, usage
+from app.kids import devices as kid_devices
+from app.kids.access import KidAccess, guardian_ids, lock_guardians, lock_kid
 from app.kids.agent import ledger
 from app.kids.agent import settings as agent_settings
 from app.kids.pin import hash_pin
@@ -52,29 +55,22 @@ from app.kids.push import forget_pushes
 
 log = logging.getLogger(__name__)
 
-SILENT_AFTER = timedelta(days=2)
-PHONE_LABEL = "Telefonul copilului"
-
 _ONLY_ADULTS = "Doar un adult al familiei poate avea grijă de zona unui copil."
 _NOT_FOUND = "Nu am găsit acest copil în familia ta."
 _NOT_OLDEST = "Doar adultul care a creat familia poate porni zona copilului. El te poate adăuga apoi ca tutore."
 _HAS_GUARDIAN = "Copilul are deja un tutore. Cere-i lui să te adauge."
-_BAD_NAME = "Numele nu poate conține tab, rând nou sau alte caractere ascunse. Scrie-l din nou."
-_NO_ADULT = "Nu am găsit acest adult în familia ta."
-_ADULTS_AS_GUARDIANS = "Doar un adult al familiei poate fi tutore."
+_EMPTY_NAME = "Scrie numele copilului."
 _NOT_GUARDIAN = "Omul acesta nu este tutore al copilului."
-_NO_LONGER_GUARDIAN = "Nu mai ești tutore al acestui copil."
 _LAST_GUARDIAN = "Ești ultimul tutore. Dacă nu mai vrei zona copilului, o poți șterge."
 _ZONE_GONE = "Zona copilului a fost ștearsă între timp."
-_NO_DEVICE = "Nu am găsit acest dispozitiv."
-_PHONE = "Telefonul copilului nu se deconectează de aici. Se iese din cont de pe telefon."
 
-# Tot ce ține de zona copilului, în afară de membru și de rândurile din `devices`. Orice tabel nou cu `kid_id` intră aici.
+# Tot ce ține de zona copilului, în afară de membru și de rândurile din `devices`.
+# Orice tabel nou cu `kid_id` intră aici.
 _KID_TABLES = (
     KidMessageAlert, KidAppUsage, KidPhoneState, KidApp, KidPhoneSettings,
     KidProfileCompare, KidAgentAction, KidParentProfile, KidAgentSettings,
     KidEvent, KidAlert, KidProfile, KidTierAdvice, KidRequest, KidApproval, PairCode, KidDevice,
-    KidGuardian, KidSettings,
+    KidGuardianOffer, KidThemeNotify, KidGuardian, KidSettings,
 )
 
 
@@ -82,7 +78,7 @@ _KID_TABLES = (
 
 
 def list_kids(db: Session, caller: Member, now: datetime) -> KidsResponse:
-    """Copiii cărora le sunt tutore și, doar pentru cel mai vechi adult, minorii fără tutore."""
+    """Copiii cărora le sunt tutore, propunerile primite și minorii fără tutore (îi preia cel mai vechi adult)."""
     if caller.role != Role.ADULT.value:
         return KidsResponse(kids=[], claimable=[])
     rows = db.execute(
@@ -97,16 +93,22 @@ def list_kids(db: Session, caller: Member, now: datetime) -> KidsResponse:
         .order_by(Member.created_at, Member.id)
     )
     kids = [kid_out(db, kid, settings, now) for kid, settings in rows.all()]
-    claimable: list[PersonRef] = []
-    if _is_oldest_adult(db, caller):
-        has_guardian = select(KidGuardian.kid_id).where(KidGuardian.kid_id == Member.id).exists()
-        minors = db.scalars(
-            select(Member)
-            .where(Member.family_id == caller.family_id, Member.is_minor.is_(True), ~has_guardian)
-            .order_by(Member.created_at, Member.id)
-        )
-        claimable = [_person(minor) for minor in minors]
-    return KidsResponse(kids=kids, claimable=claimable)
+    has_guardian = select(KidGuardian.kid_id).where(KidGuardian.kid_id == Member.id).exists()
+    minors = db.scalars(
+        select(Member)
+        .where(Member.family_id == caller.family_id, Member.is_minor.is_(True), ~has_guardian)
+        .order_by(Member.created_at, Member.id)
+    )
+    free = [_person(minor) for minor in minors]
+    oldest = _oldest_adult(db, caller.family_id) if free else None
+    mine = oldest is not None and oldest.id == caller.id
+    return KidsResponse(
+        kids=kids,
+        claimable=free if mine else [],
+        unclaimed=[] if mine else free,
+        claims_by=oldest.display_name if oldest is not None and not mine else None,
+        offers=guardian_offers.for_member(db, caller),
+    )
 
 
 def kid_out(db: Session, kid: Member, settings: KidSettings, now: datetime) -> KidOut:
@@ -135,51 +137,23 @@ def kid_out(db: Session, kid: Member, settings: KidSettings, now: datetime) -> K
         )
         or 0,
         guardians=[_person(guardian) for guardian in guardians],
-        devices=_devices(db, kid.id, now),
+        devices=kid_devices.devices_out(db, kid.id, now),
+        account_username=db.scalar(select(Account.username).where(Account.member_id == kid.id)),
+        has_helpers=_has_helpers(db, kid.id),
+        pending_guardians=guardian_offers.pending(db, kid.id),
         tier_advice=advice_store.open_advice(db, kid.id),
         agent_enabled=agent_settings.working(db, kid.id) is not None,
         unseen_actions=ledger.unseen(db, kid.id),
     )
 
 
-def _devices(db: Session, kid_id: str, now: datetime) -> list[KidDeviceOut]:
-    """Dispozitivele conectate și extensiile dezinstalate; un telefon fără etichetă e tot PHONE.
-
-    Deconectat de tutore = revocat și fără `uninstall_hash`: nu mai apare, nici dacă e dezinstalat după.
-    """
-    uninstalled = and_(KidDevice.removed_at.is_not(None), KidDevice.uninstall_hash.is_not(None))
-    rows = db.execute(
-        select(Device, KidDevice)
-        .outerjoin(KidDevice, KidDevice.device_id == Device.id)
-        .where(Device.member_id == kid_id, or_(Device.revoked_at.is_(None), uninstalled))
-        .order_by(Device.created_at, Device.id)
-    )
-    result: list[KidDeviceOut] = []
-    for device, kid_device in rows:
-        removed = kid_device is not None and kid_device.removed_at is not None
-        seen = device.last_seen_at or device.created_at
-        result.append(
-            KidDeviceOut(
-                id=device.id,
-                kind=KidDeviceKind(kid_device.kind) if kid_device else KidDeviceKind.PHONE,
-                label=kid_device.label if kid_device else PHONE_LABEL,
-                last_seen_at=device.last_seen_at,
-                removed=removed,
-                silent=not removed and now - seen > SILENT_AFTER,
-            )
-        )
-    return result
-
-
 # ------------------------------------------------------------- tutorii
 
 
 def create_kid(db: Session, caller: Member, body: KidCreate, now: datetime) -> tuple[Member, KidSettings]:
-    """Un copil fără telefon: membru nou, fără dispozitive. Cine îl adaugă îi devine tutore."""
+    """Un membru nou, cu zona pornită și fără dispozitive. Cine îl adaugă îi devine tutore."""
     _require_adult(caller)
-    name = body.display_name.strip()
-    if not name or any(unicodedata.category(char) == "Cc" for char in name):
-        raise errors.invalid(_BAD_NAME)
+    name = _kid_name(body.display_name)
     kid = Member(
         id=new_id("mem"),
         family_id=caller.family_id,
@@ -202,10 +176,11 @@ def claim_kid(
 ) -> tuple[Member, KidSettings]:
     """Preia un minor fără tutore; din două preluări simultane, a doua primește 409."""
     _require_adult(caller)
-    kid = _lock_kid(db, kid_id)
+    kid = lock_kid(db, kid_id)
     if kid is None or kid.family_id != caller.family_id or not kid.is_minor:
         raise errors.not_found(_NOT_FOUND)
-    if not _is_oldest_adult(db, caller):
+    oldest = _oldest_adult(db, caller.family_id)
+    if oldest is None or oldest.id != caller.id:
         raise errors.forbidden(_NOT_OLDEST)
     if guardian_ids(db, kid.id):
         raise errors.conflict(_HAS_GUARDIAN)
@@ -221,31 +196,20 @@ def claim_kid(
     return kid, settings
 
 
-def add_guardian(db: Session, access: KidAccess, member_id: str, now: datetime) -> None:
-    """Un tutore adaugă alt adult al familiei; dacă e deja tutore, nu se schimbă nimic."""
-    current = _lock_guardians(db, access)
-    member = db.get(Member, member_id)
-    if member is None or member.family_id != access.kid.family_id:
-        raise errors.not_found(_NO_ADULT)
-    if member.role != Role.ADULT.value:
-        raise errors.invalid(_ADULTS_AS_GUARDIANS)
-    if member.id in current:
-        return
-    db.add(_guardian_row(access.kid.id, member.id, GUARDIAN_CONSENT_VERSION, now))
-    db.flush()
-    log.info("kids.guardian_added kid_id=%s member_id=%s by=%s", access.kid.id, member.id, access.caller.id)
-
-
-def remove_guardian(db: Session, access: KidAccess, member_id: str) -> None:
-    """Scoate un tutore (și pe mine însumi); ultimul nu se poate scoate."""
-    current = _lock_guardians(db, access)
+def remove_guardian(db: Session, access: KidAccess, member_id: str, now: datetime) -> None:
+    """Scoate un tutore (și pe mine însumi) sau retrage o propunere; ultimul tutore nu se poate scoate."""
+    current = lock_guardians(db, access)
     if member_id not in current:
+        if guardian_offers.withdraw(db, access.kid.id, member_id):
+            return
         raise errors.not_found(_NOT_GUARDIAN)
     if len(current) == 1:
         raise errors.conflict(_LAST_GUARDIAN)
-    db.execute(
-        delete(KidGuardian).where(KidGuardian.kid_id == access.kid.id, KidGuardian.guardian_id == member_id)
-    )
+    for table in (KidGuardian, KidThemeNotify):   # fără drept de tutore, nici notificarea temelor grele
+        db.execute(delete(table).where(table.kid_id == access.kid.id, table.guardian_id == member_id))
+    guardian_offers.forget_made_by(db, access.kid.id, member_id)
+    others = [guardian for guardian in current if guardian != access.caller.id]
+    notify_members(db, others, FamilyPush.KID_GUARDIANS, now)
     log.info("kids.guardian_removed kid_id=%s member_id=%s by=%s", access.kid.id, member_id, access.caller.id)
 
 
@@ -255,6 +219,7 @@ def remove_guardian(db: Session, access: KidAccess, member_id: str) -> None:
 def update_settings(db: Session, access: KidAccess, body: KidSettingsUpdate, now: datetime) -> None:
     """Doar câmpurile trimise se schimbă; `no_limit` scoate limita, chiar dacă vine și o limită."""
     kid_id, caller = access.kid.id, access.caller.id
+    name = _kid_name(body.display_name) if body.display_name is not None else None
     pin_hash = hash_pin(body.pin) if body.pin is not None else None      # lent: înainte de blocare
     # Citite din nou, blocate, ca la agent: altfel schimbarea lui de chiar acum s-ar pierde sau ne-am bloca reciproc.
     settings = db.scalar(
@@ -275,43 +240,35 @@ def update_settings(db: Session, access: KidAccess, body: KidSettingsUpdate, now
         settings.daily_minutes = None
     elif body.daily_minutes is not None:
         settings.daily_minutes = body.daily_minutes
-    if pin_hash is not None:
+    if body.clear_pin:
+        settings.pin_hash = None
+    elif pin_hash is not None:
         settings.pin_hash = pin_hash
+        pause.pin_changed(kid_id)
+    if name is not None:
+        access.kid.display_name = name
     settings.updated_at = now
     db.flush()
     log.info("kids.settings_updated kid_id=%s by=%s", kid_id, caller)
 
 
-def disconnect_device(db: Session, access: KidAccess, device_id: str, now: datetime) -> None:
-    """Revocă tokenul TV-ului sau al extensiei; eticheta rămâne pentru istoric."""
-    device = db.get(Device, device_id)
-    if device is None or device.member_id != access.kid.id:
-        raise errors.not_found(_NO_DEVICE)
-    kid_device = db.get(KidDevice, device.id)
-    if kid_device is None or kid_device.kind == KidDeviceKind.PHONE.value:
-        raise errors.conflict(_PHONE)
-    _revoke(db, [device.id], now)
-    kid_device.removed_at = None
-    kid_device.uninstall_hash = None   # semnul că a scos-o tutorele: nu mai apare nici ca „dezinstalată”
-    kid_device.paused_until = None
-    db.flush()
-    log.info("kids.device_disconnected kid_id=%s device_id=%s by=%s", access.kid.id, device.id, access.caller.id)
-
-
 def delete_zone(db: Session, access: KidAccess, now: datetime) -> None:
-    """Șterge toate rândurile copilului și deconectează TV-ul și extensia.
+    """Șterge toate rândurile copilului, contul lui și deconectează TV-ul și extensia.
 
-    Un copil adăugat de aici dispare cu totul; un minor cu telefon rămâne în familie, ca înainte.
+    Un copil adăugat de aici dispare cu totul, iar telefonul lui iese din familie. Un minor intrat cu o invitație
+    veche rămâne în familie pe telefonul lui, ca înainte de zonă.
     """
-    _lock_guardians(db, access)
+    current = lock_guardians(db, access)
     kid_id, created_here = access.kid.id, access.settings.created_here
     paired = db.scalars(
         select(KidDevice.device_id).where(
             KidDevice.kid_id == kid_id, KidDevice.kind != KidDeviceKind.PHONE.value
         )
     ).all()
-    _revoke(db, paired, now)
+    kid_devices.revoke(db, paired, now)
     forget_pushes(db, kid_id)
+    notify_members(db, [item for item in current if item != access.caller.id], FamilyPush.KID_GONE, now)
+    db.execute(delete(Account).where(Account.member_id == kid_id))
     for table in _KID_TABLES:
         db.execute(delete(table).where(table.kid_id == kid_id))
     if created_here:
@@ -343,34 +300,23 @@ def _require_adult(caller: Member) -> None:
         raise errors.forbidden(_ONLY_ADULTS)
 
 
-def _is_oldest_adult(db: Session, member: Member) -> bool:
-    oldest = db.scalar(
-        select(Member.id)
-        .where(Member.family_id == member.family_id, Member.role == Role.ADULT.value)
+def _oldest_adult(db: Session, family_id: str) -> Member | None:
+    """De obicei, cel care a creat familia."""
+    return db.scalar(
+        select(Member)
+        .where(Member.family_id == family_id, Member.role == Role.ADULT.value)
         .order_by(Member.created_at, Member.id)
         .limit(1)
     )
-    return oldest == member.id
 
 
-def _lock_kid(db: Session, kid_id: str) -> Member | None:
-    """Blochează rândul copilului până la commit, fără să oprească inserările care doar îl referă."""
-    return db.scalar(select(Member).where(Member.id == kid_id).with_for_update(key_share=True))
+def _has_helpers(db: Session, kid_id: str) -> bool:
+    link = select(SupportLink.helper_id).where(SupportLink.supported_id == kid_id, SupportLink.active.is_(True))
+    return db.scalar(link.limit(1)) is not None
 
 
-def _lock_guardians(db: Session, access: KidAccess) -> tuple[str, ...]:
-    """Tutorii de acum, cu copilul blocat; cine a fost scos între timp primește 403."""
-    _lock_kid(db, access.kid.id)
-    current = guardian_ids(db, access.kid.id)
-    if access.caller.id not in current:
-        raise errors.forbidden(_NO_LONGER_GUARDIAN)
-    return current
-
-
-def _revoke(db: Session, device_ids: list[str], now: datetime) -> None:
-    if device_ids:
-        db.execute(
-            update(Device)
-            .where(Device.id.in_(device_ids), Device.revoked_at.is_(None))
-            .values(revoked_at=now, push_token=None)
-        )
+def _kid_name(raw: str) -> str:
+    name = clean_name(raw)
+    if not name:
+        raise errors.invalid(_EMPTY_NAME)
+    return name

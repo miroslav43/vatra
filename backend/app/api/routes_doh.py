@@ -28,9 +28,10 @@ from app.api.dns_tokens import token_key
 from app.api.ratelimit import ClientLimit, SlidingWindowLimiter, client_keys
 from app.shield import dns_background
 from app.shield.dns_decide import DnsAction, decide
-from app.shield.dns_message import DnsFormatError, DnsQuery, clamp_ttl, nxdomain, parse_query, servfail
+from app.shield.dns_message import DnsFormatError, DnsQuery, clamp_ttl, host_name, nxdomain, parse_query, servfail
 from app.shield.dns_stats import Outcome, stats
 from app.shield.dns_upstream import UpstreamError, resolve
+from app.shield.safe_search import safe_addresses, safe_response
 
 router = APIRouter(tags=["dns"])
 log = logging.getLogger("vatra.shield.dns")
@@ -146,6 +147,10 @@ async def _answer(message: bytes, started: float, key: str) -> Response:
     if action in (DnsAction.BLOCK, DnsAction.REFUSE):
         outcome = Outcome.BLOCKED if action == DnsAction.BLOCK else Outcome.REFUSED
         return _dns_response(nxdomain(query), started, outcome)
+    name = host_name(query.labels)
+    safe = safe_addresses(name) if name is not None else None
+    if safe is not None:   # Google: căutarea sigură (safe_search.py), fără upstream
+        return _dns_response(safe_response(query, safe), started, Outcome.SAFE_SEARCH)
     pending = action == DnsAction.CLASSIFY
     if pending and not _schedule_classification(query, key):
         return _dns_response(servfail(query), started, Outcome.SERVFAIL)

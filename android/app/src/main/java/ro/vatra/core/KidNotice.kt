@@ -9,7 +9,7 @@ package ro.vatra.core
 object KidNotice {
 
     /** Versiunea textului de mai jos: pe ea o confirmă copilul, nu pe cea cerută de server. */
-    const val VERSION = 3
+    const val VERSION = 4
 
     /** Serverul cere un text mai nou decât cel din aplicația asta: nu avem ce să-i dăm copilului să confirme. */
     fun isOutdated(wanted: Int): Boolean = wanted > VERSION
@@ -27,24 +27,29 @@ object KidNotice {
         Section("Cât se ține și cine vede", KEPT),
     )
 
-    private const val SUMMARY = "Un rezumat făcut din acestea de un program, cel mult o dată pe zi."
+    private const val SUMMARY =
+        "Un rezumat făcut din acestea de un program, cel mult o dată pe zi. Spune și câte căutări și video-uri au fost " +
+            "despre lucruri grele, ca violența, armele sau drogurile."
     private const val PROFILE =
-        "Un profil făcut din acestea de un program, cel mult o dată pe zi. Îl vezi și tu, la fel, în Vatra, pe " +
-            "telefon sau în browser, și poți răspunde."
+        "Un profil făcut din acestea de un program, cel mult o dată pe zi, cu câte căutări și video-uri au fost despre " +
+            "lucruri grele, ca violența, armele sau drogurile. Îl vezi și tu, la fel, în Vatra, pe telefon sau în browser, " +
+            "și poți răspunde."
     private const val NEW_DEVICE = "Părinții află când intri cu contul tău pe un dispozitiv nou."
 
     private fun seen(tier: Int): List<String> = if (tier == 1) listOf(
         "Ce video-uri vezi pe televizor și pe calculator și câte minute.",
         "Ce site-uri deschizi în browserul cu Vatra și ce a fost oprit acolo.",
+        "Ce cauți pe Google sau pe alt site de căutare, în browserul cu Vatra.",
         "Ce site-uri a blocat scutul pe telefonul tău.",
         "Ce aplicații ai pe telefon și câte minute le folosești, și după ora 22:00.",
         "Dacă Vatra merge pe telefonul tău.",
         "Ce ceri cu „Cer voie”.",
-        "Un rezumat făcut din acestea, cel mult o dată pe zi.",
+        "Un rezumat făcut din acestea, cel mult o dată pe zi. Spune și câte căutări și video-uri au fost despre lucruri " +
+            "grele, ca violența.",
         NEW_DEVICE,
     ) else listOf(
         "Video-urile YouTube pornite pe televizor și în browserul cu Vatra și câte minute te uiți.",
-        "Ce cauți acolo, ce ceri cu „Cer voie” și ce a fost oprit.",
+        "Ce cauți acolo și pe Google sau pe alte site-uri de căutare, ce ceri cu „Cer voie” și ce a fost oprit.",
         "Numele site-urilor deschise în browserul cu Vatra, nu și paginile citite.",
         "Site-urile blocate de scut pe telefonul tău.",
         "Ce aplicații ai pe telefon și câte minute le folosești, în total și după ora 22:00.",
@@ -75,7 +80,7 @@ object KidNotice {
         "Ce faci în jocurile și aplicațiile de pe telefon.",
         "Când cauți ajutor, de exemplu la Telefonul Copilului. Nici aplicațiile de ajutor pe care le știm.",
     ) else listOf(
-        "Apelurile, parolele și ce scrii pe site-uri sau în mesaje.",
+        "Apelurile, parolele și ce scrii pe site-uri sau în mesaje, în afară de căutări.",
         "Mesajele obișnuite pe care le primești.",
         "Ce faci în aplicațiile de pe telefon și site-urile care se deschid normal acolo.",
         "Ce se întâmplă pe televizor sau în browser cât e pornită acolo „Pauza pentru adulți”.",

@@ -65,7 +65,7 @@ def run_once(stop: threading.Event | None = None) -> int:
                 today = day_start(now, family_zone(db, kid))
                 if last is not None and (last >= today or newest is None or newest <= last):
                     continue
-                generate(db, kid, settings, utcnow())
+                generate(db, kid, settings, utcnow(), notify=True)
                 db.commit()
                 compare.refresh(db, kid_id)
             made += 1

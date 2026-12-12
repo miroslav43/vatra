@@ -47,6 +47,13 @@ interface KidsApi : KidAgentApi, KidPhoneApi {
     @PUT("kids/{id}/settings")
     suspend fun updateSettings(@Path("id") kidId: String, @Body body: KidSettingsUpdate): KidOut
 
+    /** Notificarea săptămânală a tutorelui care întreabă, când temele grele din profil cresc mult. */
+    @GET("kids/{id}/theme-notify")
+    suspend fun themeNotify(@Path("id") kidId: String): ThemeNotify
+
+    @PUT("kids/{id}/theme-notify")
+    suspend fun setThemeNotify(@Path("id") kidId: String, @Body body: ThemeNotify): ThemeNotify
+
     /** Codul de pe ecranul TV-ului sau al extensiei; 404 necunoscut, 410 expirat sau folosit. */
     @POST("kids/{id}/devices")
     suspend fun connectDevice(@Path("id") kidId: String, @Body body: PairClaimRequest): OkResponse
@@ -132,6 +139,10 @@ interface KidsApi : KidAgentApi, KidPhoneApi {
 
     @POST("me/kid/pause")
     suspend fun adultPause(@Body body: AdultPauseRequest): AdultPauseResponse
+
+    /** Doar verifică PIN-ul părintelui: 403 greșit, 409 fără PIN, 429 după prea multe încercări. */
+    @POST("me/kid/pin")
+    suspend fun checkPin(@Body body: AdultPauseRequest): OkResponse
 
     @DELETE("me/kid/pause")
     suspend fun endAdultPause(): OkResponse

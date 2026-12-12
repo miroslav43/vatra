@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -43,6 +44,7 @@ object Session {
     private val KEY_FAMILY = stringPreferencesKey("family")
     private val KEY_HELPERS = stringPreferencesKey("helpers")
     private val KEY_SUPPORTED = stringPreferencesKey("supported")
+    private val KEY_ACCOUNT_PENDING = booleanPreferencesKey("account_pending")
     private const val PHONE_PREFIX = "phone_"
     private val PHONE_ALLOWED = Regex("""^\+?[0-9 ()\-]{3,24}$""")
     private const val PHONE_MIN_DIGITS = 3
@@ -71,9 +73,14 @@ object Session {
     val tokenFlow: Flow<String?>
         get() = data.map { it[KEY_TOKEN] }.distinctUntilChanged()
 
-    /** Salvează tot răspunsul de la `POST /invites/{code}/accept`. */
-    suspend fun save(accept: AcceptResponse) {
+    /**
+     * Salvează tot răspunsul de la `POST /invites/{code}/accept`, de la crearea familiei sau de la intrarea cu cont.
+     * @param accountPending omul tocmai a intrat cu un cod și încă nu are cont: pasul de cont se reia la
+     *   fiecare pornire, până se face (vezi [accountPending]).
+     */
+    suspend fun save(accept: AcceptResponse, accountPending: Boolean = false) {
         store.edit { prefs ->
+            if (accountPending) prefs[KEY_ACCOUNT_PENDING] = true else prefs.remove(KEY_ACCOUNT_PENDING)
             prefs[KEY_TOKEN] = accept.deviceToken
             prefs[KEY_MEMBER] = Net.json.encodeToString(MemberOut.serializer(), accept.member)
             prefs[KEY_FAMILY] = Net.json.encodeToString(FamilyOut.serializer(), accept.family)
@@ -82,6 +89,20 @@ object Session {
         }
         cachedToken = accept.deviceToken
         tokenLoaded = true
+    }
+
+    /** Mai e de făcut contul acestui om? Se pune doar după un cod de invitație sau după crearea familiei. */
+    suspend fun accountPending(): Boolean = data.first()[KEY_ACCOUNT_PENDING] == true
+
+    suspend fun setAccountPending(pending: Boolean) {
+        store.edit { prefs -> if (pending) prefs[KEY_ACCOUNT_PENDING] = true else prefs.remove(KEY_ACCOUNT_PENDING) }
+    }
+
+    /** După ce omul și-a schimbat numele sau rolul. Fără sesiune nu face nimic: nu readuce un membru șters. */
+    suspend fun updateMember(member: MemberOut) {
+        store.edit { prefs ->
+            if (prefs[KEY_TOKEN] != null) prefs[KEY_MEMBER] = Net.json.encodeToString(MemberOut.serializer(), member)
+        }
     }
 
     suspend fun token(): String? = data.first()[KEY_TOKEN].also {

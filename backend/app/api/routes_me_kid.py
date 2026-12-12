@@ -124,6 +124,15 @@ def post_pause(
     return AdultPauseResponse(paused_until=until)
 
 
+@router.post("/me/kid/pin", response_model=OkResponse)
+def post_pin(
+    body: AdultPauseRequest, access: KidAccess = Depends(kid_access), db: Session = Depends(get_db)
+) -> OkResponse:
+    """E lângă dispozitiv un părinte? Doar verifică PIN-ul, cu aceleași limite ca pauza; nu schimbă nimic."""
+    _run(db, lambda: pause.check_pin(access, policy.ensure_device(db, access, utcnow()).device_id, body.pin))
+    return OkResponse()
+
+
 @router.delete("/me/kid/pause", response_model=OkResponse)
 def delete_pause(access: KidAccess = Depends(kid_access), db: Session = Depends(get_db)) -> OkResponse:
     _run(db, lambda: pause.end(db, policy.ensure_device(db, access, utcnow())))

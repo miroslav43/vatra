@@ -141,9 +141,12 @@ def _channel_of(event: KidEventIn, facts: dict[tuple[TargetKind, str], youtube.Y
 
 
 def search_fields(query: str, checked: Assessment) -> dict[str, Any] | None:
-    """Textul intră în istoric doar dacă modelul l-a verificat; altfel rămâne doar că a fost o căutare."""
+    """Textul intră în istoric doar dacă modelul l-a verificat; altfel rămâne doar că a fost o căutare.
+
+    Tema grea (violență, arme…) stă în `topic` și se numără în profil; o căutare neverificată nu are temă.
+    """
     if checked.action is DangerAction.SAVE:
-        return {"query": query}
+        return {"query": query, "topic": checked.theme.value if checked.theme else None}
     return {"query": None} if checked.action is DangerAction.UNCHECKED else None
 
 

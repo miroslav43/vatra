@@ -36,10 +36,14 @@ import ro.vatra.ui.theme.VatraScreen
 private const val WEEK_DAYS = 7
 private const val ALL_DAYS = 30
 
-/** Istoricul pe zile (ultima săptămână sau toate cele 30 de zile) și ștergerea lui. */
+/**
+ * Istoricul pe zile (ultima săptămână sau toate cele 30 de zile) și ștergerea lui. [heavyOnly]: doar căutările pe
+ * teme grele, deschis din profil, ca tutorele să vadă din ce vin cifrele de acolo.
+ */
 @Composable
-fun KidHistoryView(kid: KidOut, onBack: () -> Unit) {
+fun KidHistoryView(kid: KidOut, onBack: () -> Unit, heavyOnly: Boolean = false) {
     var range by rememberSaveable { mutableIntStateOf(WEEK_DAYS) }
+    var onlyHeavy by rememberSaveable { mutableStateOf(heavyOnly) }
     var days by remember { mutableStateOf<List<HistoryDay>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
@@ -75,6 +79,8 @@ fun KidHistoryView(kid: KidOut, onBack: () -> Unit) {
         onBack = onBack,
         onShowAll = if (range == WEEK_DAYS) ({ range = ALL_DAYS }) else null,
         onClear = { confirmClear = true },
+        heavyOnly = onlyHeavy,
+        onToggleHeavy = { onlyHeavy = !onlyHeavy },
     )
 }
 
@@ -87,16 +93,28 @@ fun KidHistoryContent(
     onBack: () -> Unit,
     onShowAll: (() -> Unit)?,
     onClear: () -> Unit,
+    heavyOnly: Boolean = false,
+    onToggleHeavy: (() -> Unit)? = null,
 ) {
     VatraScreen(title = "Istoric", onBack = onBack) {
         SecondaryText("Se păstrează 30 de zile. $kidName știe că îl vezi.")
         error?.let { MessageBox(it, MessageKind.ERROR) }
         ActionMessages(actions)
-        val filled = days?.filter { it.items.isNotEmpty() || it.watchMinutes > 0 }
+        onToggleHeavy?.let {
+            SmallLink(if (heavyOnly) "Arată tot istoricul" else "Doar căutările pe teme grele", onClick = it)
+        }
+        val filled = if (heavyOnly) {
+            days?.map { day -> day.copy(items = day.items.filter { it.theme != null }) }?.filter { it.items.isNotEmpty() }
+        } else {
+            days?.filter { it.items.isNotEmpty() || it.watchMinutes > 0 }
+        }
         when {
             filled == null -> if (error == null) LoadingBlock()
-            filled.isEmpty() -> EmptyState(R.drawable.ic_history, "Nimic în perioada aceasta")
-            else -> filled.forEach { DayGroup(it) }
+            filled.isEmpty() -> EmptyState(
+                R.drawable.ic_history,
+                if (heavyOnly) "Nicio căutare pe teme grele în perioada aceasta" else "Nimic în perioada aceasta",
+            )
+            else -> filled.forEach { DayGroup(it, showMinutes = !heavyOnly) }
         }
         onShowAll?.let { SmallLink("Arată toate cele 30 de zile", onClick = it) }
         if (!days.isNullOrEmpty()) {
@@ -114,10 +132,10 @@ fun KidHistoryContent(
 }
 
 @Composable
-private fun DayGroup(day: HistoryDay) {
+private fun DayGroup(day: HistoryDay, showMinutes: Boolean = true) {
     Row(verticalAlignment = Alignment.Bottom) {
         SectionTitle(KidTexts.day(day.day), modifier = Modifier.weight(1f))
-        SecondaryText("YouTube: ${KidTexts.minutes(day.watchMinutes)}")
+        if (showMinutes) SecondaryText("YouTube: ${KidTexts.minutes(day.watchMinutes)}")
     }
     if (day.items.isEmpty()) return
     GroupedList {
@@ -127,7 +145,9 @@ private fun DayGroup(day: HistoryDay) {
             ListRow(
                 title = KidPhoneTexts.historyTitle(entry) ?: KidTexts.historyTitle(entry),
                 titleColor = if (blocked) MaterialTheme.colorScheme.error else Color.Unspecified,
-                detail = KidTexts.historyDetail(entry),
+                // Tema grea, ca tutorele să vadă din ce vin cifrele „Căutări despre …” din profil.
+                detail = listOfNotNull(entry.theme?.let { "Temă grea: ${it.label}" }, KidTexts.historyDetail(entry))
+                    .joinToString(" · "),
                 leading = { IconTile(historyIcon(entry.kind), historyColor(entry.kind)) },
             )
         }

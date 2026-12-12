@@ -2,13 +2,15 @@
 de dinainte.
 
 Fiecare cifră devine un `ProfileFact` cu id și text în română; observațiile din profil pot trimite doar
-la aceste id-uri. Alertele, mesajele și aplicațiile de ajutor nu intră aici în niciun fel.
+la aceste id-uri. Alertele, mesajele și aplicațiile de ajutor nu intră aici în niciun fel: nici categoria, nici numărul lor.
+Temele grele (`theme:VIOLENCE` …) numără doar căutările verificate de model, cele care au și text în istoric; cele ale
+video-urilor (`theme:video:VIOLENCE`, minute) vin din titluri, doar cu KIDS_TITLE_ANALYSIS (`title_themes.py`).
 """
 
 from __future__ import annotations
 
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -16,7 +18,7 @@ from sqlalchemy import case, distinct, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.config_kids import kids_settings
-from app.contracts_kids import KidEventKind, KidTopic, ProfileFact
+from app.contracts_kids import KidEventKind, KidTopic, ProfileFact, SearchTheme
 from app.db_kids import KidEvent, KidRequest, KidSettings, YoutubeItem
 from app.kids.access import day_start
 from app.kids.phone import usage
@@ -32,6 +34,8 @@ MIN_EVENTS = 5
 LIMIT_TOLERANCE = 5          # minute peste limită care nu se pun la socoteală
 
 TOPIC_PREFIX = "topic:"
+THEME_PREFIX = "theme:"
+VIDEO_THEME_PREFIX = "theme:video:"   # tot „theme:”: agentul și ideile de discuție le tratează la fel
 FACT_WATCH = "watch"
 FACT_LATE = "late"
 FACT_SEARCHES = "searches"
@@ -63,6 +67,16 @@ TOPIC_LABELS: dict[KidTopic, str] = {
     KidTopic.OTHER: "Altceva",
 }
 
+# „Căutări despre …”
+THEME_LABELS: dict[SearchTheme, str] = {
+    SearchTheme.VIOLENCE: "violență",
+    SearchTheme.WEAPONS: "arme",
+    SearchTheme.EXTREMISM: "terorism și extremism",
+    SearchTheme.DRUGS: "droguri",
+    SearchTheme.GAMBLING: "pariuri și jocuri de noroc",
+    SearchTheme.ADULT: "sex și conținut pentru adulți",
+}
+
 
 @dataclass(frozen=True)
 class Pair:
@@ -85,6 +99,8 @@ class WeekStats:
     sites: Pair                              # site-uri diferite
     blocked: Pair
     events: int                              # câte evenimente sunt în ultimele 7 zile
+    themes: dict[SearchTheme, Pair]          # căutări pe teme grele, cele mai multe întâi; fără cele cu zero
+    video_themes: dict[SearchTheme, Pair] = field(default_factory=dict)   # minute, din titluri; idem
     phone: PhoneWeek = PhoneWeek()           # minutele din aplicații; gol fără telefon
 
     @property
@@ -123,9 +139,12 @@ def week_stats(db: Session, kid_id: str, zone: ZoneInfo, now: datetime) -> WeekS
     seconds: Counter[tuple[str, bool]] = Counter()
     counts: Counter[tuple[str, bool]] = Counter()
     readable: Counter[bool] = Counter()
+    themes: Counter[tuple[str, bool]] = Counter()
     for kind, topic, current, is_late_row, has_text, count, total in rows:
         counts[kind, current] += count
         readable[current] += count if has_text else 0
+        if kind == KidEventKind.SEARCH.value and has_text and topic in SearchTheme:
+            themes[topic, current] += count
         if kind != KidEventKind.WATCH.value:
             continue
         seconds[FACT_WATCH, current] += total or 0
@@ -148,6 +167,8 @@ def week_stats(db: Session, kid_id: str, zone: ZoneInfo, now: datetime) -> WeekS
     ).one()
     topics = {topic: minutes(topic.value) for topic in KidTopic}
     ordered = sorted(topics.items(), key=lambda pair: (-pair[1].now, -pair[1].before))
+    heavy = {theme: Pair(themes[theme.value, True], themes[theme.value, False]) for theme in SearchTheme}
+    heavy_ordered = sorted(heavy.items(), key=lambda pair: (-pair[1].now, -pair[1].before))
     return WeekStats(
         watch=minutes(FACT_WATCH),
         topics={topic: pair for topic, pair in ordered if not pair.empty},
@@ -157,6 +178,7 @@ def week_stats(db: Session, kid_id: str, zone: ZoneInfo, now: datetime) -> WeekS
         blocked=counted(KidEventKind.BLOCKED),
         events=sum(count for (_, current), count in counts.items() if current),
         phone=usage.phone_week(db, kid_id, zone, now),
+        themes={theme: pair for theme, pair in heavy_ordered if not pair.empty},
     )
 
 
@@ -182,6 +204,14 @@ def facts_out(stats: WeekStats) -> list[ProfileFact]:
     ):
         if not pair.empty:
             facts.append(ProfileFact(id=fact_id, text=f"{label}: {pair.now}, față de {pair.before}"))
+    facts += [
+        ProfileFact(id=theme_id(theme), text=f"Căutări despre {THEME_LABELS[theme]}: {pair.now}, față de {pair.before}")
+        for theme, pair in stats.themes.items()
+    ]
+    facts += [
+        ProfileFact(id=video_theme_id(theme), text=_minutes_line(f"Video-uri despre {THEME_LABELS[theme]}", pair))
+        for theme, pair in stats.video_themes.items()
+    ]
     return facts + _phone_facts(stats.phone)
 
 
@@ -199,6 +229,52 @@ def _phone_facts(phone: PhoneWeek) -> list[ProfileFact]:
         names = ", ".join(f"{title[:APP_NAME_MAX]} ({minutes_ro(minutes)})" for title, minutes in phone.top)
         facts.append(ProfileFact(id=FACT_PHONE_TOP, text=f"Cele mai folosite aplicații: {names}"))
     return facts
+
+
+def theme_id(theme: SearchTheme) -> str:
+    return f"{THEME_PREFIX}{theme.value}"
+
+
+def video_theme_id(theme: SearchTheme) -> str:
+    return f"{VIDEO_THEME_PREFIX}{theme.value}"
+
+
+@dataclass(frozen=True)
+class Watched:
+    title: str
+    this_week: bool
+    seconds: int
+
+
+def watched_titles(db: Session, kid_id: str, now: datetime) -> list[Watched]:
+    """Titlurile video-urilor văzute în ultimele 14 zile, cu secundele; goală cât KIDS_TITLE_ANALYSIS=false."""
+    if not kids_settings.title_analysis:
+        return []
+    this_week = (KidEvent.at > now - WEEK).label("this_week")
+    rows = db.execute(
+        select(YoutubeItem.title, this_week, func.sum(KidEvent.seconds))
+        .join(KidEvent, KidEvent.video_id == YoutubeItem.youtube_id)
+        .where(
+            YoutubeItem.kind == "VIDEO",
+            KidEvent.kid_id == kid_id,
+            KidEvent.kind == KidEventKind.WATCH.value,
+            KidEvent.at > now - 2 * WEEK,
+            KidEvent.at <= now,
+        )
+        .group_by(YoutubeItem.title, this_week)
+    ).all()
+    return [Watched(title, bool(current), int(total or 0)) for title, current, total in rows]
+
+
+def with_video_themes(stats: WeekStats, watched: list[Watched], themes: dict[str, SearchTheme]) -> WeekStats:
+    """Minutele pe temă grea, din titlurile care au una."""
+    seconds: Counter[tuple[SearchTheme, bool]] = Counter()
+    for item in watched:
+        if (theme := themes.get(item.title)) is not None:
+            seconds[theme, item.this_week] += item.seconds
+    pairs = {theme: Pair(round(seconds[theme, True] / 60), round(seconds[theme, False] / 60)) for theme in SearchTheme}
+    ordered = sorted(pairs.items(), key=lambda pair: (-pair[1].now, -pair[1].before))
+    return replace(stats, video_themes={theme: pair for theme, pair in ordered if not pair.empty})
 
 
 def habit_facts(

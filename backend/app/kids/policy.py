@@ -31,15 +31,15 @@ from app.db import Device
 from app.db_kids import KidDevice, KidRequest
 from app.family import errors
 from app.kids import youtube
-from app.kids.access import KidAccess, day_start, family_zone
+from app.kids.access import KidAccess, day_start, family_zone, guardian_names
 from app.kids.decisions import load_rules
+from app.kids.devices import PHONE_LABEL
 from app.kids.pause import is_paused
 from app.kids.push import KidPush, notify_guardians
 from app.kids.usage import minutes_today
 
 log = logging.getLogger("vatra.kids.policy")
 
-PHONE_LABEL = "Telefonul"
 REMOVED_PATH = "/v1/kid-ext/removed"
 _LINK_LABEL = "uninstall-link:"
 _OLD_NOTICE = "Informarea s-a schimbat între timp. Deschide din nou Vatra și citește-o pe cea nouă."
@@ -99,6 +99,7 @@ def build(db: Session, access: KidAccess, device: KidDevice, now: datetime) -> K
         sites_allowed=rules.targets(TargetKind.SITE, Decision.ALLOW),
         sites_denied=rules.targets(TargetKind.SITE, Decision.DENY),
         pending=open_targets(db, kid.id),
+        guardians=guardian_names(db, kid.id),
         uninstall_url=uninstall_url(device.device_id) if is_browser else None,
     )
 

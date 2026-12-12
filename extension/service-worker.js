@@ -25,6 +25,10 @@ chrome.webNavigation.onBeforeNavigate.addListener(({ frameId, tabId, url }) => {
 chrome.webNavigation.onCommitted.addListener(({ frameId, tabId, url }) => {
   if (frameId === 0) checkSite(tabId, url, true);
 });
+// O pagină care își schimbă adresa fără să se reîncarce (o căutare nouă din pagina de rezultate).
+chrome.webNavigation.onHistoryStateUpdated.addListener(({ frameId, tabId, url }) => {
+  if (frameId === 0) checkSite(tabId, url, true);
+});
 // Paginile pregătite dinainte de browser (prerender) ajung doar aici.
 chrome.tabs.onUpdated.addListener((tabId, change) => {
   if (change.url) checkSite(tabId, change.url);
@@ -59,6 +63,12 @@ const HANDLERS = {
   // pair.html
   "pair-start": (message) =>
     api("POST", "/pair/start", { kind: "BROWSER", label: message.label }, { auth: false }),
+  // Intrarea cu contul: parola trece doar prin acest apel; nu o păstrăm și nu o scriem nicăieri.
+  login: async ({ username, password, label }) => {
+    const session = await api("POST", "/account/login", { username, password, kind: "BROWSER", label }, { auth: false });
+    await connect(session);
+    return view();
+  },
   "pair-poll": async (message) => {
     const result = await api("POST", "/pair/poll", { poll_secret: message.secret }, { auth: false });
     if (result.state === "READY") await connect(result.session);
@@ -97,7 +107,7 @@ const HANDLERS = {
   "profile-reply": (message) => api("POST", "/me/kid/profile/reply", { text: message.text }),
 
   // help.html
-  help: () => T.help,
+  help: () => T.help,   // cu `back`: pagina de rezultate a căutării de pe web, dacă de acolo a venit
   "help-done": async () => { T.help = null; await saveSession("help"); return view(); },
 
   // popup.html

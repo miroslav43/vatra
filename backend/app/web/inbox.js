@@ -5,10 +5,32 @@
 import { button, el } from './dom.js';
 import {
   allGoodText, callFromPhone, formatLocalTime, helpHeadline, incidentStateText, proposalHeadline,
-  shieldText, urgencyText,
+  shieldText, statusSentence, STATUS_CALM_DETAIL, urgencyText,
 } from './texts.js';
 
 const FAMILY_KINDS = new Set(['PROPOSAL', 'ALL_GOOD']);
+
+function isRequest(item) {
+  return item.kind !== 'SHIELD_STATUS' && !FAMILY_KINDS.has(item.kind);
+}
+
+/**
+ * Starea paginii dintr-o privire: propoziția mare și starea focului. Doar cererile deschise contează;
+ * propunerile, rezumatele și scuturile nu schimbă focul (principiul 9).
+ * @returns {{sentence: string, detail: string, state: 'calm'|'attention'|'urgent'}}
+ */
+export function inboxStatus(items) {
+  const open = items.filter((item) => isRequest(item) && item.state !== 'CLOSED');
+  const urgent = open.some((item) => item.urgency === 'high');
+  const first = open[0];
+  let detail = STATUS_CALM_DETAIL;
+  if (first) detail = [helpHeadline(first.subjectName, first.kind, first.situation), formatLocalTime(first.createdAt)].join(' · ');
+  return Object.freeze({
+    sentence: statusSentence(open),
+    detail,
+    state: urgent ? 'urgent' : open.length ? 'attention' : 'calm',
+  });
+}
 
 const EMPTY_TITLE = 'Nicio cerere acum.';
 const EMPTY_DETAIL = 'Cererile noi apar aici singure cât pagina e deschisă. Notificarea vine doar pe telefon.';
@@ -68,7 +90,7 @@ function emptyState() {
 }
 
 export function renderInbox(container, items, onOpen, onTalked) {
-  const requests = items.filter((item) => item.kind !== 'SHIELD_STATUS' && !FAMILY_KINDS.has(item.kind));
+  const requests = items.filter(isRequest);
   const shields = items.filter((item) => item.kind === 'SHIELD_STATUS');
   const proposals = items.filter((item) => item.kind === 'PROPOSAL');
   const summaries = items.filter((item) => item.kind === 'ALL_GOOD');

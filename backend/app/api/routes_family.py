@@ -21,18 +21,18 @@ from app.contracts import (
     AcceptResponse,
     CreateFamilyRequest,
     CreateInviteRequest,
-    FamilyOut,
     InviteOut,
-    MemberOut,
     OkResponse,
-    PersonRef,
     PushTokenRequest,
     Role,
 )
-from app.db import Device, Family, Invite, Member, SupportLink, get_db, new_id, utcnow
+from app.db import Device, Family, Invite, Member, get_db, new_id, utcnow
 from app.family.errors import FamilyError
 from app.family.membership import create_family as create_family_rows
 from app.family.membership import create_invite as create_invite_row
+from app.family.push import FamilyPush, notify_members
+from app.family.session import accept_response
+from app.kids.devices import PHONE_NEEDS_PIN, is_zone_phone
 from app.kids.policy import device_removed
 
 log = logging.getLogger(__name__)
@@ -60,15 +60,7 @@ def create_family(
         db.rollback()
         raise HTTPException(exc.http_status, exc.message) from None
     member, family = created.member, created.family
-    response = AcceptResponse(
-        device_token=token,
-        member=MemberOut(
-            id=member.id, display_name=member.display_name, role=Role(member.role), is_minor=member.is_minor
-        ),
-        family=FamilyOut(id=family.id, name=family.name),
-        helpers=[],
-        supported=[],
-    )
+    response = accept_response(db, member, family, token)
     db.commit()
     return response
 
@@ -127,18 +119,7 @@ def accept_invite(
     db.add(device)
     invite.uses += 1
 
-    response = AcceptResponse(
-        device_token=token,
-        member=MemberOut(
-            id=member.id,
-            display_name=member.display_name,
-            role=Role(member.role),
-            is_minor=member.is_minor,
-        ),
-        family=FamilyOut(id=family.id, name=family.name),
-        helpers=_helpers_of(db, member.id),
-        supported=_supported_by(db, member.id),
-    )
+    response = accept_response(db, member, family, token)
     db.commit()
     log.info("invite.accepted member_id=%s device_id=%s", member.id, device.id)
     return response
@@ -168,7 +149,12 @@ def logout_device(
     device: Device = Depends(current_device),
     db: Session = Depends(get_db),
 ) -> OkResponse:
-    """„Ieși”: revocă doar dispozitivul din spatele tokenului; după asta tokenul primește 401."""
+    """„Ieși”: revocă doar dispozitivul din spatele tokenului; după asta tokenul primește 401.
+
+    403 pe telefonul unui copil cu zona pornită: de acolo se iese cu PIN (`POST /me/kid/logout`).
+    """
+    if is_zone_phone(db, device):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, PHONE_NEEDS_PIN)
     now = utcnow()
     device_removed(db, device.id, now)  # un TV sau o extensie de copil: tutorii află că a ieșit
     device.revoked_at = now
@@ -225,24 +211,8 @@ def _member_for_invite(db: Session, invite: Invite) -> Member:
     db.add(member)
     db.flush()
     invite.member_id = member.id
+    adults = select(Member.id).where(
+        Member.family_id == invite.family_id, Member.role == Role.ADULT.value, Member.id != member.id
+    )
+    notify_members(db, db.scalars(adults).all(), FamilyPush.FAMILY_JOINED, utcnow())
     return member
-
-
-def _helpers_of(db: Session, member_id: str) -> list[PersonRef]:
-    rows = db.execute(
-        select(Member.id, Member.display_name)
-        .join(SupportLink, SupportLink.helper_id == Member.id)
-        .where(SupportLink.supported_id == member_id, SupportLink.active.is_(True))
-        .order_by(SupportLink.priority, Member.display_name)
-    )
-    return [PersonRef(id=row.id, display_name=row.display_name) for row in rows]
-
-
-def _supported_by(db: Session, member_id: str) -> list[PersonRef]:
-    rows = db.execute(
-        select(Member.id, Member.display_name)
-        .join(SupportLink, SupportLink.supported_id == Member.id)
-        .where(SupportLink.helper_id == member_id, SupportLink.active.is_(True))
-        .order_by(SupportLink.priority, Member.display_name)
-    )
-    return [PersonRef(id=row.id, display_name=row.display_name) for row in rows]

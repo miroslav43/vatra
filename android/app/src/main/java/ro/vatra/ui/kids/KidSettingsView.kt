@@ -10,23 +10,22 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import ro.vatra.core.Session
-import ro.vatra.core.model.GuardianAdd
 import ro.vatra.core.model.KidOut
 import ro.vatra.core.model.KidSettingsUpdate
+import ro.vatra.core.model.NAME_MAX_LENGTH
+import ro.vatra.core.model.ThemeNotify
 import ro.vatra.core.model.PersonRef
 import ro.vatra.core.model.Role
 import ro.vatra.sensors.share.RomanianNames
 import ro.vatra.ui.family.loadFamily
-import ro.vatra.ui.theme.Avatar
 import ro.vatra.ui.theme.BigButton
 import ro.vatra.ui.theme.ConfirmDialog
 import ro.vatra.ui.theme.GroupedList
 import ro.vatra.ui.theme.InfoCard
 import ro.vatra.ui.theme.ListRow
-import ro.vatra.ui.theme.RowDivider
 import ro.vatra.ui.theme.SecondaryButton
 import ro.vatra.ui.theme.SectionNote
 import ro.vatra.ui.theme.SectionTitle
@@ -37,9 +36,8 @@ import ro.vatra.ui.theme.VatraScreen
 
 private val LIMIT_RANGE = 5..24 * 60
 private const val LIMIT_DIGITS = 4
-private val PIN_LENGTH = 4..8
 
-/** Treapta, limita de minute, PIN-ul, tutorii și ștergerea zonei. [onLeave] iese din ecranul copilului. */
+/** Numele, treapta, limita de minute, PIN-ul, tutorii și ștergerea zonei. [onLeave] iese din ecranul copilului. */
 @Composable
 fun KidSettingsView(kid: KidOut, reload: suspend () -> Unit, onLeave: () -> Unit, onBack: () -> Unit) {
     val actions = rememberKidActions(reload)
@@ -70,9 +68,11 @@ fun KidSettingsContent(
 ) {
     VatraScreen(title = "Setări și tutori", onBack = onBack) {
         ActionMessages(actions)
+        NameSection(kid, actions.busy, save)
         TierSection(kid, actions.busy, save)
         LimitSection(kid, actions.busy, save)
         PinSection(kid, actions.busy, save)
+        ThemeNotifySection(kid, actions)
         GuardiansSection(kid, myId, adults, actions, onLeave)
         DeleteSection(kid, actions, onLeave)
     }
@@ -86,6 +86,33 @@ private fun TierSection(kid: KidOut, busy: Boolean, save: (String, KidSettingsUp
     if (tier != kid.tier) {
         BigButton("Treci la treapta $tier", enabled = !busy, onClick = {
             save("Am trecut la treapta $tier.", KidSettingsUpdate(tier = tier))
+        })
+    }
+}
+
+/** Notificarea săptămânală, doar pentru tutorele acesta: oprită implicit, pornită de el (principiul 9). */
+@Composable
+private fun ThemeNotifySection(kid: KidOut, actions: KidActions) {
+    var on by remember(kid.id) { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(kid.id) {
+        (kidCall("notificarea săptămânală") { themeNotify(kid.id) } as? UiResult.Ok)?.let { on = it.value.on }
+    }
+    val current = on ?: return
+    InfoCard {
+        Text("Anunță-mă despre temele grele", style = MaterialTheme.typography.titleLarge)
+        Text(
+            "Cel mult o dată pe săptămână, când profilul arată că au crescut mult căutările sau video-urile despre " +
+                "violență, arme, extremism, droguri, pariuri sau sex. Notificarea nu spune ce și nici despre cine; " +
+                "vine după orele tale de liniște. Alertele grave vin oricum, imediat.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Text(if (current) "Acum: pornită, doar pentru tine." else "Acum: oprită.", style = MaterialTheme.typography.bodyMedium)
+        SecondaryButton(if (current) "Oprește notificarea" else "Pornește notificarea", enabled = !actions.busy, onClick = {
+            val wanted = !current
+            actions.run(
+                if (wanted) "Te anunțăm când temele grele cresc mult." else "Am oprit notificarea.",
+                { kidCall("notificarea săptămânală") { setThemeNotify(kid.id, ThemeNotify(wanted)) } },
+            ) { on = it.on }
         })
     }
 }
@@ -119,77 +146,22 @@ private fun LimitSection(kid: KidOut, busy: Boolean, save: (String, KidSettingsU
 }
 
 @Composable
-private fun PinSection(kid: KidOut, busy: Boolean, save: (String, KidSettingsUpdate) -> Unit) {
-    var pin by remember { mutableStateOf("") }
-    SectionTitle("PIN pentru adulți")
+private fun NameSection(kid: KidOut, busy: Boolean, save: (String, KidSettingsUpdate) -> Unit) {
+    var name by remember(kid.displayName) { mutableStateOf(kid.displayName) }
+    SectionTitle("Numele")
     InfoCard {
-        Text(
-            "Pe televizor și în browser, PIN-ul pornește „Pauză pentru adulți”: două ore fără reguli și fără istoric. " +
-                if (kid.hasPin) "Ai deja un PIN; aici îl schimbi." else "Încă nu ai ales un PIN.",
-            style = MaterialTheme.typography.bodyLarge,
-        )
         VatraField(
-            value = pin,
-            onValueChange = { value -> pin = value.filter { it in '0'..'9' }.take(PIN_LENGTH.last) },
-            label = "Între 4 și 8 cifre",
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+            value = name,
+            onValueChange = { name = it.take(NAME_MAX_LENGTH) },
+            label = "Numele copilului",
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
         )
-        SecondaryButton("Salvează PIN-ul", enabled = !busy && pin.length in PIN_LENGTH, onClick = {
-            save("Am salvat PIN-ul.", KidSettingsUpdate(pin = pin))
-            pin = ""
-        })
-    }
-}
-
-@Composable
-private fun GuardiansSection(kid: KidOut, myId: String?, adults: List<PersonRef>, actions: KidActions, onLeave: () -> Unit) {
-    var toRemove by remember { mutableStateOf<PersonRef?>(null) }
-
-    toRemove?.let { person ->
-        val self = person.id == myId
-        ConfirmDialog(
-            title = if (self) "Nu mai vrei să fii tutore?" else "Scoți pe ${person.displayName} dintre tutori?",
-            text = if (self) "Nu vei mai vedea nimic din zona copilului." else "Nu va mai vedea nimic din zona copilului.",
-            confirm = if (self) "Da, ies" else "Scoate",
-            onConfirm = {
-                actions.run("Am scos tutorele.", { kidCall("scoaterea tutorelui") { removeGuardian(kid.id, person.id) } }) {
-                    if (self) onLeave()
-                }
-            },
-            onDismiss = { toRemove = null },
-            destructive = true,
+        SecondaryButton(
+            text = "Salvează numele",
+            enabled = !busy && name.isNotBlank() && name.trim() != kid.displayName,
+            onClick = { save("Am schimbat numele.", KidSettingsUpdate(displayName = name.trim())) },
         )
     }
-
-    SectionTitle("Tutorii")
-    GroupedList {
-        kid.guardians.forEachIndexed { index, person ->
-            if (index > 0) RowDivider()
-            ListRow(
-                title = if (person.id == myId) "${person.displayName} (tu)" else person.displayName,
-                leading = { Avatar(person.displayName, person.id) },
-                // Ultimul tutore nu se poate scoate; pentru asta se șterge zona.
-                trailing = if (kid.guardians.size > 1) ({ RowAction("Scoate", enabled = !actions.busy) { toRemove = person } }) else null,
-            )
-        }
-        adults.filter { adult -> kid.guardians.none { it.id == adult.id } }.forEach { adult ->
-            RowDivider()
-            ListRow(
-                title = adult.displayName,
-                detail = "Nu e tutore",
-                leading = { Avatar(adult.displayName, adult.id) },
-                trailing = {
-                    RowAction("Adaugă", enabled = !actions.busy) {
-                        actions.run("${adult.displayName} e acum tutore.", {
-                            kidCall("adăugarea tutorelui") { addGuardian(kid.id, GuardianAdd(adult.id)) }
-                        })
-                    }
-                },
-            )
-        }
-    }
-    SectionNote("Doar tutorii văd zona copilului și răspund la cereri.")
 }
 
 @Composable
@@ -198,11 +170,12 @@ private fun DeleteSection(kid: KidOut, actions: KidActions, onLeave: () -> Unit)
     if (confirm) {
         ConfirmDialog(
             title = "Ștergi zona copilului?",
-            text = "Se șterg istoricul, profilul, lista aprobată, alertele și setările ${RomanianNames.genitive(kid.displayName)}, iar " +
-                "televizorul și browserul se deconectează. Nu se pot aduce înapoi.",
+            text = KidDeleteTexts.confirm(kid.displayName),
             confirm = "Șterge tot",
             onConfirm = {
-                actions.run("Am șters zona copilului.", { kidCall("ștergerea zonei") { deleteKidZone(kid.id) } }) { onLeave() }
+                actions.run("Am șters zona copilului.", {
+                    kidCall("ștergerea zonei") { deleteKidZone(kid.id) }
+                }) { onLeave() }
             },
             onDismiss = { confirm = false },
             destructive = true,
@@ -217,4 +190,16 @@ private fun DeleteSection(kid: KidOut, actions: KidActions, onLeave: () -> Unit)
             trailing = {},
         )
     }
+    SectionNote(KidDeleteTexts.NOTE)
+}
+
+internal object KidDeleteTexts {
+
+    /** Ce se șterge: tot ce are Vatra despre copil, contul lui și toate dispozitivele lui. */
+    fun confirm(name: String): String =
+        "Se șterg profilul și contul ${RomanianNames.genitive(name)}, istoricul, lista aprobată, alertele și " +
+            "setările. Telefonul, televizorul și browserul lui se deconectează. Nu se pot aduce înapoi."
+
+    const val NOTE =
+        "Un minor care a intrat în familie cu o invitație veche rămâne în familie, dar fără zona copilului."
 }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -63,7 +64,7 @@ fun GroupedList(modifier: Modifier = Modifier, content: @Composable ColumnScope.
 @Composable
 fun RowDivider(inset: Boolean = true) {
     val start = if (inset) VatraDimens.Gap + LocalVatraStyle.current.iconTile + 14.dp else VatraDimens.Gap
-    HorizontalDivider(color = VatraColors.Separator, modifier = Modifier.padding(start = start))
+    HorizontalDivider(thickness = 0.5.dp, color = VatraColors.Separator, modifier = Modifier.padding(start = start))
 }
 
 /**
@@ -108,7 +109,7 @@ fun ListRow(
             onClick != null -> Icon(
                 painterResource(R.drawable.ic_chevron_right),
                 contentDescription = null,
-                tint = VatraColors.Outline,
+                tint = VatraColors.Chevron,
                 modifier = Modifier.size(22.dp),
             )
         }
@@ -134,7 +135,7 @@ fun IconTile(@DrawableRes icon: Int, color: Color = Color.Unspecified) {
     Box(
         modifier = Modifier
             .size(size)
-            .clip(MaterialTheme.shapes.extraSmall)
+            .clip(RoundedCornerShape(size * 0.24f))
             .background(color.takeOrElse { MaterialTheme.colorScheme.primary }),
         contentAlignment = Alignment.Center,
     ) {

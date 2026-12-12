@@ -19,6 +19,7 @@ from typing import Any
 
 from app.config import settings
 from app.contracts import SignalType
+from app.family.push import FamilyPush
 from app.kids.push import KidPush
 
 log = logging.getLogger("vatra.worker.fcm")
@@ -36,12 +37,22 @@ BODIES: dict[str, str] = {
     KidPush.KID_REQUEST.value: "Cineva din familie îți cere voie",
     KidPush.KID_ALERT.value: "Ai ceva important de citit în Vatra",
     KidPush.KID_REMOVED.value: SHIELD_BODY,
+    KidPush.KID_DEVICE.value: "Un dispozitiv nou a intrat în familie",
+    KidPush.KID_TIER.value: "Vatra are o propunere pentru un copil",
     KidPush.KID_AGENT.value: "Vezi ce a hotărât Vatra azi",
+    KidPush.KID_THEMES.value: "Profilul săptămânii are ceva de discutat",
+    # schimbări în familie
+    FamilyPush.FAMILY_JOINED.value: "Cineva a intrat în familie",
+    FamilyPush.FAMILY_LEFT.value: "Cineva nu mai e în familie",
+    FamilyPush.FAMILY_ROLE.value: "S-a schimbat un rol în familie",
+    FamilyPush.KID_OFFER.value: "Cineva te roagă să ai grijă de un copil",
+    FamilyPush.KID_GUARDIANS.value: "S-au schimbat tutorii unui copil",
+    FamilyPush.KID_GONE.value: "Zona unui copil a fost ștearsă",
     # ALL_GOOD nu are notificare (principiul 9): rezumatul se vede doar în inbox.
 }
 # Cu aplicația în fundal, canalul îl alege sistemul: fără asta, „Cer voie” ar suna ca o cerere de ajutor.
 CHANNELS: dict[str, str] = {
-    kind.value: "kids" for kind in (KidPush.KID_REQUEST, KidPush.KID_REMOVED, KidPush.KID_AGENT)
+    kind.value: "kids" for kind in (*KidPush, *FamilyPush) if kind is not KidPush.KID_ALERT
 }
 _APP_NAME = "vatra"
 

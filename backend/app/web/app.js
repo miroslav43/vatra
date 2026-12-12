@@ -1,25 +1,24 @@
-// Pagina omului de sprijin: intrarea cu codul de invitație, lista cererilor și o cerere.
+// Pagina omului de sprijin: intrarea (cont sau cod de invitație, în login.js), lista cererilor și o cerere.
 // Navigarea e în fragment (#/ și #/cerere/<id>), care nu ajunge la server și nici în loguri.
 
 import * as api from './api.js';
 import { loadAvailability, resetAvailability, setupAvailability } from './availability.js';
 import { showMessage } from './dom.js';
-import { renderInbox, renderInboxLoading } from './inbox.js';
+import { mountHearth } from './hearth.js';
+import { inboxStatus, renderInbox, renderInboxLoading } from './inbox.js';
+import { clearLoginFields, setupLogin, showLoginMessages } from './login.js';
 import { isValidId } from './model.js';
 import { renderPlans } from './plans.js';
 import { createPoller } from './poll.js';
 import { renderRequest } from './request.js';
 
 const POLL_MS = 5000;
-const CODE_PATTERN = /^[A-Z0-9]{4,32}$/;
 const REQUEST_ROUTE = /^#\/cerere\/([^/]+)$/;
-const SIGNED_OUT = 'Nu mai ești conectat. Intră din nou cu codul de invitație.';
+const SIGNED_OUT = 'Nu mai ești conectat. Intră din nou în cont.';
 const LOGGED_OUT = 'Ai ieșit. Pagina nu mai ține minte intrarea pe acest calculator.';
 const LOGOUT_UNCONFIRMED = 'Ai ieșit de pe acest calculator, dar serverul nu a putut fi anunțat. '
   + 'Intrarea acestei pagini poate rămâne activă pe server.';
-const SIGNED_OUT_ELSEWHERE = 'Ai ieșit din altă filă. Intră din nou cu codul de invitație.';
-const BAD_CODE = 'Codul are doar litere și cifre (între 4 și 32), ca pe telefon.';
-const NOT_A_HELPER = 'Codul acesta nu e al unui om de sprijin. Pagina arată doar cererile primite de cei care ajută.';
+const SIGNED_OUT_ELSEWHERE = 'Ai ieșit din altă filă. Intră din nou în cont.';
 const STORAGE_BLOCKED = 'Browserul nu lasă pagina să țină minte intrarea. Încearcă într-o fereastră obișnuită, nu privată.';
 const EMPTY_REQUEST = Object.freeze({
   id: null, incident: null, busy: false, loadError: '', actionError: '', notice: '',
@@ -34,6 +33,7 @@ let inboxSignature = null;
 let current = EMPTY_REQUEST;
 let requestSignature = null;
 let plansView = EMPTY_PLANS;
+const hearths = {};
 
 const inboxPoller = createPoller(refreshInbox, POLL_MS);
 const requestPoller = createPoller(refreshRequest, POLL_MS);
@@ -45,6 +45,17 @@ function showView(name) {
   $('who').hidden = !session;
   $('who-name').textContent = session ? [session.name, session.family].filter(Boolean).join(' · ') : '';
   views[name].querySelector('h1')?.focus({ preventScroll: true });
+  // Focul pornește doar pe vederea afișată; pe cerere nu există (fără 3D acolo).
+  const hearthNode = views[name].querySelector('.hearth');
+  if (hearthNode && !hearths[name]) hearths[name] = mountHearth(hearthNode, { mood: 'calm' });
+}
+
+/** Propoziția mare și focul spun același lucru: câte cereri sunt deschise și cât de urgente. */
+function showStatus(items) {
+  const status = inboxStatus(items);
+  if ($('status-line').textContent !== status.sentence) $('status-line').textContent = status.sentence;
+  $('status-detail').textContent = status.detail;
+  hearths.inbox?.setState(status.state);
 }
 
 function route() {
@@ -78,51 +89,22 @@ function goTo(hash) {
 function showLogin(errorText = '', infoText = '') {
   inboxPoller.stop();
   requestPoller.stop();
-  showMessage($('login-error'), errorText);
-  showMessage($('login-info'), infoText);
+  showLoginMessages(errorText, infoText);
   showView('login');
 }
 
-function setLoginBusy(busy) {
-  $('login-submit').disabled = busy;
-  $('login-submit').textContent = busy ? 'Se verifică…' : 'Intră';
-}
-
-async function onLoginSubmit(event) {
-  event.preventDefault();
-  const code = $('code').value.trim().toUpperCase();
-  showMessage($('login-info'), '');
-  if (!CODE_PATTERN.test(code)) {
-    showMessage($('login-error'), BAD_CODE);
-    return;
-  }
-  setLoginBusy(true);
-  try {
-    const result = await api.acceptInvite(code);
-    if (!result.supportsSomeone && result.role !== 'ADULT') {
-      showMessage($('login-error'), NOT_A_HELPER);
-      return;
-    }
-    signIn(Object.freeze({ token: result.token, name: result.name, family: result.family }));
-  } catch (error) {
-    showMessage($('login-error'), error.message);
-  } finally {
-    setLoginBusy(false);
-  }
-}
-
+/** Păstrează sesiunea și deschide lista. Întoarce un text dacă browserul n-a lăsat-o salvată. */
 function signIn(next) {
   try {
     api.saveSession(next);
   } catch {
-    showMessage($('login-error'), STORAGE_BLOCKED);
-    return;
+    return STORAGE_BLOCKED;
   }
   session = next;
-  $('code').value = '';
-  showMessage($('login-error'), '');
+  clearLoginFields();
   window.history.replaceState(null, '', '#/');
   route();
+  return '';
 }
 
 /** Șterge sesiunea salvată (doar dacă e tot a noastră) și golește pagina. */
@@ -182,6 +164,7 @@ function showInbox() {
   current = EMPTY_REQUEST;
   requestSignature = null;
   if (inboxSignature === null) renderInboxLoading($('inbox-list'));
+  $('inbox-title').textContent = session?.name ? `Bună, ${session.name.split(' ')[0]}.` : 'Cereri de ajutor';
   showView('inbox');
   inboxPoller.start();
   // Planurile: o citire la intrarea în listă și după fiecare acțiune, fără polling (principiul 9).
@@ -202,6 +185,7 @@ async function refreshInbox() {
     if (signature !== inboxSignature) {
       inboxSignature = signature;
       renderInbox($('inbox-list'), items, (id) => goTo(`#/cerere/${encodeURIComponent(id)}`), onTalked);
+      showStatus(items);
     }
   } catch (error) {
     if (session?.token !== token) return;
@@ -354,7 +338,7 @@ async function runAction(action, notice) {
 
 // ------------------------------------------------------------------ pornire
 
-$('login-form').addEventListener('submit', onLoginSubmit);
+setupLogin(signIn);
 $('logout').addEventListener('click', onLogout);
 setupAvailability(() => session?.token, () => signOut(SIGNED_OUT));
 window.addEventListener('hashchange', route);

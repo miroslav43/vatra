@@ -1,21 +1,35 @@
 # Vatra: extensia pentru browserul copilului
 
 Merge în Chrome și Edge (versiunea 111 sau mai nouă). Arată copilului video-urile aprobate, oprește site-urile
-nepotrivite și ține minutele de YouTube, după treapta copilului din aplicația Vatra.
+nepotrivite și ține minutele de YouTube, după treapta copilului din aplicația Vatra. Căutările de pe YouTube și
+de pe Google, Bing și celelalte motoare de căutare trec prin filtrul de pericol; în profil vezi câte au fost despre
+teme grele (violență, arme, extremism, droguri, pariuri, sex). Mesajele nu se citesc. Căutarea sigură e impusă pe
+Google, Bing, DuckDuckGo, Yahoo și Brave: rezultatele explicite nu apar.
 
-## Instalare
+## Instalare, pas cu pas, pentru părinte
 
 1. Fă copilului un **cont Windows separat**, de tip standard, fără drepturi de administrator. Intră în el și fă pașii de
    mai jos acolo. Contul tău rămâne neatins.
-2. Copiază directorul `extension` pe laptop, într-un loc de unde nu se șterge (de exemplu `C:\Vatra\extension`).
+2. Extensia merge doar în profilul de browser în care e instalată. Un alt profil deschis de copil nu o are, de aceea
+   în „Ce nu acoperă” de mai jos e și cum se închide adăugarea de profiluri.
+3. Copiază directorul `extension` pe laptop, într-un loc de unde nu se șterge (de exemplu `C:\Vatra\extension`).
    Dacă se mută sau se șterge, extensia nu mai merge.
-3. Deschide `chrome://extensions` (în Edge: `edge://extensions`) și pornește „Mod dezvoltator”.
-4. Apasă „Încarcă extensia neîmpachetată” și alege directorul.
-5. Se deschide o pagină cu un cod mare. Pe telefonul tău, în Vatra, la „Copiii mei”, alege copilul și scrie codul.
-   Codul merge 10 minute.
-6. Copilul citește ce se vede și apasă „Am înțeles”. Până atunci nu pleacă nimic din browserul acesta, chiar dacă a
-   citit deja pe televizor. Textul e același peste tot, deci spune și ce se vede de pe telefon. Când crește treapta sau
-   se schimbă textul, informarea apare din nou.
+4. Deschide `chrome://extensions` (în Edge: `edge://extensions`) și pornește „Mod dezvoltator”.
+5. Apasă „Încarcă extensia neîmpachetată” și alege directorul.
+6. Se deschide o pagină cu un cod mare. Sunt două feluri de a conecta browserul:
+   - **Cu cod (cel obișnuit):** pe telefonul tău, în Vatra, la „Copiii mei”, alege copilul și scrie codul. Codul merge
+     10 minute.
+   - **Cu contul copilului:** dacă i-ai făcut copilului nume de utilizator și parolă în Vatra, apasă „Intră cu contul
+     copilului” și scrie-le. Parola nu se salvează în browser. Tu primești o notificare că a intrat un dispozitiv nou
+     și îl poți scoate oricând din „Copiii mei”. Un adult nu intră aici: contul unui adult merge doar pe telefon și pe
+     pagina web a omului de sprijin.
+7. Browserul apare în „Copiii mei” cu numele lui real, de exemplu „Chrome pe Windows”, „Edge pe Mac” sau „Chrome pe
+   Chromebook”.
+8. Copilul citește ce se vede și apasă „Am înțeles”. Până atunci nu pleacă nimic din browserul acesta, chiar dacă a
+   citit deja pe televizor. Textul e același peste tot, deci spune și ce se vede de pe telefon. Când crește treapta sau se schimbă textul, informarea apare din nou.
+
+**Ajutor.** În fereastra mică a extensiei (iconița Vatra) e mereu butonul „Ajutor”: arată 116 111 (Telefonul Copilului,
+gratuit) și 112. Nu trimite nimic și nu anunță pe nimeni.
 
 Dacă scrie „Actualizează Vatra ca să continui”, copiază directorul nou peste cel vechi și apasă „Reîncarcă” la Vatra, în
 `chrome://extensions`.

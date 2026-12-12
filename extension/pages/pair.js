@@ -1,6 +1,6 @@
-/* Conectarea: codul mare → părintele îl scrie în „Copiii mei” → informarea copilului → gata. */
+/* Conectarea: codul mare → părintele îl scrie în „Copiii mei” → informarea copilului → gata.
+   A doua cale: copilul intră singur cu numele și parola lui (login.js), apoi drumul e același. */
 
-const LABEL = `${navigator.userAgent.includes("Edg/") ? "Edge" : "Chrome"} pe laptop`;
 let attempt = 0;      // un cod nou oprește întrebările pentru cel vechi
 
 const sheet = (...children) => render(el("div", { class: "sheet" }, ...children));
@@ -18,7 +18,8 @@ function showIntro(disconnected) {
       ? "Un părinte a scos browserul acesta din Vatra. Acum nu mai filtrează nimic și nu mai trimite nimic."
       : "Părintele are nevoie de telefonul lui, cu aplicația Vatra. Până la conectare, extensia nu blochează nimic."),
     el("div", { class: "actions" },
-      el("button", { onclick: newCode }, disconnected ? "Conectează din nou" : "Arată codul")),
+      el("button", { onclick: newCode }, disconnected ? "Conectează din nou" : "Arată codul"),
+      withAccount()),
   );
   if (!disconnected) newCode();
 }
@@ -26,7 +27,7 @@ function showIntro(disconnected) {
 async function newCode() {
   const mine = ++attempt;
   try {
-    const pair = await call("pair-start", { label: LABEL });
+    const pair = await call("pair-start", { label: deviceLabel() });
     if (mine !== attempt) return;
     showCode(pair);
     poll(mine, pair);
@@ -42,14 +43,25 @@ function showCode(pair) {
     el("p", {}, "Pe telefonul părintelui: „Copiii mei” → copilul tău → „Televizor și browser” → „Conectează cu un cod”. Dacă nu e încă un copil în listă, se adaugă întâi."),
     el("div", { class: "code", "aria-live": "polite" }, pair.code),
     el("p", { class: "soft" }, `Codul merge până la ${until}. Pagina continuă singură după ce îl scrii.`),
+    el("div", { class: "actions" }, withAccount()),
   );
+}
+
+/** A doua cale. Cât e deschis formularul nu mai întrebăm serverul despre cod (`attempt` crește). */
+function withAccount() {
+  return el("button", { class: "quiet", onclick: openLogin }, "Intră cu contul copilului");
+}
+
+function openLogin() {
+  attempt += 1;
+  showLogin({ back: newCode, done: (view) => (view.policy ? afterPair(view) : waiting()) });
 }
 
 function showProblem(text) {
   sheet(
     el("h1", {}, "Codul nu mai merge"),
     el("p", { class: "error" }, text),
-    el("div", { class: "actions" }, el("button", { onclick: newCode }, "Cod nou")),
+    el("div", { class: "actions" }, el("button", { onclick: newCode }, "Cod nou"), withAccount()),
   );
 }
 
@@ -58,6 +70,7 @@ function poll(mine, pair) {
     if (mine !== attempt) return;
     try {
       const { state, view } = await call("pair-poll", { secret: pair.poll_secret });
+      // Conectat: mergem mai departe și dacă între timp s-a deschis formularul cu cont.
       if (state === "READY") return view.policy ? afterPair(view) : waiting();
     } catch (error) {
       if (error.status === 404 || error.status === 410) return showProblem("Codul a expirat. Cere unul nou.");

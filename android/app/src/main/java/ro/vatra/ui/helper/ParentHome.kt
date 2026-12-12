@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role as SemanticsRole
@@ -22,6 +23,7 @@ import ro.vatra.core.model.PersonRef
 import ro.vatra.core.model.Role
 import ro.vatra.ui.theme.Avatar
 import ro.vatra.ui.theme.GroupedList
+import ro.vatra.ui.theme.HearthCard
 import ro.vatra.ui.theme.IconTile
 import ro.vatra.ui.theme.ListRow
 import ro.vatra.ui.theme.LoadingBlock
@@ -32,6 +34,10 @@ import ro.vatra.ui.theme.RowDivider
 import ro.vatra.ui.theme.SectionTitle
 import ro.vatra.ui.theme.VatraColors
 import ro.vatra.ui.theme.VatraScreen
+
+/** Culorile pătratelor din „Ce poți face”, ca în Setări pe iPhone (doar decorative). */
+internal val TILE_GREEN = Color(0xFF34C759)
+internal val TILE_ORANGE = Color(0xFFFF9500)
 
 /** Ce știe ecranul de acasă al părintelui. null = încă se încarcă. */
 data class ParentHomeState(
@@ -52,17 +58,21 @@ class ParentHomeActions(
 )
 
 /**
- * Acasă la părinte: întâi cererile deschise, apoi familia (cu apel direct) și ce poate face. La adulți nu apare
- * nicio stare (principiul 5); la minori, doar dacă scutul e pornit (principiul 6).
+ * Acasă la părinte (runda 3, ca Sănătate): focul cu propoziția de stare, cererile deschise, apoi familia (cu apel
+ * direct) și ce poate face. La adulți nu apare nicio stare (principiul 5); la minori, doar dacă scutul e pornit (principiul 6).
  *
  * @param notices cardurile care își încarcă singure datele (propuneri, sugestii, copii, planuri).
  */
 @Composable
 fun ParentHomeContent(state: ParentHomeState, actions: ParentHomeActions, notices: @Composable () -> Unit = {}) {
-    VatraScreen(title = state.myName?.let { "Bună, $it" } ?: "Bună") {
+    VatraScreen(title = "Acasă") {
         state.error?.let { MessageBox(it, MessageKind.ERROR) }
         when {
-            state.inbox != null -> OpenRequests(state.inbox, actions.onOpenRequest)
+            state.inbox != null -> {
+                val status = homeStatus(state.inbox)
+                HearthCard(status.hearth, status.sentence, detail = status.detail)
+                state.inbox.filter { it.isOpenRequest }.forEach { item -> HelpRequestCard(item, actions.onOpenRequest) }
+            }
             state.error == null -> LoadingBlock()
         }
         notices()
@@ -70,26 +80,10 @@ fun ParentHomeContent(state: ParentHomeState, actions: ParentHomeActions, notice
         FamilyGroup(state, actions)
         SectionTitle("Ce poți face")
         GroupedList {
-            MenuRow("Verifică un mesaj", R.drawable.ic_chat, actions.onCheckMessage, detail = "Un SMS, un e-mail sau o captură")
+            MenuRow("Verifică un mesaj", R.drawable.ic_chat, actions.onCheckMessage, detail = "Un SMS, un e-mail sau o captură", tint = TILE_GREEN)
             RowDivider()
-            MenuRow("Propune un plan", R.drawable.ic_event, actions.onProposePlan, detail = "O înțelegere mică cu cineva drag")
+            MenuRow("Propune un plan", R.drawable.ic_event, actions.onProposePlan, detail = "O înțelegere mică cu cineva drag", tint = TILE_ORANGE)
         }
-    }
-}
-
-@Composable
-private fun OpenRequests(inbox: List<InboxItem>, onOpen: (String) -> Unit) {
-    val open = inbox.filter { it.isOpenRequest }
-    if (open.isEmpty()) {
-        GroupedList {
-            ListRow(
-                title = "Nicio cerere deschisă",
-                detail = "Te anunțăm când cineva are nevoie de tine.",
-                leading = { IconTile(R.drawable.ic_check_circle, VatraColors.Safe) },
-            )
-        }
-    } else {
-        open.forEach { item -> HelpRequestCard(item, onOpen) }
     }
 }
 
@@ -98,12 +92,16 @@ private fun FamilyGroup(state: ParentHomeState, actions: ParentHomeActions) {
     val family = state.family
     GroupedList {
         family?.members?.filter { it.id != state.myId }?.forEach { member ->
+            // Un copil fără telefon nu apare la „Sună”.
+            val person = PersonRef(member.id, member.displayName)
+            val callButton: (@Composable () -> Unit)? =
+                if (member.hasPhone) ({ CallButton(member) { actions.onCall(person) } }) else null
             ListRow(
                 title = member.displayName,
                 detail = memberDetail(member, family, state.inbox.orEmpty()),
                 onClick = { actions.onPerson(member) },
                 leading = { Avatar(member.displayName, member.id) },
-                trailing = { CallButton(member) { actions.onCall(PersonRef(member.id, member.displayName)) } },
+                trailing = callButton,
             )
             RowDivider()
         }

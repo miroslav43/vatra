@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
 import ro.vatra.core.connection.AllGoodWorker
 import ro.vatra.BuildConfig
 import ro.vatra.core.Session
+import ro.vatra.core.push.KidPush
 import ro.vatra.core.push.PushRegistration
 import ro.vatra.core.push.VatraMessagingService
 import ro.vatra.core.queue.HelpQueue
@@ -40,7 +41,7 @@ import ro.vatra.ui.theme.VatraTheme
 
 /**
  * Extra-ul String cu ruta deschisă după pornire (convenție între benzi): notificările de ajutor
- * (helperInbox) și notificarea de blocare a scutului (Routes.block(...)). Folosiți
+ * (helperInbox), cele ale zonei copilului (kids) și notificarea de blocare a scutului (Routes.block(...)). Folosiți
  * [MainActivity.intentFor]. Rutele permise sunt filtrate: o aplicație străină nu poate deschide
  * „Ajutor acum” (care trimite o cerere) sau onboarding-ul.
  */
@@ -168,9 +169,10 @@ private val EXTERNAL_ROUTES = setOf(
     Routes.minorHome,
     Routes.journal,
     Routes.consents,
+    Routes.kids,
 )
 
-/** Ruta cerută prin [EXTRA_ROUTE] sau, pentru o notificare FCM afișată de sistem, inbox-ul. */
+/** Ruta cerută prin [EXTRA_ROUTE] sau, pentru o notificare FCM afișată de sistem, inbox-ul ori „Copiii mei”. */
 private fun routeFromIntent(intent: Intent?): String? {
     if (intent == null) return null
     val requested = intent.getStringExtra(EXTRA_ROUTE)
@@ -179,7 +181,8 @@ private fun routeFromIntent(intent: Intent?): String? {
         Log.w(TAG, "Rută externă respinsă") // nu logăm ruta: poate conține un domeniu
         return null
     }
-    return if (intent.getStringExtra(VatraMessagingService.KEY_KIND) != null) Routes.helperInbox else null
+    val kind = intent.getStringExtra(VatraMessagingService.KEY_KIND) ?: return null
+    return if (KidPush.isKid(kind)) Routes.kids else Routes.helperInbox
 }
 
 private fun isAllowedExternalRoute(route: String): Boolean {

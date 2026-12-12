@@ -45,6 +45,8 @@ import ro.vatra.core.model.AppealRequest
 import ro.vatra.core.model.isValidDomain
 import ro.vatra.core.net.Net
 import ro.vatra.core.net.NetErrors
+import ro.vatra.shield.KidZone
+import ro.vatra.shield.KidZoneInfo
 import ro.vatra.shield.ShieldController
 import ro.vatra.shield.ShieldStats
 import ro.vatra.shield.ShieldTexts
@@ -62,10 +64,16 @@ private const val CONSENT_REFUSED = "Fără acordul pentru VPN, scutul nu poate 
  * „Ce se trimite despre mine” (consimțămintele).
  *
  * La minori scutul e mereu activ: dacă acordul pentru VPN există deja, ecranul îl pornește singur.
+ *
+ * Dacă un tutore a pornit zona copilului ([KidZone]), întâi apare informarea, textele spun ce vede tutorele și
+ * apare „Ce știe Vatra despre mine”. Fără zonă, ecranul e cel dintotdeauna.
  */
 @Composable
 fun MinorHomeScreen(nav: NavController) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val zone = rememberKidZone()
+    var noticeLater by rememberSaveable { mutableStateOf(false) }
     val running by ShieldController.running.collectAsStateWithLifecycle()
     val startError by ShieldController.lastError.collectAsStateWithLifecycle()
     val blockedFlow = remember(context) { ShieldStats.observeToday(context.applicationContext) }
@@ -81,7 +89,10 @@ fun MinorHomeScreen(nav: NavController) {
         loadFamily()
         helpsSomeone = Session.supported().isNotEmpty()
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { privateDnsStrict = isPrivateDnsStrict(context) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        privateDnsStrict = isPrivateDnsStrict(context)
+        scope.launch { KidZone.refresh(context) }
+    }
 
     val vpnConsent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
@@ -111,17 +122,22 @@ fun MinorHomeScreen(nav: NavController) {
         }
     }
 
+    if (zone != null && !zone.noticeSeen && !noticeLater) {
+        KidNoticeScreen(zone, onLater = { noticeLater = true }, onHelp = { HelpNowLauncher.open(nav) })
+        return
+    }
+
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(VatraDimens.ScreenPadding),
         verticalArrangement = Arrangement.spacedBy(VatraDimens.Gap),
     ) {
         Text("Scutul", style = MaterialTheme.typography.headlineMedium)
+        if (zone != null && !zone.noticeSeen) BigButton("Citește ce vede tutorele", onClick = { noticeLater = false })
         ShieldCard(running = running, onStart = onStart)
         if (!running) (consentError ?: startError)?.let { ErrorCard(it) }
         if (privateDnsStrict) PrivateDnsWarning()
         Text(
-            "Scutul blochează site-urile de pariuri și pentru adulți. " +
-                "Familia vede doar dacă scutul e pornit, nu ce site-uri deschizi.",
+            "Scutul blochează site-urile de pariuri și pentru adulți. " + KidZoneTexts.home(zone),
             style = MaterialTheme.typography.bodyLarge,
         )
         Text(ShieldTexts.blockedToday(blockedToday), style = MaterialTheme.typography.titleMedium)
@@ -130,6 +146,7 @@ fun MinorHomeScreen(nav: NavController) {
         FamilySignalsSection()  // propunerile „ar vrea să vorbiți” și rezumatele primite
         if (helpsSomeone) BigOutlinedButton("Cererile de ajutor", onClick = { nav.navigate(Routes.helperInbox) })
         PlansHomeCard(nav)
+        if (zone != null) BigOutlinedButton("Ce știe Vatra despre mine", onClick = { nav.navigate(Routes.kidAbout) })
         BigOutlinedButton("Scutul și pe laptop", onClick = { nav.navigate(Routes.familyDns) })
         BigOutlinedButton("Familia mea", onClick = { nav.navigate(Routes.family) })
         BigOutlinedButton("Planurile noastre", onClick = { nav.navigate(Routes.plans) })
@@ -142,18 +159,23 @@ fun MinorHomeScreen(nav: NavController) {
 
 /**
  * Ecranul de blocare: categoria, de ce, și „Cred că e o greșeală” (`POST /shield/appeals`).
- * Domeniul se vede doar aici, pe telefonul minorului; nu pleacă spre familie.
+ * Domeniul se vede doar aici, pe telefonul minorului; spre tutore pleacă doar în zona copilului, după informare
+ * (BlockedReports), iar textul o spune.
  *
  * @param category valoarea din JSON (Category.wire), ex. "gambling".
  */
 @Composable
 fun BlockScreen(nav: NavController, domain: String, category: String) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val zone = rememberKidZone()
     val canAppeal = remember(domain) { isValidDomain(domain) }
     var reason by rememberSaveable { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var sent by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) { KidZone.refresh(context) }
 
     val sendAppeal: () -> Unit = {
         sending = true
@@ -184,8 +206,7 @@ fun BlockScreen(nav: NavController, domain: String, category: String) {
         )
         if (domain.isNotBlank()) Text(domain, style = MaterialTheme.typography.titleMedium)
         Text(
-            "Scutul blochează pe telefonul tău site-urile de pariuri și pe cele pentru adulți. " +
-                "Familia nu află ce site ai încercat să deschizi; vede doar că scutul e pornit.",
+            "Scutul blochează pe telefonul tău site-urile de pariuri și pe cele pentru adulți. " + KidZoneTexts.block(zone),
             style = MaterialTheme.typography.bodyLarge,
         )
         when {
@@ -216,6 +237,14 @@ fun BlockScreen(nav: NavController, domain: String, category: String) {
         }
         BigOutlinedButton("Înapoi", onClick = { if (!nav.popBackStack()) nav.navigate(Routes.minorHome) })
     }
+}
+
+/** Zona copilului, cum o știe telefonul; null = nu e pornită. Se schimbă singură după informare. */
+@Composable
+internal fun rememberKidZone(): KidZoneInfo? {
+    val context = LocalContext.current
+    val flow = remember(context) { KidZone.observe(context) }
+    return flow.collectAsStateWithLifecycle(initialValue = null).value
 }
 
 /** Rezultatul lui VpnService.prepare: intent-ul de acord (null = acordul există) sau o eroare. */

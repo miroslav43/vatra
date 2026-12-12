@@ -18,6 +18,9 @@ object NotificationChannels {
     /** Ascultarea apelului: notificare vizibilă cât timp microfonul e folosit. */
     const val LISTENING = "listening"
 
+    /** Zona copilului („cer voie”, extensia scoasă): se vede, dar nu sună ca o cerere de ajutor. */
+    const val KIDS = "kids"
+
     fun createAll(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
         val channels = listOf(
@@ -31,6 +34,10 @@ object NotificationChannels {
             NotificationChannel(LISTENING, "Ascultarea apelului", NotificationManager.IMPORTANCE_LOW).apply {
                 description = "Arată că Vatra ascultă apelul pus pe difuzor."
                 setShowBadge(false)
+            },
+            NotificationChannel(KIDS, "Copiii mei", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Când copilul îți cere voie sau o protecție a fost scoasă."
+                setSound(null, null)
             },
         )
         manager.createNotificationChannels(channels)

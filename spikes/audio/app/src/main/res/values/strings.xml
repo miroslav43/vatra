@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Vatra spike S1</string>
+    <string name="a11y_label">Vatra spike S1 (sunet apel)</string>
+    <string name="a11y_description">Aplicație de test (spike S1). Măsoară doar nivelul sunetului, nu sunetul, ca să verificăm dacă un serviciu de accesibilitate primește sunet în timpul unui apel ținut pe difuzor. Nu citește ecranul și nu salvează nimic.</string>
+    <string name="notif_channel">Ascultare (spike)</string>
+</resources>

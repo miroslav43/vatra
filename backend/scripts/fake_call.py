@@ -8,6 +8,10 @@ Rulare (din backend/, cu serverul pornit cu STT_PROVIDER=fake):
     python -m scripts.fake_call --token $TM --scenario bank_fraud --app-foreground-at 3
         # trimite și {"type":"app_foreground","category":"banking"} la secunda 3
     python -m scripts.fake_call --token $TM --listen --duration 120   # ca telefonul în modul listen
+    python -m scripts.fake_call --token $TM --scenario relative_in_trouble --correction-at 10
+        # trimite {"type":"correction"} („Îl cunosc, nu e fraudă”) la secunda 10
+    python -m scripts.fake_call --token $TM --lines-file replici.json --correction-at 5
+        # replici proprii (același format ca seed/scenarios/calls), trimise ca cadre `segment`
 
 Afișează mesajele primite cu ora relativă față de pornirea apelului, apoi un rezumat.
 Închide cu `call_ended` după ultima replică plus `--grace` secunde. Cod de ieșire: 0 dacă
@@ -44,6 +48,10 @@ def _args(argv: list[str] | None) -> argparse.Namespace:
                         help="scriptul trimite replicile ca cadre `segment` (serverul nu redă nimic)")
     parser.add_argument("--app-foreground-at", type=float, default=None, metavar="SEC",
                         help="trimite app_foreground (aplicația bancară) la această secundă")
+    parser.add_argument("--correction-at", type=float, default=None, metavar="SEC",
+                        help="trimite correction („Îl cunosc, nu e fraudă”) la această secundă")
+    parser.add_argument("--lines-file", type=Path, default=None, metavar="PATH",
+                        help="replici proprii, listă JSON [{t, speaker, text}]; implică --segments")
     parser.add_argument("--known-number", action="store_true",
                         help="call_started cu unknown_number=false")
     parser.add_argument("--grace", type=float, default=8.0,
@@ -54,8 +62,8 @@ def _args(argv: list[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def load_lines(name: str) -> list[dict[str, Any]]:
-    path = SCENARIOS_DIR / f"{name}.json"
+def load_lines(name: str, path: Path | None = None) -> list[dict[str, Any]]:
+    path = path or SCENARIOS_DIR / f"{name}.json"
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
@@ -114,10 +122,19 @@ async def send_app_foreground(ws: ClientConnection, clock: Clock, at: float) -> 
     await send_json(ws, clock, {"type": "app_foreground", "category": "banking"}, "app_foreground banking")
 
 
+async def send_correction(ws: ClientConnection, clock: Clock, at: float) -> None:
+    await clock.until(at)
+    await send_json(ws, clock, {"type": "correction"}, "correction („Îl cunosc, nu e fraudă”)")
+
+
 async def run_call(ws: ClientConnection, args: argparse.Namespace, counts: Counter[str]) -> None:
     clock = Clock()
-    name = args.scenario or os.environ.get("DEMO_CALL_SCENARIO", "bank_fraud")
-    lines = load_lines(name)
+    if args.lines_file is not None:
+        args.segments = True
+        name = args.lines_file.stem
+    else:
+        name = args.scenario or os.environ.get("DEMO_CALL_SCENARIO", "bank_fraud")
+    lines = load_lines(name, args.lines_file)
     receiver = asyncio.create_task(receive(ws, clock, counts))
     start: dict[str, Any] = {"type": "call_started", "unknown_number": not args.known_number}
     if args.segments:
@@ -130,7 +147,10 @@ async def run_call(ws: ClientConnection, args: argparse.Namespace, counts: Count
         senders.append(asyncio.create_task(send_segments(ws, clock, lines)))
     if args.app_foreground_at is not None:
         senders.append(asyncio.create_task(send_app_foreground(ws, clock, args.app_foreground_at)))
-    end_at = max([float(lines[-1]["t"]) if lines else 0.0, args.app_foreground_at or 0.0]) + args.grace
+    if args.correction_at is not None:
+        senders.append(asyncio.create_task(send_correction(ws, clock, args.correction_at)))
+    last_line = float(lines[-1]["t"]) if lines else 0.0
+    end_at = max(last_line, args.app_foreground_at or 0.0, args.correction_at or 0.0) + args.grace
     await asyncio.wait([receiver], timeout=max(0.0, end_at - clock.now()))
     for task in senders:
         task.cancel()

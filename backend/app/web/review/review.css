@@ -1,4 +1,4 @@
-/* Pagina recenzentului: peste ../web/app.css (aceleași culori și butoane), doar ce e în plus. */
+/* Pagina recenzentului: peste ../web/app.css (aceleași jetoane, stilul Apple din runda 3), doar ce e în plus. */
 
 .page { max-width: 48rem; }
 .topbar-inner { max-width: 48rem; }
@@ -9,14 +9,14 @@ input[type="password"] {
   width: 100%;
   font: inherit;
   padding: 0.7rem 0.9rem;
-  border: 2px solid var(--outline);
+  border: 1px solid #86868b;
   border-radius: var(--radius);
   background: var(--paper);
   color: var(--ink);
   margin-bottom: 1rem;
 }
 
-input[type="password"]:focus { border-color: var(--calm); }
+input[type="password"]:focus { border-color: var(--accent); }
 
 .stats {
   background: var(--paper);
@@ -32,18 +32,18 @@ input[type="password"]:focus { border-color: var(--calm); }
 .chip {
   min-height: 44px;
   padding: 0.4rem 1rem;
-  border: 2px solid var(--calm);
+  border: 2px solid var(--accent);
   border-radius: 999px;
   background: var(--paper);
-  color: var(--calm);
+  color: var(--accent);
   font: inherit;
   font-size: 1rem;
   font-weight: 600;
   cursor: pointer;
 }
 
-.chip[aria-pressed="true"] { background: var(--calm); color: var(--paper); }
-.chip:hover:not([aria-pressed="true"]) { background: var(--calm-container); }
+.chip[aria-pressed="true"] { background: var(--accent); color: var(--paper); }
+.chip:hover:not([aria-pressed="true"]) { background: var(--accent-tint); }
 
 .domain { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
 
@@ -59,7 +59,7 @@ input[type="password"]:focus { border-color: var(--calm); }
   min-height: 44px;
   font: inherit;
   padding: 0.4rem 0.6rem;
-  border: 2px solid var(--outline);
+  border: 1px solid #86868b;
   border-radius: var(--radius);
   background: var(--paper);
   color: var(--ink);

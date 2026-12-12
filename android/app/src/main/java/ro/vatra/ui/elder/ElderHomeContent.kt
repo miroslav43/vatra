@@ -1,6 +1,17 @@
 package ro.vatra.ui.elder
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import ro.vatra.ui.theme.HearthCard
+import ro.vatra.ui.theme.HearthState
+import ro.vatra.ui.theme.pressLift
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -60,12 +71,23 @@ class ElderHomeActions(
     val onProtection: () -> Unit,
 )
 
-/** Ecranul bunicii: butonul roșu și patru plăci mari. Restul (familie, planuri, jurnal) e în Setări. */
+/**
+ * Ecranul bunicii (runda 3, ca Assistive Access): focul nemișcat cu „Ești protejată”, butonul roșu și patru plăci
+ * mari cu iconițe colorate. Restul (familie, planuri, jurnal) e în Setări.
+ */
 @Composable
 fun ElderHomeContent(state: ElderHomeState, actions: ElderHomeActions, notices: @Composable () -> Unit = {}) {
     // „Ești protejată” doar când chiar e: cu protecția la apeluri oprită, titlul e un simplu salut.
     val title = state.name?.let { if (state.protectionReady) RomanianNames.youAreProtected(it) else "Bună, $it" }
-    VatraScreen(title = title) {
+    VatraScreen(title = null) {
+        // Focul stă nemișcat la bunica; propoziția de peste el e titlul ecranului.
+        HearthCard(
+            state = HearthState.CALM,
+            title = title ?: "",
+            height = 170.dp,
+            still = true,
+            titleStyle = MaterialTheme.typography.headlineLarge,
+        )
         HelpNowButton(onClick = actions.onHelpNow)
         if (!state.hasHelpers) {
             InfoCard(color = VatraColors.EmberContainer) {
@@ -82,13 +104,13 @@ fun ElderHomeContent(state: ElderHomeState, actions: ElderHomeActions, notices: 
             listOf(
                 // Același loc pornește și oprește, deci plăcile nu se mută când ascultă.
                 if (state.listening) {
-                    Tile("Oprește ascultarea", R.drawable.ic_hearing, actions.onStopListening, strong = true)
+                    Tile("Oprește ascultarea", R.drawable.ic_hearing, TILE_LISTEN, actions.onStopListening, strong = true)
                 } else {
-                    Tile("Ascultă apelul", R.drawable.ic_hearing, actions.onListen)
+                    Tile("Ascultă apelul", R.drawable.ic_hearing, TILE_LISTEN, actions.onListen)
                 },
-                Tile("Verifică un mesaj", R.drawable.ic_chat, actions.onCheckMessage),
-                Tile("Sună pe cineva", R.drawable.ic_call_fill, actions.onCallSomeone),
-                Tile("Setări", R.drawable.ic_settings_fill, actions.onSettings),
+                Tile("Verifică un mesaj", R.drawable.ic_chat, TILE_CHECK, actions.onCheckMessage),
+                Tile("Sună pe cineva", R.drawable.ic_call_fill, TILE_CALL, actions.onCallSomeone),
+                Tile("Setări", R.drawable.ic_settings_fill, TILE_SETTINGS, actions.onSettings),
             ),
         )
         if (!state.protectionReady) {
@@ -113,7 +135,19 @@ private fun ListeningCard() {
     }
 }
 
-private class Tile(val label: String, @DrawableRes val icon: Int, val onClick: () -> Unit, val strong: Boolean = false)
+/** Pătratele colorate ale plăcilor, ca iconițele aplicațiilor în Assistive Access (doar decorative). */
+private val TILE_LISTEN = Color(0xFFFF9500)
+private val TILE_CHECK = Color(0xFF0A84FF)
+private val TILE_CALL = Color(0xFF34C759)
+private val TILE_SETTINGS = Color(0xFF8E8E93)
+
+private class Tile(
+    val label: String,
+    @DrawableRes val icon: Int,
+    val color: Color,
+    val onClick: () -> Unit,
+    val strong: Boolean = false,
+)
 
 @Composable
 private fun Tiles(tiles: List<Tile>) {
@@ -130,25 +164,27 @@ private fun Tiles(tiles: List<Tile>) {
 
 @Composable
 private fun TileCard(tile: Tile, modifier: Modifier) {
+    val source = remember { MutableInteractionSource() }
     Surface(
         onClick = tile.onClick,
+        interactionSource = source,
         color = if (tile.strong) MaterialTheme.colorScheme.primary else VatraColors.Paper,
         contentColor = if (tile.strong) VatraColors.Paper else VatraColors.Ink,
         shape = MaterialTheme.shapes.large,
-        modifier = modifier.heightIn(min = 132.dp).semantics { role = Role.Button },
+        modifier = modifier.pressLift(source).heightIn(min = 150.dp).semantics { role = Role.Button },
     ) {
         Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalAlignment = Alignment.Start,
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Icon(
-                painterResource(tile.icon),
-                contentDescription = null,
-                tint = if (tile.strong) VatraColors.Paper else MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(40.dp),
-            )
-            Text(tile.label, style = MaterialTheme.typography.titleMedium)
+            Box(
+                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)).background(tile.color),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(painterResource(tile.icon), contentDescription = null, tint = VatraColors.Paper, modifier = Modifier.size(36.dp))
+            }
+            Text(tile.label, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         }
     }
 }

@@ -1,6 +1,7 @@
 package ro.vatra.ui.theme
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -24,6 +25,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -43,7 +45,7 @@ import ro.vatra.R
  */
 
 /** Înălțimea butonului roșu „Ajutor acum” pe ecranul bunicii. */
-val HelpButtonHeight = 160.dp
+val HelpButtonHeight = 132.dp
 
 /** Ecran cu titlu mare, „Înapoi” opțional și conținut care se derulează. */
 @Composable
@@ -94,15 +96,17 @@ fun BigButton(
     color: Color = Color.Unspecified,
     @DrawableRes icon: Int? = null,
 ) {
+    val source = remember { MutableInteractionSource() }
     Button(
         onClick = onClick,
         enabled = enabled,
         shape = MaterialTheme.shapes.medium,
+        interactionSource = source,
         colors = ButtonDefaults.buttonColors(
             containerColor = color.takeOrElse { MaterialTheme.colorScheme.primary },
             contentColor = VatraColors.Paper,
         ),
-        modifier = modifier.fillMaxWidth().heightIn(min = VatraDimens.ButtonHeight),
+        modifier = modifier.pressLift(source).fillMaxWidth().heightIn(min = VatraDimens.ButtonHeight),
     ) { ButtonLabel(text, icon) }
 }
 
@@ -115,15 +119,17 @@ fun SecondaryButton(
     enabled: Boolean = true,
     @DrawableRes icon: Int? = null,
 ) {
+    val source = remember { MutableInteractionSource() }
     Button(
         onClick = onClick,
         enabled = enabled,
         shape = MaterialTheme.shapes.medium,
+        interactionSource = source,
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.primary,
         ),
-        modifier = modifier.fillMaxWidth().heightIn(min = VatraDimens.ButtonHeight),
+        modifier = modifier.pressLift(source).fillMaxWidth().heightIn(min = VatraDimens.ButtonHeight),
     ) { ButtonLabel(text, icon) }
 }
 
@@ -148,14 +154,16 @@ fun SmallLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) 
 @Composable
 fun HelpNowButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val elder = LocalVatraStyle.current.isElder
+    val source = remember { MutableInteractionSource() }
     Button(
         onClick = onClick,
-        shape = if (elder) MaterialTheme.shapes.extraLarge else MaterialTheme.shapes.large,
+        interactionSource = source,
+        shape = if (elder) MaterialTheme.shapes.extraLarge else MaterialTheme.shapes.medium,
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.error,
             contentColor = VatraColors.Paper,
         ),
-        modifier = modifier.fillMaxWidth().heightIn(min = if (elder) HelpButtonHeight else 64.dp),
+        modifier = modifier.pressLift(source).fillMaxWidth().heightIn(min = if (elder) HelpButtonHeight else 52.dp),
     ) {
         Text(
             "Ajutor acum",

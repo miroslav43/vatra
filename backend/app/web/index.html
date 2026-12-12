@@ -6,6 +6,7 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Vatra · Cereri de ajutor</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="app.css">
   <script type="module" src="app.js"></script>
 </head>
@@ -25,50 +26,72 @@
       <p class="message error">Pagina are nevoie de JavaScript ca să arate cererile. Pornește-l sau folosește aplicația de pe telefon.</p>
     </noscript>
 
-    <section id="view-login" hidden>
-      <h1 tabindex="-1">Cereri de ajutor din familie</h1>
-      <p class="lead">Pentru omul de sprijin. Intră cu codul de invitație, același ca pe telefon.</p>
-      <p id="login-info" class="message ok" role="status" hidden></p>
-      <!-- Câmpul nu are `name`: fără JavaScript formularul nu trimite codul nicăieri. -->
-      <form id="login-form" method="post" action="." autocomplete="off" novalidate>
-        <label for="code">Codul de invitație</label>
-        <input id="code" type="text" autocapitalize="characters" autocomplete="off"
-               spellcheck="false" maxlength="32" required aria-describedby="login-error">
-        <p id="login-error" class="message error" role="alert" hidden></p>
-        <button id="login-submit" type="submit" class="button primary">Intră</button>
-      </form>
-      <p class="note">Vezi doar situația, nu conversația sau mesajul. Pagina nu trimite notificări: notificarea vine pe telefon.</p>
+    <section id="view-login" class="login" hidden>
+      <div class="hearth hero" id="hearth-login">
+        <div class="hero-text">
+          <p class="hero-line">Cereri de ajutor din familie</p>
+          <p class="hero-detail">Vezi doar situația, nu conversația sau mesajul.</p>
+        </div>
+      </div>
+      <div class="panel login-panel">
+        <h1 tabindex="-1">Intră</h1>
+        <p class="lead">Pentru omul de sprijin. Folosește codul de invitație, același ca pe telefon.</p>
+        <p id="login-info" class="message ok" role="status" hidden></p>
+        <!-- Câmpul nu are `name`: fără JavaScript formularul nu trimite codul nicăieri. -->
+        <form id="login-form" method="post" action="." autocomplete="off" novalidate>
+          <label for="code">Codul de invitație</label>
+          <input id="code" type="text" autocapitalize="characters" autocomplete="off"
+                 spellcheck="false" maxlength="32" required aria-describedby="login-error">
+          <p id="login-error" class="message error" role="alert" hidden></p>
+          <button id="login-submit" type="submit" class="button primary">Intră</button>
+        </form>
+        <p class="note">Pagina nu trimite notificări: notificarea vine pe telefon.</p>
+      </div>
     </section>
 
     <section id="view-inbox" hidden>
-      <h1 tabindex="-1">Cereri de ajutor</h1>
-      <p id="inbox-error" class="message error" role="alert" hidden></p>
-      <div id="inbox-list" aria-live="polite"></div>
-      <p class="note">Lista se actualizează singură cât pagina e deschisă.</p>
-
-      <h2 class="section-title">Planurile noastre</h2>
-      <div id="plans-list" aria-live="polite"></div>
-      <p class="note">Un plan îl vedeți doar voi doi. Planurile nu trimit notificări.</p>
-      <details id="availability" class="availability">
-        <summary>Când pot fi anunțat</summary>
-        <p id="av-status" class="card-meta strong" role="status"></p>
-        <p class="note">Cererile de ajutor ajung întâi la cine nu e în orele de liniște. „Ajutor acum” te anunță oricând. Cei pe care îi ajuți văd doar ora ta de acum și dacă e liniște la tine.</p>
-        <form id="availability-form" method="post" action="." novalidate>
-          <label for="av-zone">Fusul orar</label>
-          <select id="av-zone"></select>
-          <label class="check"><input id="av-quiet" type="checkbox"> Ore de liniște</label>
-          <div id="av-times" class="time-row" hidden>
-            <div><label for="av-from">De la</label><input id="av-from" type="time"></div>
-            <div><label for="av-to">Până la</label><input id="av-to" type="time"></div>
+      <h1 tabindex="-1" id="inbox-title">Cereri de ajutor</h1>
+      <div class="overview">
+        <div class="hearth hero" id="hearth-inbox">
+          <div class="hero-text" aria-live="polite">
+            <p class="hero-line" id="status-line">Se încarcă…</p>
+            <p class="hero-detail" id="status-detail"></p>
           </div>
-          <p id="av-error" class="message error" role="alert" hidden></p>
-          <p id="av-ok" class="message ok" role="status" hidden></p>
-          <button id="av-save" type="submit" class="button secondary">Salvează</button>
-        </form>
-      </details>
+        </div>
+        <div class="side">
+          <p id="inbox-error" class="message error" role="alert" hidden></p>
+          <div id="inbox-list" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <div class="row">
+        <section class="panel">
+          <h2 class="section-title">Planurile noastre</h2>
+          <div id="plans-list" aria-live="polite"></div>
+          <p class="note">Un plan îl vedeți doar voi doi. Planurile nu trimit notificări.</p>
+        </section>
+        <details id="availability" class="panel availability">
+          <summary>Când pot fi anunțat</summary>
+          <p id="av-status" class="card-meta strong" role="status"></p>
+          <p class="note">Cererile de ajutor ajung întâi la cine nu e în orele de liniște. „Ajutor acum” te anunță oricând. Cei pe care îi ajuți văd doar ora ta de acum și dacă e liniște la tine.</p>
+          <form id="availability-form" method="post" action="." novalidate>
+            <label for="av-zone">Fusul orar</label>
+            <select id="av-zone"></select>
+            <label class="check"><input id="av-quiet" type="checkbox"> Ore de liniște</label>
+            <div id="av-times" class="time-row" hidden>
+              <div><label for="av-from">De la</label><input id="av-from" type="time"></div>
+              <div><label for="av-to">Până la</label><input id="av-to" type="time"></div>
+            </div>
+            <p id="av-error" class="message error" role="alert" hidden></p>
+            <p id="av-ok" class="message ok" role="status" hidden></p>
+            <button id="av-save" type="submit" class="button secondary">Salvează</button>
+          </form>
+        </details>
+      </div>
+      <p class="note">Lista se actualizează singură cât pagina e deschisă.</p>
     </section>
 
-    <section id="view-request" hidden>
+    <section id="view-request" class="narrow" hidden>
       <a href="#/" class="back">← Înapoi la cereri</a>
       <h1 tabindex="-1">Cerere de ajutor</h1>
       <div id="request-body" aria-live="polite"></div>

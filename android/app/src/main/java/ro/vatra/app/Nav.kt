@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -17,6 +18,7 @@ import kotlinx.coroutines.launch
 import ro.vatra.app.onboarding.OnboardingScreen
 import ro.vatra.core.Session
 import ro.vatra.core.model.Role
+import ro.vatra.ui.theme.VatraMotion
 import ro.vatra.ui.availability.AvailabilityScreen
 import ro.vatra.ui.check.CheckMessageScreen
 import ro.vatra.ui.consents.ConsentsScreen
@@ -87,7 +89,8 @@ object Routes {
     }
 }
 
-private const val FADE_MS = 180
+/** Cât urcă ecranul nou la intrare, în pixeli: o mișcare mică, nu o glisare peste tot ecranul. */
+private const val ENTER_RISE_PX = 24
 
 /** Graful de navigare. `startDestination` îl decide MainActivity din Session. */
 @Composable
@@ -97,8 +100,13 @@ fun VatraNavHost(nav: NavHostController, startDestination: String, modifier: Mod
         navController = nav,
         startDestination = startDestination,
         modifier = modifier,
-        enterTransition = { fadeIn(tween(FADE_MS)) },
-        exitTransition = { fadeOut(tween(FADE_MS)) },
+        // Intrare: apare și urcă puțin (200 ms, ease-out); ieșire: dispare (150 ms, ease-in).
+        // Cu „Elimină animațiile” din Android, Compose sare peste ele.
+        enterTransition = {
+            fadeIn(tween(VatraMotion.Enter, easing = VatraMotion.EaseOut)) +
+                slideInVertically(tween(VatraMotion.Enter, easing = VatraMotion.EaseOut)) { ENTER_RISE_PX }
+        },
+        exitTransition = { fadeOut(tween(VatraMotion.Exit, easing = VatraMotion.EaseIn)) },
     ) {
         composable(Routes.rolePicker) { RolePickerScreen(nav) }
         composable(Routes.onboarding) {

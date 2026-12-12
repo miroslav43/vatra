@@ -85,5 +85,5 @@ def reply_to_profile(
     db: Session = Depends(get_db),
 ) -> OkResponse:
     """Doar la treapta 3 (403 altfel); părintele vede răspunsul lângă profil."""
-    _run(db, lambda: profile_store.save_reply(db, access.settings, body.text))
+    _run(db, lambda: profile_store.save_reply(db, access.settings, body.text, utcnow()))
     return OkResponse()

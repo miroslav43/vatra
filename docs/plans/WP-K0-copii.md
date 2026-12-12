@@ -37,7 +37,10 @@ serverului, nu din ceasul aparatului, pe care copilul îl poate muta.
      `guardian_told=false`; nici în log nu apare categoria;
    - ceva grav (`KidAlertCategory`) → copilul vede ajutorul, tutorele primește categoria și ora, textul
      căutării nu se salvează, `guardian_told=true`;
-   - la îndoială între abuz și altceva grav → se tratează ca abuz;
+   - la îndoială între abuz și altceva grav → se tratează ca abuz. Îndoială înseamnă: o rudă sau „acasă” într-o
+     căutare gravă, ori „sunt bătută” fără să spună de cine (cu „colegii” sau „la școală” rămâne bullying);
+   - vizitele pe site-uri de ajutor (DGASPC, ANAIS, 116111.ro…) și video-urile cu un titlu de felul „tata mă
+     bate” nu se văd în istoric: de la video rămân doar minutele;
    - restul → istoric, cu text doar dacă modelul a apucat să verifice căutarea. Model oprit, timeout sau eroare:
      în istoric rămâne „O căutare”, fără text, ca o căutare despre abuz nerecunoscută de reguli să nu ajungă la
      tutore. Cu `LLM_ENABLED=false` părintele nu vede deci textul niciunei căutări.
@@ -48,9 +51,10 @@ serverului, nu din ceasul aparatului, pe care copilul îl poate muta.
    analiza AI cât `KIDS_TITLE_ANALYSIS=false`.
 6. **Logurile** au doar id-uri interne, numere și durate. Niciodată titluri, căutări, domenii, ID-uri YouTube,
    coduri sau categoria unei alerte.
-   Răspunsul copilului la profil trece prin același filtru: dacă pare abuz în familie, nu se trimite, iar
-   copilul primește numerele de ajutor.
-7. Istoricul: 30 de zile, șters oricând de tutore. Notificările: generice, fără nume.
+   Răspunsul copilului la profil trece prin același filtru și ajunge la tutore doar dacă e verificat; fără
+   model, doar dacă nu pomenește nimic greu. Altfel nu se salvează, iar copilul primește numerele de ajutor.
+7. Istoricul, alertele, profilurile și cererile cu răspuns: 30 de zile, șterse oricând de tutore. După ștergere
+   nu se mai scrie nimic, nici dintr-o cerere aflată pe drum (`access.still_open`). Notificările: generice, fără nume.
 8. Granița: `app/kids/` nu importă `app.gate` și `app.companions`; `app/family/` nu importă `app.kids`.
 
 ## Conectarea unui TV sau a extensiei

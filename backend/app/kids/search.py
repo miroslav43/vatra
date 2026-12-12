@@ -20,7 +20,7 @@ from app.db import new_id
 from app.db_kids import KidDevice
 from app.family import errors
 from app.kids import danger, events, youtube
-from app.kids.access import KidAccess, require_notice
+from app.kids.access import KidAccess, require_notice, still_open
 from app.kids.decisions import OPEN_TIER, load_rules
 from app.kids.pause import is_paused
 from app.kids.policy import open_targets
@@ -34,6 +34,7 @@ _per_kid = SlidingWindowLimiter(limit=30, window_s=60 * 60)
 _NO_SEARCH = "Căutarea nu e pornită pentru tine. Alege din ce au pus părinții."
 _EMPTY = "Scrie ce vrei să cauți."
 _TOO_MANY = "Ai căutat de multe ori în ultima oră. Mai încearcă puțin mai târziu."
+_CLOSED = "Zona copilului s-a închis între timp."
 _NOT_APPROVED = "Canalul acesta nu e încă aprobat. Poți cere voie."
 
 
@@ -53,18 +54,19 @@ def search(db: Session, access: KidAccess, device: KidDevice, query: str, now: d
         raise errors.too_many(_TOO_MANY)
     _per_kid.hit(kid.id)
     paused = is_paused(device, now)
-    fields = None   # ce intră în istoric; în „Pauză pentru adulți”, nimic
-    if not paused:
+    if not paused:   # în „Pauză pentru adulți” nu se verifică și nu se notează nimic
         db.commit()   # eliberează conexiunea cât durează modelul
         checked = danger.assess(query)
+        if not still_open(db, access):
+            raise errors.conflict(_CLOSED)
         fields = events.search_fields(query, checked)
         if fields is None:
             card = events.respond(db, kid.id, [checked], now)
             db.commit()
             return KidSearchResponse(items=[], help=card)
-    youtube.require_search()
-    if fields is not None:
+        youtube.require_search()
         events.save(db, [events.event_row(kid.id, device, new_id("srv"), KidEventKind.SEARCH, now, **fields)])
+    youtube.require_search()
     db.commit()
     items = youtube.search(db, query, now)
     rules = load_rules(db, kid.id, access.settings.tier)

@@ -28,7 +28,7 @@ from app.contracts_kids import (
 from app.db import new_id
 from app.db_kids import KidAlert, KidDevice, KidEvent, KidSettings
 from app.kids import danger, help_cards, youtube
-from app.kids.access import KidAccess, guardian_ids, require_notice
+from app.kids.access import KidAccess, guardian_ids, require_notice, still_open
 from app.kids.danger import Assessment, DangerAction
 from app.kids.decisions import Rules, load_rules
 from app.kids.pause import is_paused
@@ -65,6 +65,8 @@ def receive(
     checked = danger.assess_all([event.query for event in usable if event.kind is KidEventKind.SEARCH and event.query])
     rows = _rows(db, access, device, usable, checked, now)
     db.commit()
+    if not still_open(db, access):
+        return KidEventsResponse(accepted=0, minutes_today=0)
     help_card = respond(db, kid.id, checked.values(), now)
     accepted = save(db, rows)
     log.info(
@@ -141,13 +143,20 @@ def _site_fields(raw: str | None) -> dict[str, Any] | None:
     return {"domain": domain}
 
 
-def _video_fields(event: KidEventIn, facts: youtube.YtData | None, rules: Rules) -> dict[str, Any]:
-    """Un video „Made for Kids” (sau despre care nu știm) lasă în istoric doar minutele și tema."""
+def _video_fields(event: KidEventIn, facts: youtube.YtData | None, rules: Rules) -> dict[str, Any] | None:
+    """Un video „Made for Kids” (sau despre care nu știm) lasă în istoric doar minutele și tema.
+
+    La fel unul al cărui titlu spune că un copil caută ajutor: altfel ce am ascuns la căutare ajunge la tutore
+    prin istoric. Dacă a fost oprit, nu rămâne niciun rând.
+    """
+    hidden = facts is not None and bool(facts.title) and danger.hides_title(facts.title)
+    if hidden and event.kind is KidEventKind.BLOCKED:
+        return None
     channel_id = (facts.channel_id if facts else None) or event.channel_id
     fields: dict[str, Any] = {"topic": rules.topic_for(event.video_id, channel_id)}
     if event.kind is KidEventKind.WATCH:
         fields["seconds"] = event.seconds
-    if facts is not None and facts.made_for_kids is False:
+    if facts is not None and facts.made_for_kids is False and not hidden:
         fields |= {"video_id": event.video_id, "channel_id": channel_id}
     return fields
 

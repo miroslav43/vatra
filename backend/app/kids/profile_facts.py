@@ -64,7 +64,7 @@ class WeekStats:
     watch: Pair                              # minute
     topics: dict[KidTopic, Pair]             # minute pe temă, cele mai multe întâi
     late: Pair                               # minute după 22:00
-    searches: Pair
+    searches: Pair               # doar cele cu text: restul sunt ascunse și tutorelui
     sites: Pair                              # site-uri diferite
     blocked: Pair
     events: int                              # câte evenimente sunt în ultimele 7 zile
@@ -95,15 +95,18 @@ def week_stats(db: Session, kid_id: str, zone: ZoneInfo, now: datetime) -> WeekS
     this_week = (KidEvent.at > now - WEEK).label("this_week")
     late = is_late(zone).label("late")
     in_window = (KidEvent.kid_id == kid_id, KidEvent.at > now - 2 * WEEK, KidEvent.at <= now)
+    with_text = KidEvent.query.is_not(None).label("with_text")
     rows = db.execute(
-        select(KidEvent.kind, KidEvent.topic, this_week, late, func.count(), func.sum(KidEvent.seconds))
+        select(KidEvent.kind, KidEvent.topic, this_week, late, with_text, func.count(), func.sum(KidEvent.seconds))
         .where(*in_window)
-        .group_by(KidEvent.kind, KidEvent.topic, this_week, late)
+        .group_by(KidEvent.kind, KidEvent.topic, this_week, late, with_text)
     ).all()
     seconds: Counter[tuple[str, bool]] = Counter()
     counts: Counter[tuple[str, bool]] = Counter()
-    for kind, topic, current, is_late_row, count, total in rows:
+    readable: Counter[bool] = Counter()
+    for kind, topic, current, is_late_row, has_text, count, total in rows:
         counts[kind, current] += count
+        readable[current] += count if has_text else 0
         if kind != KidEventKind.WATCH.value:
             continue
         seconds[FACT_WATCH, current] += total or 0
@@ -130,7 +133,7 @@ def week_stats(db: Session, kid_id: str, zone: ZoneInfo, now: datetime) -> WeekS
         watch=minutes(FACT_WATCH),
         topics={topic: pair for topic, pair in ordered if not pair.empty},
         late=minutes(FACT_LATE),
-        searches=counted(KidEventKind.SEARCH),
+        searches=Pair(readable[True], readable[False]),
         sites=Pair(*sites),
         blocked=counted(KidEventKind.BLOCKED),
         events=sum(count for (_, current), count in counts.items() if current),

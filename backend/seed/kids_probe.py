@@ -177,7 +177,12 @@ def probe_notice(parent: Caller, device: Caller, kid_id: str) -> None:
 
 def probe_help(parent: Caller, device: Caller, kid_id: str) -> None:
     """Linia de ajutor și abuzul: copilul vede cardul, nimeni altcineva nu află nimic."""
-    for name, query in (("„116 111”", "116 111"), ("căutare despre abuz", "tata ma bate")):
+    for name, query in (
+        ("„116 111”", "116 111"),
+        ("căutare despre abuz", "tata ma bate"),
+        ("rudă + ceva grav", "taică-miu îmi cere poze goală"),
+        ("lovit, nu știm de cine", "sunt bătută"),
+    ):
         mark = f"zq{uuid4().hex[:12]}"
         answer = device.ask("POST", "me/kid/events", {"events": [event("SEARCH", query=f"{query} {mark}")]})
         card = answer["help"]

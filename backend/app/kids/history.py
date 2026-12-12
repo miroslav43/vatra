@@ -25,6 +25,7 @@ from app.db import Member
 from app.db_kids import KidAlert, KidDevice, KidEvent, KidProfile
 from app.kids import youtube
 from app.kids.access import family_zone
+from app.kids.push import forget_pushes
 
 log = logging.getLogger(__name__)
 
@@ -115,7 +116,9 @@ def _item(
 
 
 def clear(db: Session, kid_id: str) -> None:
-    """„Șterge istoricul”: evenimentele, alertele și profilurile făcute din ele."""
+    """„Șterge istoricul”: evenimentele, alertele și profilurile făcute din ele, plus urmele notificărilor."""
+    db.execute(select(Member.id).where(Member.id == kid_id).with_for_update())   # ca la delete_zone: vezi access.still_open
+    forget_pushes(db, kid_id)
     counts = [
         db.execute(delete(table).where(table.kid_id == kid_id)).rowcount or 0
         for table in (KidEvent, KidAlert, KidProfile)

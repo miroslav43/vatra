@@ -26,8 +26,8 @@ from app.contracts_kids import (
 from app.db import Member, new_id
 from app.db_kids import KidProfile, KidSettings
 from app.family import errors
-from app.kids import danger, tier_advice
-from app.kids.access import family_zone
+from app.kids import danger, events, tier_advice
+from app.kids.access import KidAccess, family_zone, still_open
 from app.kids.profile_agent import build_content
 from app.kids.profile_facts import TOPIC_PREFIX, facts_out, recent_queries, recent_titles, week_stats
 from app.kids.recommendations import suggest
@@ -43,6 +43,7 @@ _NOT_ENOUGH = (
     "Încă nu sunt destule date pentru un profil: e nevoie de cel puțin 20 de minute de YouTube "
     "sau 5 activități în ultimele 7 zile."
 )
+_CLOSED = "Zona copilului s-a schimbat între timp. Încearcă din nou."
 _TOO_SOON = "Profilul tocmai a fost făcut. Îl poți reface peste câteva minute."
 _ONLY_TIER_3 = "Răspunsul la profil e disponibil de la treapta 3."
 
@@ -87,6 +88,8 @@ def generate(db: Session, kid: Member, settings: KidSettings, now: datetime) -> 
     monday = week_start(db, kid, now)
     db.commit()   # eliberează conexiunea cât lucrează modelul
     content, source = build_content(stats, facts, queries, titles)
+    if not still_open(db, KidAccess(kid=kid, settings=settings, caller=kid)):
+        raise errors.conflict(_CLOSED)
     values = {"source": source.value, "content": content.model_dump(mode="json"), "created_at": now}
     db.execute(
         insert(KidProfile)
@@ -134,20 +137,27 @@ def my_profile(db: Session, settings: KidSettings) -> MyProfileResponse:
 
 
 _REPLY_HELP = (
-    "Nu am trimis răspunsul, fiindcă îl citește un părinte. Dacă cineva de acasă îți face rău, "
-    "sună la 116 111 sau, dacă e urgent, la 112."
+    "Nu am trimis răspunsul, fiindcă îl citește un părinte. Dacă treci prin ceva greu sau cineva îți face rău, "
+    "și de acasă, poți suna la 116 111. Dacă e urgent, la 112. Dacă nu e vorba de asta, scrie-l cu alte cuvinte."
 )
 
 
-def save_reply(db: Session, settings: KidSettings, text: str) -> None:
-    """Răspunsul se pune pe ultimul profil; un răspuns nou îl înlocuiește pe cel vechi."""
+def save_reply(db: Session, settings: KidSettings, text: str, now: datetime) -> None:
+    """Răspunsul se pune pe ultimul profil; un răspuns nou îl înlocuiește pe cel vechi.
+
+    Îl citește tutorele, deci ce ar fi ascuns la o căutare se oprește și aici (422, cu numerele de ajutor). La ceva
+    grav fără legătură cu familia, tutorii primesc alerta obișnuită, doar cu categoria.
+    """
     if settings.tier < PROFILE_TIER:
         raise errors.forbidden(_ONLY_TIER_3)
     row = latest(db, settings.kid_id)
     if row is None:
         raise errors.not_found(_NONE_YET)
-    if danger.assess(text).action is danger.DangerAction.HELP_ONLY:
-        raise errors.invalid(_REPLY_HELP)   # posibil abuz în familie: răspunsul îl citește tutorele
+    checked = danger.assess(text)
+    if not danger.may_show_guardian(text, checked):
+        events.respond(db, settings.kid_id, [checked], now)
+        db.commit()
+        raise errors.invalid(_REPLY_HELP)
     row.reply = text.strip() or None
     log.info("kids.profile_reply kid_id=%s profile_id=%s", settings.kid_id, row.id)
 

@@ -43,6 +43,7 @@ from app.family import errors
 from app.kids import advice_store, usage
 from app.kids.access import KidAccess, guardian_ids
 from app.kids.pin import hash_pin
+from app.kids.push import forget_pushes
 
 log = logging.getLogger(__name__)
 
@@ -286,6 +287,7 @@ def delete_zone(db: Session, access: KidAccess, now: datetime) -> None:
         )
     ).all()
     _revoke(db, paired, now)
+    forget_pushes(db, kid_id)
     for table in _KID_TABLES:
         db.execute(delete(table).where(table.kid_id == kid_id))
     if created_here:

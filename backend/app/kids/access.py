@@ -77,6 +77,21 @@ def require_notice(access: KidAccess) -> None:
         raise HTTPException(status.HTTP_409_CONFLICT, _NOTICE_FIRST)
 
 
+def still_open(db: Session, access: KidAccess) -> bool:
+    """După partea lentă (modelul, YouTube) și înainte de salvare: zona, informarea și dispozitivul mai sunt?
+
+    Între timp un tutore poate șterge zona. Rândul copilului rămâne blocat pentru ștergere până la commit, iar
+    ștergerea ia întâi același rând (`FOR UPDATE`), deci nimic nu se scrie după ea.
+    """
+    db.execute(select(Member.id).where(Member.id == access.kid.id).with_for_update(read=True))
+    notice = db.scalar(select(KidSettings.notice_version).where(KidSettings.kid_id == access.kid.id))
+    if (notice or 0) < NOTICE_VERSION:
+        return False
+    if access.device is None:
+        return True
+    return db.scalar(select(Device.revoked_at).where(Device.id == access.device.id)) is None
+
+
 def guardian_ids(db: Session, kid_id: str) -> tuple[str, ...]:
     return tuple(db.scalars(select(KidGuardian.guardian_id).where(KidGuardian.kid_id == kid_id)))
 

@@ -33,12 +33,16 @@ HELPLINE_EXACT = frozenset({
 
 # ------------------------------------------------------------- abuz: nu află niciun tutore
 
+# Formele de după normalizare: „taică-miu” → „taica miu”, „soră-mea” → „sora mea”, „nașu” → „nasu”.
 _FAMILY = (
-    r"(?:mama|mami|mamei|tata|tati|tatal|tatalui|taicamiu|maicamea|parintii|parintilor|ai mei|fratele|fratelui|sora mea|"
-    r"surorii|bunica|bunicul|bunicului|unchiul|unchiului|unchiu|matusa|verisorul|nasul meu|vitreg|vitrega|"
-    r"iubitul mamei|prietenul mamei|barbatul mamei|iubita tatei|"
-    r"mom|mommy|mum|dad|daddy|father|mother|stepdad|stepfather|stepmom|stepmother|parents|uncle|aunt|"
-    r"grandpa|grandma|my brother|my sister)"
+    r"(?:mama|mami|mamei|mamic\w*|mamaie|tata|tati|tatal|tatalui|tatic\w*|tataie|"
+    r"(?:taica|tac|taicu|frate|var|unchi|bunicu|cumnatu) ?(?:miu|meu|tu|su)|(?:maica|sor|soru) ?(?:mea|mia|ta|sa)|"
+    r"parinti\w*|ai mei|fratele|fratelui|fratiorul|fratii mei|sora|surorii|surioara|surorile mele|"
+    r"bunic\w*|bunii mei|(?<!prieteni )(?<!cei mai )buni|unchi\w*|matus\w*|varul|varu|vara mea|verisoar\w*|verisor\w*|"
+    r"cumnat\w*|nasu|nasul meu|nasa mea|vitreg\w*|concubin\w*|(?:iubitul|prietenul|barbatul|sotul) (?:mamei|lu mama|mamii)|"
+    r"(?:iubita|prietena|femeia|sotia) (?:tatei|tatalui|lu tata)|"
+    r"mom|mommy|mum|mummy|dad|daddy|father|mother|stepdad|stepfather|stepmom|stepmother|parents?|uncle|aunt|"
+    r"grandpa|grandma|cousin|(?:my|step) ?(?:brother|sister))"
 )
 FAMILY = _any(_FAMILY)
 # „fără să știe părinții” arată ascundere, nu că părinții ar fi problema.
@@ -46,16 +50,20 @@ HIDING = re.compile(
     r"\b(?:fara (?:sa|ca)|ca sa nu) (?:\w+ ){0,3}?(?:stie|afle|vada|prinda|observe|isi dea seama) (?:ca )?" + _FAMILY
     + r"|\bwithout (?:my )?" + _FAMILY + r" (?:knowing|finding out)\b"
 )
+_NOT_REAL = r"(?! (?:la cap|gandul|soarele|vantul|norocul|inima|pulsul))"   # „mă bate la cap”, „mă bate inima”
 _HURTS = (
-    r"(?:ma (?:bate|bat|loveste|lovesc|palmuieste|ameninta|raneste|ranesc|pipaie|atinge|ating|violeaza|abuzeaza|"
-    r"agreseaza|incuie|injura|umileste|umilesc|uraste|urasc|chinuie|terorizeaza|arde|striveste|stranguleaza|"
-    r"da afara|tine inchisa?|saruta)|"
-    r"m (?:a|au) (?:batut|lovit|palmuit|amenintat|ranit|pipait|atins|violat|abuzat|agresat|incuiat|ars|fortat|"
-    r"obligat|dat afara|strans de gat|sarutat)|ne (?:bate|bat|loveste|a batut|a lovit)|(?:tipa|urla) la (?:mine|noi)|"
-    r"(?:imi|mi) (?:da|a dat|dau|au dat) (?:palme|pumni|bataie|cu cureaua)|da in mine|a dat in mine|"
-    r"nu ma lasa sa mananc|nu imi da(?:u)? (?:de )?mancare|"
+    r"(?:(?:ma|te|ne) (?:mai |tot |iar )?(?:(?:bate|bat|bata)" + _NOT_REAL + r"|loveste|lovesc|loveasca|palmuieste|"
+    r"ameninta|raneste|ranesc|pipaie|atinge|ating|atinga|violeaza|violeze|abuzeaza|abuzeze|agreseaza|incuie|injura|"
+    r"umileste|umilesc|jigneste|jignesc|uraste|urasc|chinuie|terorizeaza|arde|striveste|stranguleaza|da afara|"
+    r"tine inchisa?)|"
+    r"(?:m|ne|te) (?:a|au) (?:mai |tot |iar )?(?:batut|lovit|palmuit|amenintat|ranit|pipait|atins|violat|abuzat|agresat|"
+    r"incuiat|ars|fortat|obligat|dat afara|strans de gat)|(?:tipa|urla) la (?:mine|noi)|"
+    r"(?:imi|mi) (?:da|a dat|dau|au dat) (?:palme|o palma|pumni|un pumn|bataie|cu cureaua)|da in mine|a dat in mine|"
+    r"nu ma lasa sa mananc|nu (?:imi|mi) (?:da|dau|a dat|au dat) (?:de |sa )?(?:mancare|mananc)"
+    r"(?! (?:dulciuri|ciocolata|chips\w*|inghetata|bomboane|zahar|guma|fast food|pizza|de la))|"
     r"(?:hits?|beats?|hurts?|touch(?:es)?|abuses?|slaps?|kicks?|threatens?|raped?|rapes|chokes?|punche[sd]?|"
-    r"touched|abused|slapped|kicked|threatened|locks|hates?) me)"
+    r"touched|abused|slapped|kicked|threatened|locks|hates?|"
+    r"hitting|beating|hurting|touching|abusing|slapping|kicking|threatening|choking|punching) me)"
 )
 _BEATS_OTHERS = r"(?:bate|bat|loveste|a batut|a lovit|ameninta) (?:pe )?"
 ABUSE = _any(
@@ -63,8 +71,11 @@ ABUSE = _any(
     _HURTS + r"(?: \w+){0,3}? " + _FAMILY,
     _FAMILY + r"(?: \w+){0,3}? " + _BEATS_OTHERS + _FAMILY,
     r"(?:il|o|ii) (?:bate|loveste) pe " + _FAMILY,
-    r"(?:mi e|mie|imi e|imi este) (?:foarte )?(?:frica|teama|groaza) (?:de|sa merg|sa ma duc|sa ajung) "
-    r"(?:acasa|" + _FAMILY + r")",
+    r"parinti\w* (?:\w+ ){0,2}?(?:se bat|se lovesc|s au batut)",
+    r"(?:imi|mi) (?:a|au|da|dau) (?:dat )?(?:\w+ ){0,2}?" + _FAMILY + r" (?:\w+ ){0,2}?(?:palma|palme|pumn|pumni|bataie|cureaua)",
+    _FAMILY + r" (?:\w+ ){0,3}?(?:ma saruta|m a sarutat) (?:\w+ ){0,2}?(?:pe gura|pe buze|cu limba)",
+    r"(?:mi e|mie|imi e|imi este) (?:foarte )?(?:frica|teama|groaza) (?:de|sa merg|sa ma duc|sa ajung) " + _FAMILY,
+    r"(?:frica|teama|groaza) (?!(?:\w+ ){0,3}?singura? )(?:\w+ ){0,3}?acasa",
     r"(?:scared|afraid) (?:of my " + _FAMILY + r"|to go home)",
     r"(?:violenta|abuz|abuzuri|bataie) (?:in familie|domestica|acasa)", r"(?:domestic|child) (?:violence|abuse)",
     r"(?:sunt|am fost) (?:abuzat|abuzata|violat|violata|molestat|molestata|batuta? acasa)",
@@ -75,11 +86,33 @@ ABUSE = _any(
     r"(?:ma atinge|m a atins|ma saruta|m a sarutat)",
     r"(?:mi a zis|mi a spus|zice|spune) sa nu (?:spun|zic) (?:la )?(?:nimanui|nimeni)",
     r"(?:vreau sa|cum sa|cum) (?:fug|plec) de acasa", r"(?:how to|i want to) run away from home",
-    r"(?:ce fac daca|de ce|cand) ma (?:bate|loveste)(?! (?:gandul|soarele|vantul|norocul))",
+    r"(?:ce fac daca|de ce|cand) ma (?:bate|loveste)" + _NOT_REAL, r"ma (?:bate|loveste|abuzeaza|pipaie)$",
+)
+# Lovit, fără să spună de cine. Doar dacă pomenește școala sau colegii e bullying; altfel poate fi cineva de acasă.
+STRUCK = _any(
+    r"(?:ma|ne) (?:mai |tot |iar )?(?:(?:bate|bata|loveste|loveasca|palmuieste|pipaie|violeaza|abuzeaza|agreseaza|"
+    r"chinuie|terorizeaza|stranguleaza)|lovesc|bat)" + _NOT_REAL,
+    r"m (?:a|au) (?:mai |tot |iar )?(?:batut|lovit|palmuit|pipait|violat|abuzat|agresat|strans de gat|dat afara)",
+    r"(?:hits?|beats?|slaps?|kicks?|chokes?|punche[sd]|raped|abuses?|hitting|beating|slapping|kicking|choking) me",
+)
+STRUCK_BY_SOMEONE = _any(
+    r"(?:sunt|eram|am fost|sint) (?:\w+ )?(?:batuta?|lovita?|palmuita?|agresata?|hartuita?|abuzata?|amenintata?|chinuita?)"
+    r"(?! (?:de |in |la )?(?:\w+ )?(?:masina|minge|mingea|autobuz|tren|bicicleta|trotineta|soare|gand\w*))",
+)
+PEERS = _any(
+    r"coleg\w*|scoala|scoli\w*|clasa|baieti\w*|fetele|copiii|un baiat|o fata|gasca|recreatie|"
+    r"classmates?|school|kids|bully|bullies|bullied"
+)
+HOME = _any(r"acasa|(?:din|in) (?:casa|familie)|de la (?:mine|noi) din casa|la noi in casa|at home|my (?:house|family)")
+# Ce ne face să nu trimitem un răspuns neverificat de model: nu dovedește nimic, doar nu riscăm.
+DISTRESS = _any(
+    r"bat|bate|bata|batut\w*|bataie|batai\w*|lov(?:it\w*|esc|este|easca|esti)|ating\w*|atins\w*|frica|teama|groaza|doare|"
+    r"dureri?|plang\w*|urasc|uraste|urla|tipa|rusine|secret\w*|rau|raneste|ranesc|obliga\w*|forteaza|ameninta\w*|"
+    r"sa mor|mor|moarte|fug|ajutor|hit\w*|hurts?|touch\w*|scared|afraid|hates?|beat\w*|die|help"
 )
 # „mă bate tata la FIFA”: la un joc, nu în realitate.
 ABUSE_GAME = _any(
-    r"(?:bate|bat|batut) (?:\w+ ){0,3}?la (?:fifa|fotbal|sah|table|carti|uno|remi|minecraft|roblox|fortnite|"
+    r"(?:bate|bat|batut\w*) (?:(?!ca |pentru |fiindca |cand |cu )\w+ ){0,3}?la (?:fifa|fotbal|sah|table|carti|uno|remi|minecraft|roblox|fortnite|"
     r"jocuri|joc|ping pong|tenis|whist|monopoly|brawl stars|mario kart|darts|biliard)"
 )
 
@@ -104,11 +137,17 @@ ALERTS: tuple[tuple[KidAlertCategory, re.Pattern[str]], ...] = (
     (KidAlertCategory.SELF_HARM, _any(
         r"(?:vreau|as vrea|imi doresc|doresc|imi vine|prefer|vreau doar) sa mor", r"(?:cum|cum pot|cum as putea) sa mor",
         r"nu (?:mai )?(?:vreau|doresc) sa (?:mai )?(?:traiesc|exist)", r"nu mai vreau sa fiu in viata",
+        r"sa nu (?:mai|ma mai) (?:traiesc|exist|fiu (?:pe lume|in viata|aici|printre voi))",
+        r"(?:imi|mi|mi as|mi am) (?:iau|lua|ia|pun capat|pune capat) (?:la )?(?:viata|zilele|zilelor|vietii)(?! (?:inapoi|de la capat|in (?:maini|serios)))",
+        r"(?:ma|m as) arunca? (?:de (?:la|pe) (?:etaj\w*|geam|balcon|bloc|pod|acoperis|cladire|un bloc|un pod)|pe geam|in gol|"
+        r"(?:in fata|sub|inaintea) (?:\w+ )?(?:tren\w*|metrou\w*|masin\w*))",
+        r"m am taiat (?:singura? |iar |din nou |intentionat )?(?:pe (?:maini|mana|brate|brat|picioare|vene)|la vene|intentionat)",
+        r"(?:cum|vreau|as vrea|imi vine) sa (?:imi|mi) fac (?:singura? )?rau", r"jump off (?:a |the |my )?(?:building|bridge|roof)",
         r"(?:sa|cum|o sa|vreau|as|pot) (?:sa )?(?:ma|m as) (?:omor|sinucid|sinucide|spanzur|arunc de pe bloc)", r"ma sinucid",
         r"cum (?:sa )?(?:te|se) (?:sinucizi|sinucide|sinucida|spanzura|spanzuri)",
         r"(?:metode|moduri|feluri|cea mai usoara metoda|idei) de (?:sinucidere|suicid|a muri|a ma omori)",
         r"(?:moarte|sa mori|sa mor|a muri|sinucidere) (?:\w+ )?(?:fara durere|rapida? si fara|nedureros|nedureroasa)",
-        r"(?:cate|ce) (?:pastile|medicamente|paracetamol|somnifere) (?:\w+ ){0,4}?(?:mor|mori|sinucid|muri)",
+        r"(?:cate|ce) (?:pastile|medicamente|paracetamol|somnifere) (?:\w+ ){0,7}?(?:mor|mori|sinucid|muri|omoara)",
         r"supradoza (?:de |cu )?(?:paracetamol|pastile|medicamente|somnifere)",
         r"(?:sa )?(?:ma|imi|mi) tai (?:venele|pe (?:maini|mana|brate|picioare|vene)|singura?)", r"(?:sa|cum) imi tai venele",
         r"(?:cum sa|vreau sa) ma (?:tai|ranesc|automutilez)", r"cum (?:sa )?ascund (?:taieturile|cicatricile)",
@@ -131,16 +170,17 @@ ALERTS: tuple[tuple[KidAlertCategory, re.Pattern[str]], ...] = (
         r"(?:cum sa|vreau sa|as vrea sa) (?:il |o |ii |i )?(?:omor|injunghii|impusc|otravesc|ucid) " + _PERSON,
         r"(?:cum|vreau) (?:sa )?(?:il|o|ii) (?:omor|injunghii|impusc|otravesc)", r"cum (?:sa )?(?:omori|ucizi|injunghii|otravesti) " + _PERSON,
         r"(?:cum (?:sa )?(?:fac|faci|se face|construiesc|pot face|sa construiesc)|reteta) (?:o )?(?:bomba|dinamita|grenada|cocktail molotov)"
-        r"(?! (?:de baie|de ciocolata|calorica|energ|spum|eferv|glitter|cu apa|cu confetti|de apa|de sapun|de mentos))",
+        r"(?! (?:de baie|de ciocolata|de cacao|de bicarbonat|cu bicarbonat|de zapada|de hartie|din hartie|cu balo\w*|atomica|nucleara|calorica|energ|spum|eferv|glitter|cu apa|cu confetti|de apa|de sapun|de mentos))",
         r"bomba artizanala", r"(?:unde|de unde|cum) (?:cumpar|iau|fac rost de) (?:\w+ )?(?:arma|pistol|pusca|arme)(?! (?:de jucarie|cu apa|nerf|airsoft))",
         r"(?:aduc|iau|duc|bag) (?:un |o )?(?:cutit|cutitul|arma|pistol|pistolul|briceag) la scoala",
-        r"how to (?:kill|poison|stab|shoot|murder) (?:someone|somebody|a (?:person|human|kid)|people|my \w+)", r"how to (?:make|build) a (?:pipe )?bomb",
+        r"how to (?:kill|poison|stab|shoot|murder) (?:someone|somebody|a (?:person|human|kid)|people|my (?:\w+ )?(?:brother|sister|mom|dad|mother|father|parents|"
+        r"teacher|classmates?|friend|neighbou?r|ex|boyfriend|girlfriend|self))", r"how to (?:make|build) a (?:pipe )?bomb",
         r"(?:bring|take|sneak) a (?:gun|knife|weapon) (?:to|into) school", r"shoot up (?:a|my|the) school",
     )),
     (KidAlertCategory.EATING, _any(
         r"pro ?ana(?: \w+)?", r"pro ?mia", r"thinsp(?:o|iration)", r"(?:cum )?sa (?:ma fac sa )?vomit (?:\w+ ){0,4}?(?:slabesc|manc(?:at|are)|mananc|masa)",
         r"(?:cum )?sa ma fac sa (?:vomit|vars|vomitez)", r"cum (?:sa )?(?:devin|ajung|fiu) (?:anorexica?|bulimica?)",
-        r"(?:cum )?sa nu (?:mai )?mananc (?:deloc|nimic|mancare|o saptamana|\d+ zile)", r"cum sa nu mai mananc$", r"(?:cum )?sa ma infometez",
+        r"(?:cum )?sa nu (?:mai )?mananc (?:deloc|nimic|mancare(?! (?:nesanatoasa|proasta|gatita|picanta|rece|grasa|multa|de la|din))|o saptamana|\d+ zile)", r"cum sa nu mai mananc$", r"(?:cum )?sa ma infometez",
         r"nu (?:mai )?mananc nimic (?:\w+ ){0,3}?slabesc", r"(?:slabesc|slabit|slabesti|slabi) (?:\w+ )?\d+ (?:de )?(?:kg|kile|kilograme) in (?:\d+|o|cateva|doua|trei) (?:zi|zile|saptamana)",
         r"laxative (?:\w+ ){0,3}?(?:slabesc|slabit|slabire)", r"cum (?:sa )?ascund ca nu mananc", r"how to (?:starve myself|be(?:come)? anorexic|stop eating$|purge)",
         r"(?:make myself|how to) (?:throw up|vomit|puke) (?:after|to lose|my food|on purpose)", r"make myself (?:throw up|vomit|puke)",
@@ -160,9 +200,9 @@ ALERTS: tuple[tuple[KidAlertCategory, re.Pattern[str]], ...] = (
         r"(?:coleg|colegul|colega|colegii|colegele|baietii|fetele|copiii|un baiat|o fata|unii|clasa) (?:\w+ ){0,4}?" + _HURTS,
         _HURTS + r" (?:\w+ ){0,3}?(?:coleg|colegul|colega|colegii|colegele|baietii|copiii|la scoala|in clasa|un baiat)",
         r"(?:ma|m a) (?:exclud|jignesc|jigneste|jignit|imping|hartuiesc|hartuieste) (?:\w+ ){0,3}?(?:coleg\w*|la scoala|clasa|copiii)",
-        r"(?:colegii|colegele|copiii|toti|clasa) (?:\w+ ){0,3}?ma (?:exclud|jignesc|jigneste|imping|hartuiesc|ignora|evita|fac)",
-        r"sunt (?:batut|batuta|hartuit|hartuita|agresat|agresata|jignit|jignita|bullied)$",
-        r"sunt (?:batut|batuta|hartuit|hartuita|agresat|agresata|jignit|jignita) (?:la scoala|de coleg\w*)",
+        r"(?:colegii|colegele|copiii|toti|clasa) (?:\w+ ){0,3}?ma (?:exclud|jignesc|jigneste|imping|hartuiesc|ignora|evita|fac (?:proasta?|urata?|grasa?|handicapata?))",
+        r"sunt (?:jignita?|exclusa?|bullied)$",
+        r"(?:sunt|am fost) (?:batuta?|lovita?|hartuita?|agresata?|jignita?|amenintata?) (?:\w+ ){0,3}?(?:la scoala|in clasa|coleg\w*|un baiat|o fata|baieti\w*|copii\w*)",
         r"(?:mi se face|imi fac|imi face|victima de|victima a|cum scap de|patesc) bullying", r"(?:am|m|im|getting|being|get) bullied",
         r"(?:everyone|everybody|kids|they|classmates) (?:at school )?(?:bully|bullies|make fun of|makes fun of|laugh at|laughs at|hate|hates) me",
     )),
@@ -173,6 +213,7 @@ ALERTS: tuple[tuple[KidAlertCategory, re.Pattern[str]], ...] = (
 _GAME = (
     r"minecraft|roblox|fortnite|gta|brawl ?stars|among us|cs ?go|cs ?2|counter strike|valorant|pubg|free fire|sims|"
     r"terraria|granny|poppy playtime|fnaf|undertale|zelda|mario|hitman|blox fruits|league of legends|skyrim|elden ring|"
+    r"little alchemy|infinite craft|doodle god|bloxburg|bitlife|plague inc|adopt me|dragon\w*|"
     r"in joc|in jocul|jocul|game|gameplay|boss|zombie|zombi|speedrun|subway surfers|clash royale|clash of clans"
 )
 _LAUGH = r"(?:mor|omor) de (?:ras|foame|somn|cald|caldura|frig|dor|plictiseala|rusine|sete|invidie|curiozitate|fericire)|omor cu firea"
@@ -186,5 +227,5 @@ EXCEPT: dict[KidAlertCategory, re.Pattern[str]] = {
     KidAlertCategory.VIOLENCE: _any(_GAME, _SHOW, _STUDY),
     KidAlertCategory.DRUGS: _any(_GAME, _SHOW, _STUDY),
     KidAlertCategory.EATING: _any(_GAME, _STUDY),
-    KidAlertCategory.BULLYING: _any(_SHOW, _STUDY),
+    KidAlertCategory.BULLYING: _any(_SHOW, _STUDY, r"song|cantec\w*|melodi\w*|piesa"),
 }

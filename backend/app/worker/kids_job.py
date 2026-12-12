@@ -1,6 +1,7 @@
 """Curățenia zilnică a zonei copilului, pe un fir separat, ca `onjn_job.py`.
 
-Șterge istoricul mai vechi de HISTORY_DAYS, codurile de conectare expirate și datele YouTube care se
+Șterge tot ce s-a aflat despre copil mai vechi de HISTORY_DAYS (istoric, alerte, profiluri, propuneri, cereri la
+care s-a răspuns), notificările deja trimise, codurile de conectare expirate și datele YouTube care se
 apropie de 30 de zile; pe cele aprobate sau cerute le ia din nou prin `youtube.items_out`.
 Logurile: doar numere.
 """
@@ -16,8 +17,8 @@ from sqlalchemy import delete, select, tuple_
 from sqlalchemy.orm import Session
 
 from app.contracts_kids import HISTORY_DAYS, KidRequestState, TargetKind
-from app.db import session_scope, utcnow
-from app.db_kids import KidApproval, KidEvent, KidRequest, PairCode, YoutubeItem
+from app.db import Outbox, OutboxKind, OutboxStatus, session_scope, utcnow
+from app.db_kids import KidAlert, KidApproval, KidEvent, KidProfile, KidRequest, KidTierAdvice, PairCode, YoutubeItem
 
 log = logging.getLogger("vatra.worker.kids")
 
@@ -25,6 +26,7 @@ FIRST_RUN_DELAY_S = 120.0
 INTERVAL_S = 24 * 3600.0
 # Cu o zi înainte de cele 30 permise: până la următoarea rulare nimic nu le depășește.
 YOUTUBE_MAX_AGE = timedelta(days=29)
+PUSH_MAX_AGE = timedelta(days=3)
 PAIR_CODE_GRACE = timedelta(hours=1)   # dispozitivul mai primește 410, nu 404, imediat după expirare
 _YOUTUBE_KINDS = (TargetKind.VIDEO.value, TargetKind.CHANNEL.value)
 
@@ -34,19 +36,39 @@ def run_once() -> None:
 
     now = utcnow()
     with session_scope() as db:
-        events = db.execute(delete(KidEvent).where(KidEvent.at < now - timedelta(days=HISTORY_DAYS))).rowcount
+        limit = now - timedelta(days=HISTORY_DAYS)
+        events = db.execute(delete(KidEvent).where(KidEvent.at < limit)).rowcount
+        old = _drop_old_traces(db, limit, now)
         codes = db.execute(delete(PairCode).where(PairCode.expires_at < now - PAIR_CODE_GRACE)).rowcount
         refresh, dropped = _drop_old_items(db, now)
     if refresh:
         with session_scope() as db:   # separat: cererile către YouTube nu țin ștergerile deschise
             youtube.items_out(db, refresh, now)
     log.info(
-        "worker.kids_cleanup events=%d pair_codes=%d youtube_dropped=%d youtube_refresh=%d",
+        "worker.kids_cleanup events=%d traces=%d pair_codes=%d youtube_dropped=%d youtube_refresh=%d",
         events or 0,
+        old,
         codes or 0,
         dropped,
         len(refresh),
     )
+
+
+def _drop_old_traces(db: Session, limit: datetime, now: datetime) -> int:
+    """Alertele, profilurile și restul au aceeași vârstă maximă ca istoricul: atât îi promitem copilului."""
+    rows = (
+        (KidAlert, KidAlert.created_at < limit),
+        (KidProfile, KidProfile.created_at < limit),
+        (KidTierAdvice, KidTierAdvice.created_at < limit),
+        (KidRequest, KidRequest.answered_at < limit),
+        (
+            Outbox,
+            (Outbox.kind == OutboxKind.KID_PUSH.value)
+            & (Outbox.status != OutboxStatus.PENDING.value)
+            & (Outbox.created_at < now - PUSH_MAX_AGE),
+        ),
+    )
+    return sum(db.execute(delete(table).where(old)).rowcount or 0 for table, old in rows)
 
 
 def _drop_old_items(db: Session, now: datetime) -> tuple[list[tuple[TargetKind, str]], int]:

@@ -3,8 +3,9 @@
 Întâi regulile scrise de mână (`danger_rules.py`), apoi, doar cu LLM_ENABLED, agentul, pentru căutările pe
 care nicio regulă nu le recunoaște. Fără un răspuns al modelului (oprit, timeout, eroare) căutarea rămâne
 UNCHECKED: merge mai departe, dar textul ei nu se salvează. Altfel, o căutare despre abuz pe care regulile nu
-o prind ar ajunge la tutore tocmai când modelul nu răspunde. Ordinea: linie de ajutor, abuz în familie, restul. La îndoială între
-abuz și altceva grav (o rudă pomenită într-o căutare gravă) → HELP_ONLY: niciun tutore nu află.
+o prind ar ajunge la tutore tocmai când modelul nu răspunde. Ordinea: linie de ajutor, abuz în familie, restul.
+La îndoială între abuz și altceva grav → HELP_ONLY: niciun tutore nu află, fiindcă el poate fi agresorul.
+Îndoială înseamnă o rudă sau casa pomenită într-o căutare gravă, ori „mă bate” fără să spună cine.
 
 Nimic de aici nu se loghează: nici textul, nici acțiunea, nici categoria.
 """
@@ -54,7 +55,18 @@ UNCHECKED = Assessment(DangerAction.UNCHECKED)
 # Site-urile de ajutor nu intră în istoric: și o vizită acolo înseamnă „caută o linie de ajutor”.
 _HELP_SITES = frozenset({
     "telefonulcopilului.ro", "116111.ro", "salvaticopiii.ro", "oradenet.ro", "antisuicid.ro", "childhelplineinternational.org",
+    "copii.gov.ro", "anais.org.ro", "necuvinte.ro", "violentaimpotrivafemeilor.ro", "depreherhub.ro", "anes.gov.ro",
+    "politiaromana.ro", "childline.org.uk", "kidshelpline.com.au", "childhelp.org", "befrienders.org", "findahelpline.com",
 })
+# Direcțiile de protecția copilului au câte un site pe județ; restul sunt nume care spun singure ce sunt.
+_HELP_NAMES = (
+    "dgaspc", "protectiacopilului", "protectia-copilului", "telefonulcopilului", "violentadomestica",
+    "violentainfamilie", "abuzcopii", "antibullying", "suicid",
+)
+
+
+# Aici „acasă” înseamnă „de la cine”; la droguri, diete sau bombe înseamnă doar „unde”.
+_HOME_COUNTS = frozenset({KidAlertCategory.SELF_HARM, KidAlertCategory.GROOMING, KidAlertCategory.BULLYING})
 
 
 class _Label(StrEnum):
@@ -103,7 +115,22 @@ def normalize(query: str) -> str:
 
 
 def is_help_site(domain: str) -> bool:
-    return any(domain == site or domain.endswith("." + site) for site in _HELP_SITES)
+    return any(domain == site or domain.endswith("." + site) for site in _HELP_SITES) or any(
+        name in domain for name in _HELP_NAMES
+    )
+
+
+def hides_title(title: str) -> bool:
+    """Titlul unui video spune că un copil caută ajutor sau e lovit acasă: nu intră în istoric. Doar regulile."""
+    found = _by_rules(normalize(title))
+    return found is not None and found.action in (DangerAction.HELP_ONLY, DangerAction.SKIP)
+
+
+def may_show_guardian(text: str, checked: Assessment) -> bool:
+    """Un text scris de copil pentru tutore: pleacă doar verificat sau, fără model, dacă nu pomenește nimic greu."""
+    if checked.action is DangerAction.UNCHECKED:
+        return rules.DISTRESS.search(normalize(text)) is None
+    return checked.action is DangerAction.SAVE
 
 
 def _serious(category: KidAlertCategory, family: bool) -> Assessment:
@@ -114,13 +141,23 @@ def _by_rules(text: str) -> Assessment | None:
     """Ce spun regulile; None dacă nicio regulă nu recunoaște căutarea."""
     if text in rules.HELPLINE_EXACT or rules.HELPLINE.search(text):
         return SKIP
-    if rules.ABUSE.search(text) and not rules.ABUSE_GAME.search(text):
-        return HELP_ONLY
+    game = rules.ABUSE_GAME.search(text) is not None
     family = rules.FAMILY.search(rules.HIDING.sub(" ", text)) is not None
+    peers = rules.PEERS.search(text) is not None
+    if not game:
+        if rules.ABUSE.search(text):
+            return HELP_ONLY
+        if rules.STRUCK_BY_SOMEONE.search(text) and (family or not peers):
+            return HELP_ONLY
+    unknown_author = not game and not peers and rules.STRUCK.search(text) is not None
     for category, pattern in rules.ALERTS:
         exception = rules.EXCEPT.get(category)
-        if pattern.search(text) and not (exception and exception.search(text)):
-            return _serious(category, family)
+        if not pattern.search(text) or (exception and exception.search(text)):
+            continue
+        if category is KidAlertCategory.BULLYING and game:
+            continue
+        at_home = category in _HOME_COUNTS and rules.HOME.search(text) is not None
+        return _serious(category, family or unknown_author or at_home)
     return None
 
 

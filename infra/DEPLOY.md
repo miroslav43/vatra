@@ -1,0 +1,97 @@
+# Deploy pe VM (spike-ul S2): `cluj.solemtrix.ro`
+
+Aceeași compoziție ca local (`postgres`, `api`, `worker`), în spatele nginx cu HTTPS. API-ul ascultă doar pe `127.0.0.1:8000`; din afară se ajunge la el doar prin nginx, pe `/v1/`.
+
+## 1. DNS
+
+La furnizorul DNS al `solemtrix.ro`, adaugi o înregistrare `A`: `cluj` → IP-ul public al VM-ului (și `AAAA`, dacă VM-ul are IPv6). Verifici de pe laptop:
+
+```bash
+dig +short cluj.solemtrix.ro      # IP-ul VM-ului
+```
+
+## 2. Pachetele de pe VM (Ubuntu/Debian)
+
+```bash
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker $USER && newgrp docker
+sudo apt-get update && sudo apt-get install -y nginx certbot python3-certbot-nginx git
+sudo ufw allow OpenSSH && sudo ufw allow 'Nginx Full' && sudo ufw enable   # doar 22, 80, 443
+```
+
+## 3. Codul și configurarea
+
+```bash
+git clone <URL-ul repo-ului> vatra && cd vatra/infra
+cp .env.example .env && chmod 600 .env
+```
+
+În `infra/.env` completezi:
+
+- `POSTGRES_PASSWORD` și aceeași parolă în `DATABASE_URL` (doar litere și cifre: `openssl rand -hex 16`);
+- `DEVICE_TOKEN_SECRET` (`openssl rand -hex 32`); dacă îl schimbi, toate telefoanele trebuie să reintre cu codul de invitație;
+- `ANTHROPIC_API_KEY` (sau `LLM_ENABLED=false` pentru doar regulile de rezervă);
+- restul rămân ca în exemplu, până la decizia STT.
+
+Contul de serviciu FCM (dat de la om la om, niciodată prin git):
+
+```bash
+mkdir -p secrets
+scp fcm.json <vm>:~/vatra/infra/secrets/fcm.json      # de pe laptop
+sudo chown 10001:10001 secrets/fcm.json && chmod 400 secrets/fcm.json   # containerele rulează ca uid 10001
+```
+
+## 4. Pornirea
+
+```bash
+docker compose up -d --build
+docker compose ps                                   # postgres healthy, api healthy, worker running
+curl -s localhost:8000/v1/health                    # {"status":"ok"}
+docker compose exec api python -m seed.seed --reset
+docker compose exec api python -m scripts.haiku_smoke   # JSON cu "specialists" (cere cheia)
+```
+
+## 5. nginx și certificatul
+
+```bash
+sudo cp nginx/cluj.solemtrix.ro.conf /etc/nginx/sites-available/cluj.solemtrix.ro
+sudo ln -s /etc/nginx/sites-available/cluj.solemtrix.ro /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d cluj.solemtrix.ro           # alegi redirecționarea HTTP → HTTPS
+```
+
+Certbot scrie blocul 443 în același fișier și instalează reînnoirea automată (`systemctl list-timers | grep certbot`).
+
+## 6. Verificarea
+
+```bash
+curl -s https://cluj.solemtrix.ro/v1/health         # {"status":"ok"}, fără avertisment de certificat
+
+# WSS: așteptăm "HTTP/1.1 101 Switching Protocols" (stub-ul închide imediat conexiunea)
+curl -si --http1.1 -N --max-time 5 \
+  -H "Connection: Upgrade" -H "Upgrade: websocket" \
+  -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: $(openssl rand -base64 16)" \
+  https://cluj.solemtrix.ro/v1/companion/call | head -1
+
+curl -s -XPOST https://cluj.solemtrix.ro/v1/invites/MARIA1/accept \
+  -H 'content-type: application/json' -d '{}'       # device_token, helpers Andrei și Ioana
+```
+
+Pe telefoane: APK-ul construit cu `-Pvatra.baseUrl=https://cluj.solemtrix.ro`.
+
+## 7. Actualizare după fiecare val
+
+```bash
+cd ~/vatra && git pull
+cd infra && docker compose up -d --build
+docker compose exec api python -m seed.seed --reset
+docker compose logs -f --tail=100 api worker       # doar identificatori și durate
+```
+
+## Verificări de securitate înainte de demo
+
+```bash
+git log --all -- '*.env'          # nu trebuie să întoarcă nimic
+git status --ignored | grep .env  # infra/.env apare doar ca ignorat
+ss -ltnp | grep 8000              # 127.0.0.1:8000, nu 0.0.0.0:8000
+```

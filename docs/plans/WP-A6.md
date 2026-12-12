@@ -54,4 +54,8 @@ scriptul `eval`, măsurile din README, pagina web pentru omul de sprijin.
 
 ## Note de la agent
 
-_Aici agentul notează ce lipsește din contracte, ce a rămas de verificat pe telefon și orice abatere._
+- Gata în repo: `infra/docker-compose.yml`, `infra/Dockerfile`, `.dockerignore`, `infra/nginx/cluj.solemtrix.ro.conf` (WSS cu `Upgrade`/`Connection`, `proxy_read_timeout 3600s`), `infra/nginx/casino-test.conf`, `infra/DEPLOY.md` (pașii pe VM, cu `seed --reset --codes random`).
+- Verificat local: `docker compose up -d --build` pornește postgres, api și worker sănătoase; `seed --reset`, `seed.gate_probe`, `eval.run_scenarios` și `scripts.fake_call` rulează în containere.
+- APK-ul de demo se construiește cu `./gradlew assembleDebug -Pvatra.baseUrl=https://cluj.solemtrix.ro` (verificat: `BuildConfig.BASE_URL` corect).
+- `git log --all -- '*.env'` nu întoarce nimic; niciun `google-services.json`, cont FCM sau keystore în git.
+- Neverificat (lipsesc accesul SSH și DNS): deploy-ul pe VM, certbot, WSS prin nginx, `casino-test.solemtrix.ro`.

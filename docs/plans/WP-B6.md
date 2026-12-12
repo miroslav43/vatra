@@ -52,4 +52,6 @@ scriptul `eval`, măsurile din README, pagina web pentru omul de sprijin.
 
 ## Note de la agent
 
-_Aici agentul notează ce lipsește din contracte, ce a rămas de verificat pe telefon și orice abatere._
+- `python -m eval.run_scenarios` rulează pe calea fără model: mesaje 9/9 fraude prinse, 0/8 alarme false, 17/17 risc exact, sub 5 ms; apeluri `bank_fraud` (medie la 0 s, fermă la 19 s), `bank_legit` (nimic), `relative_in_trouble` (fermă la 8 s). Măsurile sunt în README.
+- Pragurile au rămas la valorile din specificație (0,5 / 0,8 / 0,85), suprascrise din env în `companions/thresholds.py`.
+- De făcut cu cheia: `python -m eval.run_scenarios --verbose` cu `LLM_ENABLED=true`, pentru latența reală, costul pe eveniment și reglarea pragurilor.

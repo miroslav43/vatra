@@ -57,4 +57,6 @@ scriptul `eval`, măsurile din README, pagina web pentru omul de sprijin.
 
 ## Note de la agent
 
-_Aici agentul notează ce lipsește din contracte, ce a rămas de verificat pe telefon și orice abatere._
+- README completat (problema, arhitectura, rularea, ce e simulat, măsurile) și `docs/DEMO.md` (ce e verificat din terminal, cele 12 puncte pe telefoane, apelul de pe scenă, rezervele, scenariul de 3 minute).
+- Revizie finală pe backend și Android: reparate bucla de reconectare a WebSocket-ului pe telefon (4401/4503/1011) și ordinea blocărilor în bază (revocare/preluare față de worker).
+- Rămân pentru echipă: lista de 12 puncte pe telefoane, video-ul, repetițiile scenariului de 3 minute.

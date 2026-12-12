@@ -20,6 +20,8 @@ from fastapi.responses import JSONResponse
 
 from app.api import (
     routes_companion,
+    routes_dns_token,
+    routes_doh,
     routes_family,
     routes_help,
     routes_incidents,
@@ -45,14 +47,19 @@ log = logging.getLogger("vatra.api")
 
 # Codul de invitație stă în cale (/v1/invites/{code}/accept): nu ajunge în logul de acces.
 _INVITE_PATH = re.compile(r"(/invites/)[^/?\s]+")
+# DNS-ul de familie: tokenul stă în cale, iar întrebarea (deci domeniul) în `?dns=`; rămâne doar ruta.
+_DNS_PATH = re.compile(r"(/v1/dns/)\S*")
+
+
+def _redact(value: str) -> str:
+    return _INVITE_PATH.sub(r"\1***", _DNS_PATH.sub(r"\1***/dns-query", value))
 
 
 class _RedactInviteCodes(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         if isinstance(record.args, tuple):
             record.args = tuple(
-                _INVITE_PATH.sub(r"\1***", arg) if isinstance(arg, str) else arg
-                for arg in record.args
+                _redact(arg) if isinstance(arg, str) else arg for arg in record.args
             )
         return True
 
@@ -101,6 +108,8 @@ for _module in (
     routes_companion,
     routes_shield,
     routes_web,
+    routes_dns_token,
+    routes_doh,
 ):
     app.include_router(_module.router, prefix=API_PREFIX)
 

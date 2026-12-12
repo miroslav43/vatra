@@ -48,6 +48,7 @@ object Net {
             .writeTimeout(WRITE_TIMEOUT_S, TimeUnit.SECONDS)
             .addInterceptor(SlowCalls)
             .addInterceptor(AuthInterceptor)
+            .addInterceptor(SessionGuard)
             .addInterceptor(TrustedClock)
         DebugInterceptors.all().forEach { builder.addInterceptor(it) }
         builder.build()

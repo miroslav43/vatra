@@ -18,12 +18,24 @@ import org.robolectric.annotation.Config
 import ro.vatra.app.BottomBar
 import ro.vatra.app.LocalTabRoutes
 import ro.vatra.app.Routes
+import ro.vatra.app.onboarding.AccountForm
+import ro.vatra.app.onboarding.AccountFormContent
 import ro.vatra.app.onboarding.InviteCodeStep
+import ro.vatra.app.onboarding.KidsAskContent
+import ro.vatra.app.onboarding.LoginContent
+import ro.vatra.app.onboarding.LoginForm
+import ro.vatra.app.onboarding.RecoverContent
+import ro.vatra.app.onboarding.RecoverForm
+import ro.vatra.app.onboarding.RecoveryCodeContent
 import ro.vatra.app.onboarding.WelcomeStep
 import ro.vatra.app.tabsFor
+import ro.vatra.core.model.InviteItem
+import ro.vatra.core.model.LoginKind
+import ro.vatra.core.model.MyDeviceOut
 import ro.vatra.core.model.Pattern
 import ro.vatra.core.model.Risk
 import ro.vatra.core.model.Role
+import ro.vatra.core.net.NetErrors
 import ro.vatra.sensors.share.CheckOrigin
 import ro.vatra.sensors.share.CheckOutcome
 import ro.vatra.sensors.share.CheckResultScreen
@@ -34,6 +46,9 @@ import ro.vatra.ui.elder.ElderHomeContent
 import ro.vatra.ui.elder.ElderHomeState
 import ro.vatra.ui.elder.HelpNowContent
 import ro.vatra.ui.elder.HelpStage
+import ro.vatra.ui.family.FamilyActions
+import ro.vatra.ui.family.FamilyContent
+import ro.vatra.ui.family.MemberSheetContent
 import ro.vatra.ui.helper.ParentHomeActions
 import ro.vatra.ui.helper.ParentHomeContent
 import ro.vatra.ui.helper.ParentHomeState
@@ -45,8 +60,13 @@ import ro.vatra.ui.minor.BlockContent
 import ro.vatra.ui.minor.MinorHomeActions
 import ro.vatra.ui.minor.MinorHomeContent
 import ro.vatra.ui.minor.MinorHomeState
+import ro.vatra.ui.settings.AccountActions
+import ro.vatra.ui.settings.AccountContent
+import ro.vatra.ui.settings.AccountState
+import ro.vatra.ui.settings.DevicesContent
 import ro.vatra.ui.settings.SettingsContent
 import ro.vatra.ui.settings.SettingsProfile
+import ro.vatra.ui.theme.VatraScreen
 import ro.vatra.ui.theme.VatraTheme
 
 /**
@@ -133,8 +153,97 @@ class Capturi {
     }
 
     @Test fun verificaMesaj() = shot("verificare-1-mesaj", Role.ADULT) { CheckMessageContent("", null, {}, {}, {}, {}, {}) }
-    @Test fun bunVenit() = shot("pornire-1-bun-venit", Role.ADULT) { WelcomeStep({}, {}) }
+    @Test fun bunVenit() = shot("pornire-1-bun-venit", Role.ADULT) { WelcomeStep({}, {}, {}) }
     @Test fun cod() = shot("pornire-2-cod", Role.ADULT) { InviteCodeStep({}, {}) }
+    @Test fun sesiunePierduta() = shot("pornire-5-sesiune-pierduta", Role.ADULT) {
+        WelcomeStep({}, {}, {}, notice = NetErrors.SESSION_LOST)
+    }
+
+    // ---------------------------------------------------------------- conturile (date inventate)
+    private val code = "K7M4-QX2P-9TWD-H3NB"
+    private val intro = "Dacă îți pierzi telefonul sau uiți parola, cu acest cod îți faci altă parolă și intri în cont."
+
+    @Test fun amCont() = shot("cont-1-am-cont", Role.ADULT) {
+        LoginContent(LoginForm("ioana.pop", "parola-mea-1"), null, {}, {}, {}, {}, {}, {})
+    }
+
+    @Test fun amContEroare() = shot("cont-1-am-cont-eroare", Role.ADULT) {
+        val form = LoginForm("ioana.pop", "parola-mea-1", shown = true, error = "Numele sau parola nu sunt bune.")
+        LoginContent(form, null, {}, {}, {}, {}, {}, {})
+    }
+
+    @Test fun parolaUitata() = shot("cont-2-parola-uitata", Role.ADULT) {
+        val form = RecoverForm("ioana.pop", code, "parola-noua-2", "parola-noua-2", logoutOthers = true)
+        RecoverContent(form, {}, {}, {}, {}, {}, {}, {}, {})
+    }
+
+    @Test fun faTiCont() = shot("cont-3-fa-ti-cont", Role.ADULT) {
+        VatraScreen(title = "Fă-ți cont") {
+            AccountFormContent(AccountForm("ioana.pop", "parola-mea-1", "parola-mea-1"), {}, {}, {}, {}, {})
+        }
+    }
+
+    @Test fun codRecuperare() = shot("cont-4-cod-recuperare", Role.ADULT) {
+        RecoveryCodeContent(
+            code = code, intro = intro, noted = false, notice = null,
+            onNoted = {}, onCopy = {}, onShare = {}, onDone = {},
+        )
+    }
+
+    @Test fun codRecuperareNotat() = shot("cont-4-cod-recuperare-notat", Role.ADULT) {
+        RecoveryCodeContent(
+            code = code, intro = intro, noted = true, notice = "Am copiat codul.",
+            onNoted = {}, onCopy = {}, onShare = {}, onDone = {},
+        )
+    }
+
+    @Test fun aiCopii() = shot("cont-5-ai-copii", Role.ADULT) { KidsAskContent(emptyList(), {}, {}) }
+    @Test fun aiCopiiUnul() = shot("cont-5-ai-copii-adaugat", Role.ADULT) { KidsAskContent(listOf("Andrei"), {}, {}) }
+
+    private val accountActions = AccountActions({}, {}, {}, {}, {}, {})
+
+    @Test fun contulMeu() = shot("cont-6-contul-meu", Role.ADULT) {
+        AccountContent(AccountState.Mine("ioana.pop"), null, accountActions) {}
+    }
+
+    @Test fun contulMeuFaraCont() = shot("cont-6-contul-meu-fara-cont", Role.ELDER) {
+        AccountContent(AccountState.None, null, accountActions) {
+            AccountFormContent(AccountForm("maria.pop", "parola-mea-1", "parola-mea-1"), {}, {}, {}, {}, {})
+        }
+    }
+
+    @Test fun contulCopilului() = shot("cont-7-contul-copilului", Role.MINOR) {
+        AccountContent(AccountState.Managed("andrei.pop"), null, accountActions) {}
+    }
+
+    @Test fun dispozitive() = shot("cont-8-unde-sunt-conectat", Role.ADULT) {
+        DevicesContent(
+            listOf(
+                MyDeviceOut("d-1", LoginKind.PHONE, "Samsung SM-A546B", true, null, "2026-12-01T10:00:00Z"),
+                MyDeviceOut("d-2", LoginKind.PHONE, "Xiaomi 12", false, "2026-12-10T08:30:00Z", "2026-11-02T18:00:00Z"),
+                MyDeviceOut("d-3", LoginKind.WEB, "Chrome pe Windows", false, null, "2026-11-20T09:00:00Z"),
+            ),
+            null, {}, {},
+        )
+    }
+
+    @Test fun setariFaraCont() = shot("cont-9-setari-fara-cont", Role.ADULT, Routes.settings) {
+        SettingsContent(SettingsProfile(Pop.ioana.id, "Ioana", "Familia Pop"), false, null, {}, {}, needsAccount = true)
+    }
+
+    // ---------------------------------------------------------------- familia mea: invitații, numele și rolul meu
+    private val invites = listOf(
+        InviteItem("BUNIC23456", Role.ELDER, "Bunicul Ion", "2026-12-20T10:00:00Z"),
+        InviteItem("ELENA56789", Role.ADULT, "Elena", null),
+    )
+
+    @Test fun familiaInvitatii() = shot("familie-4-invitatii-si-eu", Role.ADULT, Routes.family) {
+        FamilyContent(Pop.family, Pop.ioana, null, null, {}, invites = invites, actions = FamilyActions())
+    }
+
+    @Test fun familiaMembru() = shot("familie-5-membru", Role.ADULT) {
+        Box(Modifier.fillMaxSize()) { MemberSheetContent(Pop.maria, {}, {}) }
+    }
 }
 
 /** Desenează un ecran în build/capturi/<nume>.png, cu tema rolului și, dacă e cazul, cu meniul de jos. */

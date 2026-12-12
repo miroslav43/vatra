@@ -35,6 +35,7 @@ import ro.vatra.ui.minor.KidAboutScreen
 import ro.vatra.ui.minor.MinorHomeScreen
 import ro.vatra.ui.plans.PlansScreen
 import ro.vatra.ui.plans.ProposePlanView
+import ro.vatra.ui.settings.AccountScreen
 import ro.vatra.ui.settings.SettingsScreen
 
 /**
@@ -158,6 +159,7 @@ fun VatraNavHost(nav: NavHostController, startDestination: String, modifier: Mod
         }
         composable(Routes.kidAbout) { KidAboutScreen(nav) }
         composable(Routes.settings) { SettingsScreen(nav) }
+        composable(Routes.account) { AccountScreen(nav) }
         composable(Routes.check) { CheckMessageScreen(nav) }
         composable(Routes.proposePlan) {
             ProposePlanView(

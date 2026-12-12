@@ -31,7 +31,7 @@ fun PersonSheet(
     member: MemberOut,
     detail: String,
     onDismiss: () -> Unit,
-    onCall: () -> Unit,
+    onCall: (() -> Unit)?,
     onChangePhone: () -> Unit,
     onProposePlan: () -> Unit,
     onKidZone: (() -> Unit)?,
@@ -45,7 +45,7 @@ fun PersonSheet(
 fun PersonSheetContent(
     member: MemberOut,
     detail: String,
-    onCall: () -> Unit,
+    onCall: (() -> Unit)?,
     onChangePhone: () -> Unit,
     onProposePlan: () -> Unit,
     onKidZone: (() -> Unit)?,
@@ -60,15 +60,27 @@ fun PersonSheetContent(
             Text(member.displayName, style = MaterialTheme.typography.headlineSmall)
             Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        BigButton(RomanianNames.callNow(member.displayName), onClick = onCall, icon = R.drawable.ic_call_fill)
+        // onCall null: copilul nu e pe niciun telefon, deci nu are cum să fie sunat.
+        if (onCall != null) {
+            BigButton(RomanianNames.callNow(member.displayName), onClick = onCall, icon = R.drawable.ic_call_fill)
+        }
+        val kidZone = member.role == Role.MINOR && onKidZone != null
         GroupedList {
-            if (member.role == Role.MINOR && onKidZone != null) {
+            if (kidZone && onKidZone != null) {
                 MenuRow("Zona copilului", R.drawable.ic_face, onKidZone, detail = "Televizor, browser, cereri de voie")
-                RowDivider()
             }
-            MenuRow("Propune un plan", R.drawable.ic_event, onProposePlan)
-            RowDivider()
-            MenuRow("Schimbă numărul de telefon", R.drawable.ic_call, onChangePhone, detail = "Rămâne doar pe telefonul tău")
+            // Cu cine nu poți vorbi (un copil fără telefon), nu faci planuri și nu-i salvezi numărul.
+            if (member.hasPhone) {
+                if (kidZone) RowDivider()
+                MenuRow("Propune un plan", R.drawable.ic_event, onProposePlan)
+                RowDivider()
+                MenuRow(
+                    "Schimbă numărul de telefon",
+                    R.drawable.ic_call,
+                    onChangePhone,
+                    detail = "Rămâne doar pe telefonul tău",
+                )
+            }
         }
     }
 }

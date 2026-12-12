@@ -7,6 +7,9 @@ import java.io.IOException
 /** Mesaje pe înțeles pentru UI, din excepțiile de rețea. Nu conțin date din cerere. */
 object NetErrors {
 
+    /** Serverul nu mai recunoaște telefonul (401). Același text îl arată ecranul de intrare, după curățare. */
+    const val SESSION_LOST = "Telefonul a fost scos din cont sau din familie. Intră din nou."
+
     fun userMessage(error: Throwable): String = when (error) {
         is HttpException -> httpMessage(error.code())
         is IOException -> "Nu am putut ajunge la server. Verifică internetul și încearcă din nou."
@@ -17,7 +20,7 @@ object NetErrors {
 
     private fun httpMessage(code: Int): String = when (code) {
         400, 422 -> "Cererea nu este corectă."
-        401 -> "Telefonul nu mai este conectat la familie. Intră din nou în cont."
+        401 -> SESSION_LOST
         403 -> "Nu ai acces la această informație."
         404 -> "Nu am găsit ce ai cerut."
         409 -> "Cererea a fost deja trimisă."

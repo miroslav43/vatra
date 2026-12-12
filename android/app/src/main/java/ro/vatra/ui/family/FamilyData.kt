@@ -5,11 +5,13 @@ import ro.vatra.core.model.ConsentCreate
 import ro.vatra.core.model.ConsentOut
 import ro.vatra.core.model.ConsentUpdate
 import ro.vatra.core.model.HelpersUpdate
+import ro.vatra.core.model.InviteItem
 import ro.vatra.core.model.MyFamilyResponse
 import ro.vatra.core.model.PersonRef
 import ro.vatra.core.model.Role
 import ro.vatra.core.model.SignalType
 import ro.vatra.core.net.Net
+import ro.vatra.core.net.accountCall
 import ro.vatra.ui.theme.UiResult
 import ro.vatra.ui.theme.uiCall
 import java.time.Instant
@@ -38,9 +40,17 @@ suspend fun loadFamily(): UiResult<MyFamilyResponse> {
         if (fresh.helpers != Session.helpers() || fresh.supported != Session.supported()) {
             Session.setLinks(fresh.helpers, fresh.supported)
         }
+        // Numele sau rolul meu l-a putut schimba alt telefon al meu, sau un adult (bunicul care a devenit adult).
+        val me = Session.member()
+        val mine = fresh.members.firstOrNull { it.id == me?.id }
+        if (me != null && mine != null && mine != me) Session.updateMember(mine)
     }
     return result
 }
+
+/** `GET /families/{id}/invites`: invitațiile încă bune, doar pentru adulți. */
+suspend fun loadInvites(familyId: String): UiResult<List<InviteItem>> =
+    accountCall("invitațiile trimise") { invites(familyId) }
 
 suspend fun loadConsents(): UiResult<List<ConsentOut>> = uiCall(TAG, "acordurile") { Net.api().consents() }
 

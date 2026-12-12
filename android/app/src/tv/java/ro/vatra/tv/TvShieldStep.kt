@@ -34,14 +34,17 @@ class TvShieldStep(
     private var tried = false
 
     /**
-     * Cu acordul VPN dat, scutul pornește singur. Fără el întrebăm o dată, doar cât informarea nu e citită:
-     * după aceea la televizor e copilul, iar întrebarea rămâne în „Setări”.
+     * Cu acordul VPN dat, scutul pornește singur. Fără el întrebăm până primim un răspuns, și după o repornire:
+     * informarea citită de copil nu ține loc de răspuns. După răspuns, întrebarea rămâne doar în „Setări”.
      */
     fun offer() {
-        if (ShieldController.running.value) return
-        if (ShieldController.prepareIntent(context) != null) {
-            asking = !store.shieldAsked && !vm.noticeRead
-        } else if (!tried) {
+        if (ShieldController.running.value) {
+            asking = false
+        } else if (ShieldController.prepareIntent(context) != null) {
+            asking = !store.shieldAsked
+        } else {
+            asking = false
+            if (tried) return
             tried = true
             ShieldController.start(context)
         }

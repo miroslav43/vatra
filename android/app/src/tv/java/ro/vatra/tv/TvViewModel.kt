@@ -98,7 +98,10 @@ class TvViewModel : ViewModel() {
             policy = store.policy()
             checkNotice()
             refreshClock()
-            phase = if (Session.token().isNullOrBlank()) TvPhase.PAIRING else TvPhase.CONNECTED
+            val connected = !Session.token().isNullOrBlank()
+            // Înainte de primul ecran: altfel copilul ar putea trece de informare fără ca întrebarea să apară.
+            if (connected && policy != null) shield.offer()
+            phase = if (connected) TvPhase.CONNECTED else TvPhase.PAIRING
             sync()
         }
     }
@@ -275,6 +278,7 @@ class TvViewModel : ViewModel() {
     /** Se ține minte treapta citită: dacă a crescut între timp, informarea apare din nou. */
     fun confirmNotice() {
         val read = policy ?: return
+        if (shield.asking) return      // întâi răspunde părintele
         if (KidNotice.isOutdated(read.noticeVersion)) return      // NoticeScreen cere actualizarea
         act("informarea", { Net.kids().noticeSeen(NoticeSeen(KidNotice.VERSION, KidNotice.VERSION)) }) {
             store.saveNoticeShown(read.tier)

@@ -35,6 +35,7 @@ data class HelperCardActions(
 
 /**
  * Un om de sprijin din listă: locul lui („Anunțat primul”), „Mai sus” / „Mai jos” / „Scoate din listă”.
+ * [timeNote]: nota discretă despre ora la el („Acum e noapte la Ioana (03:10)”), din `GET /me/family`.
  * Dacă e deja salvat pe server: comutatorul „Cererea de ajutor pleacă automat la risc mare” (acordul)
  * și numărul de telefon, ținut doar pe acest telefon.
  */
@@ -48,10 +49,12 @@ fun HelperCard(
     phone: String?,
     busy: Boolean,
     actions: HelperCardActions,
+    timeNote: String? = null,
 ) {
     InfoCard {
         Text("$position. ${person.displayName}", style = MaterialTheme.typography.titleLarge)
         Text(orderLabel(position), style = MaterialTheme.typography.bodyMedium)
+        timeNote?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             CompactButton("↑ Mai sus", enabled = position > 1 && !busy, modifier = Modifier.weight(1f)) { actions.onMove(-1) }
             CompactButton("↓ Mai jos", enabled = position < count && !busy, modifier = Modifier.weight(1f)) { actions.onMove(1) }

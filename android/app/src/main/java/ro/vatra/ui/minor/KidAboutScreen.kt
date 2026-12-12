@@ -42,6 +42,7 @@ private const val TIER_WITH_PROFILE = 3
 @Composable
 fun KidAboutScreen(nav: NavController) {
     var mine by remember { mutableStateOf<MyProfileResponse?>(null) }
+    var guardians by remember { mutableStateOf<List<String>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
 
     val reload: suspend () -> Unit = {
@@ -52,14 +53,22 @@ fun KidAboutScreen(nav: NavController) {
             }
             is UiResult.Error -> error = result.message
         }
+        // Cine îi sunt tutorii; dacă nu merge, restul ecranului rămâne la fel.
+        (kidCall("tutorii mei") { policy() } as? UiResult.Ok)?.let { guardians = it.value.guardians }
     }
     LaunchedEffect(Unit) { reload() }
 
-    KidAboutContent(mine, error, onBack = { nav.popBackStack() }, reload = reload)
+    KidAboutContent(mine, error, onBack = { nav.popBackStack() }, reload = reload, guardians = guardians)
 }
 
 @Composable
-fun KidAboutContent(current: MyProfileResponse?, error: String?, onBack: () -> Unit, reload: suspend () -> Unit) {
+fun KidAboutContent(
+    current: MyProfileResponse?,
+    error: String?,
+    onBack: () -> Unit,
+    reload: suspend () -> Unit,
+    guardians: List<String> = emptyList(),
+) {
     VatraScreen(title = "Ce știe Vatra despre mine", onBack = onBack) {
         error?.let { MessageBox(it, MessageKind.ERROR) }
         if (current == null) {
@@ -67,6 +76,7 @@ fun KidAboutContent(current: MyProfileResponse?, error: String?, onBack: () -> U
             return@VatraScreen
         }
         if (current.explanation.isNotEmpty()) InfoCard { Bullets(current.explanation) }
+        if (guardians.isNotEmpty()) GuardiansCard(guardians)
         val profile = current.profile
         if (profile != null) {
             SectionTitle("Profilul tău, așa cum îl vede tutorele")
@@ -80,6 +90,23 @@ fun KidAboutContent(current: MyProfileResponse?, error: String?, onBack: () -> U
             EmptyState(R.drawable.ic_visibility, "Încă nu e un profil", KidAgentTexts.WHEN_MADE)
         }
         KidNoticeContent(current.tier)
+    }
+}
+
+/** Cine îi vede zona: tutorii, pe nume. Doar ei, nu toată familia. */
+@Composable
+private fun GuardiansCard(guardians: List<String>) {
+    SectionTitle("Cine îți vede zona")
+    InfoCard {
+        val who = if (guardians.size == 1) {
+            "Tutorele tău e ${guardians.single()}."
+        } else {
+            "Tutorii tăi sunt ${guardians.joinToString(", ")}."
+        }
+        Text(who, style = MaterialTheme.typography.titleMedium)
+        SecondaryText(
+            "Doar ei văd ce scrie aici, ceilalți din familie nu.",
+        )
     }
 }
 

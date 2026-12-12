@@ -54,7 +54,7 @@ import ro.vatra.ui.theme.VatraTheme
 
 /**
  * Extra-ul String cu ruta deschisă după pornire (convenție între benzi): notificările de ajutor
- * (helperInbox), cele ale zonei copilului (kids) și notificarea de blocare a scutului (Routes.block(...)). Folosiți
+ * (helperInbox), cele ale zonei copilului (kidsNow), ale familiei (family) și notificarea de blocare a scutului (Routes.block(...)). Folosiți
  * [MainActivity.intentFor]. Rutele permise sunt filtrate: o aplicație străină nu poate deschide
  * „Ajutor acum” (care trimite o cerere) sau onboarding-ul.
  */
@@ -64,8 +64,11 @@ private const val TAG = "VatraMain"
 
 /**
  * Singura activitate pentru cele trei roluri. Pornire:
- *  - fără token → onboarding (codul de invitație); RolePicker rămâne doar intrare de dezvoltare;
+ *  - fără token → onboarding („Am cont”, codul de invitație sau o familie nouă); RolePicker rămâne doar
+ *    intrare de dezvoltare;
+ *  - cu token, dar cu contul rămas de făcut la mijloc → tot onboarding, la pasul de cont;
  *  - cu token → ecranul rolului din Session.member().role;
+ *  - dacă tokenul dispare cât aplicația e deschisă (401, ieșire din cont), înapoi la onboarding;
  *  - apoi, dacă intent-ul are [EXTRA_ROUTE] (sau vine dintr-o notificare FCM), navighează acolo.
  */
 class MainActivity : ComponentActivity() {
@@ -147,12 +150,32 @@ private fun VatraRoot(pendingRoute: StateFlow<String?>, onRouteHandled: () -> Un
     }
     if (destination == null) return
 
+    SessionLostWatch(nav)
     val route by pendingRoute.collectAsStateWithLifecycle()
     LaunchedEffect(route) {
         val target = route ?: return@LaunchedEffect
         val devEntry = BuildConfig.DEBUG && target == Routes.rolePicker
         if (devEntry || !readTokenOrNull().isNullOrBlank()) navigateExternal(nav, target)
         onRouteHandled()
+    }
+}
+
+/**
+ * Cât aplicația e deschisă: dacă tokenul dispare (serverul a scos telefonul, sau omul a ieșit din cont), duce la
+ * onboarding și golește stiva. Nu navighează de două ori: dacă suntem deja acolo, nu face nimic.
+ */
+@Composable
+private fun SessionLostWatch(nav: NavHostController) {
+    LaunchedEffect(Unit) {
+        var hadToken = !readTokenOrNull().isNullOrBlank()
+        Session.tokenFlow.collect { token ->
+            val hasToken = !token.isNullOrBlank()
+            val route = nav.currentDestination?.route
+            if (hadToken && !hasToken && route != null && route != Routes.onboarding) {
+                nav.navigate(Routes.onboarding) { popUpTo(nav.graph.id) { inclusive = true } }
+            }
+            hadToken = hasToken
+        }
     }
 }
 
@@ -191,6 +214,8 @@ private suspend fun resolveStartDestination(): String {
     val token = readTokenOrNull()
     if (token.isNullOrBlank()) return Routes.onboarding
     val role = Session.member()?.role ?: return Routes.onboarding
+    // A intrat cu un cod și aplicația s-a închis înainte să-și facă contul: pasul se reia.
+    if (Session.accountPending()) return Routes.onboarding
     return Routes.startFor(role)
 }
 
@@ -224,6 +249,8 @@ private val EXTERNAL_ROUTES = setOf(
     Routes.journal,
     Routes.consents,
     Routes.kids,
+    Routes.kidsNow,
+    Routes.family,
 )
 
 /** Ruta cerută prin [EXTRA_ROUTE] sau, pentru o notificare FCM afișată de sistem, inbox-ul ori „Copiii mei”. */
@@ -236,7 +263,11 @@ private fun routeFromIntent(intent: Intent?): String? {
         return null
     }
     val kind = intent.getStringExtra(VatraMessagingService.KEY_KIND) ?: return null
-    return if (KidPush.isKid(kind)) Routes.kids else Routes.helperInbox
+    return when {
+        KidPush.isKid(kind) -> Routes.kidsNow
+        KidPush.isFamily(kind) -> Routes.family
+        else -> Routes.helperInbox
+    }
 }
 
 private fun isAllowedExternalRoute(route: String): Boolean {

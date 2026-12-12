@@ -47,7 +47,7 @@ class TvPairing(private val context: Context, private val onReady: suspend (Acce
     }
 
     private suspend fun requestCode(): Long {
-        val body = PairStartRequest(KidDeviceKind.TV, deviceLabel())
+        val body = PairStartRequest(KidDeviceKind.TV, tvDeviceLabel(context))
         return when (val result = uiCall(TAG, "codul de conectare") { Net.kids().pairStart(body) }) {
             is UiResult.Ok -> {
                 secret = result.value.pollSecret
@@ -89,13 +89,6 @@ class TvPairing(private val context: Context, private val onReady: suspend (Acce
         return pollMs
     }
 
-    /** Numele pe care îl vede părintele în listă: cel dat televizorului în setări sau modelul. */
-    private fun deviceLabel(): String {
-        val given = Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)
-        val name = given?.takeIf { it.isNotBlank() } ?: "Televizor ${Build.MODEL}"
-        return name.trim().take(MAX_LABEL)
-    }
-
     companion object {
         private const val TAG = "VatraTv"
         private const val DEFAULT_POLL_MS = 3_000L
@@ -103,9 +96,17 @@ class TvPairing(private val context: Context, private val onReady: suspend (Acce
         private const val LONG_WAIT_MS = 60_000L
         /** PAIR_TTL_MINUTES de pe server, măsurat fără ceasul televizorului (poate fi greșit). */
         private const val CODE_LIFE_MS = 10 * 60_000L
-        private const val MAX_LABEL = 60
         private const val NOT_FOUND = 404
         private const val GONE = 410
         private const val TOO_MANY = 429
     }
+}
+
+private const val MAX_LABEL = 60
+
+/** Numele pe care îl vede părintele în listă: cel dat televizorului în setări sau modelul. La cod și la cont. */
+internal fun tvDeviceLabel(context: Context): String {
+    val given = Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)
+    val name = given?.takeIf { it.isNotBlank() } ?: "Televizor ${Build.MODEL}"
+    return name.trim().take(MAX_LABEL)
 }

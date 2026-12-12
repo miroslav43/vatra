@@ -140,6 +140,10 @@ interface KidsApi : KidAgentApi {
     @POST("me/kid/pause")
     suspend fun adultPause(@Body body: AdultPauseRequest): AdultPauseResponse
 
+    /** Doar verifică PIN-ul părintelui: 403 greșit, 409 fără PIN, 429 după prea multe încercări. */
+    @POST("me/kid/pin")
+    suspend fun checkPin(@Body body: AdultPauseRequest): OkResponse
+
     @DELETE("me/kid/pause")
     suspend fun endAdultPause(): OkResponse
 

@@ -200,7 +200,22 @@ input[type="text"] {
   margin-bottom: 12px;
 }
 
-input[type="text"]:focus { border-color: var(--accent); }
+input[type="text"]:focus, input[type="password"]:focus { border-color: var(--accent); }
+
+/* Numele și parola: scris obișnuit, nu ca un cod (ca input[type="text"] de mai sus, în rest). */
+input[type="text"].plain, input[type="password"] {
+  width: 100%;
+  font: inherit;
+  font-size: 17px;
+  letter-spacing: normal;
+  text-transform: none;
+  padding: 12px 14px;
+  border: 1px solid #86868b;
+  border-radius: var(--radius-small);
+  background: var(--paper);
+  color: var(--ink);
+  margin-bottom: 12px;
+}
 
 .availability summary { font-size: 21px; font-weight: 600; letter-spacing: -0.3px; cursor: pointer; min-height: 44px; display: flex; align-items: center; }
 .availability .note { margin: 8px 0 16px; }

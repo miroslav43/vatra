@@ -26,6 +26,8 @@ import ro.vatra.app.onboarding.isCallProtectionReady
 import ro.vatra.core.Session
 import ro.vatra.sensors.call.CallListenService
 import ro.vatra.ui.plans.PlansHomeCard
+import ro.vatra.ui.settings.AccountReminderCard
+import ro.vatra.ui.settings.rememberNeedsAccount
 
 /** Dacă sesiunea nu are numele (nu ar trebui), titlul rămâne la feminin, ca în demo. */
 private const val DEFAULT_ELDER_NAME = "Bunica"
@@ -65,6 +67,7 @@ fun ElderHomeScreen(nav: NavController) {
         return
     }
 
+    val needsAccount = rememberNeedsAccount()
     ElderHomeContent(
         state = ElderHomeState(
             name = myName,
@@ -92,6 +95,8 @@ fun ElderHomeScreen(nav: NavController) {
             onProtection = { showProtection = true },
         ),
         notices = {
+            // A intrat cu un cod, înainte de conturi: fără cont, la un telefon nou nu mai poate intra.
+            if (needsAccount) AccountReminderCard(onOpen = { nav.navigate(Routes.account) })
             ConnectionSuggestion()  // agentul Legătură: doar pentru omul de pe acest telefon
             FamilySignalsSection()  // propunerile „ar vrea să vorbiți” și rezumatele primite
             PlansHomeCard(nav)

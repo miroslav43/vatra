@@ -1,5 +1,7 @@
 package ro.vatra.tv
 
+import ro.vatra.core.model.HelpCard
+import ro.vatra.core.model.HelpLine
 import ro.vatra.core.model.KidPolicy
 import java.time.Instant
 import java.time.ZoneId
@@ -11,6 +13,18 @@ object TvTexts {
     /** Răspunsurile la „Cer voie”, când serverul n-a trimis un text. */
     const val REFUSED = "Rămâne închis acum. Dacă vrei să știi de ce, vorbiți împreună."
     const val APPROVED = "Ai primit voie. Mai încearcă o dată peste puțin timp."
+
+    /**
+     * Butonul „Ajutor”: aceleași numere ca pe cardurile serverului (help_cards.py). Se arată pe loc, fără apel la
+     * server, și nu anunță niciun părinte.
+     */
+    val HELP = HelpCard(
+        title = "Ai cu cine vorbi",
+        text = "Poți suna gratuit la 116 111, Telefonul Copilului. Dacă ești în pericol chiar acum, sună la 112. " +
+            "Apăsarea pe „Ajutor” nu trimite nimic și nu anunță pe nimeni.",
+        lines = listOf(HelpLine("Telefonul Copilului", "116 111"), HelpLine("Urgențe", "112")),
+        guardianTold = false,
+    )
 
     private val HOUR = DateTimeFormatter.ofPattern("HH:mm")
 

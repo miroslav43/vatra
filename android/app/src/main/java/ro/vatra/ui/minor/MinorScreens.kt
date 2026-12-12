@@ -34,6 +34,7 @@ import ro.vatra.shield.ShieldController
 import ro.vatra.shield.ShieldStats
 import ro.vatra.ui.elder.HelpNowLauncher
 import ro.vatra.ui.family.loadFamily
+import ro.vatra.ui.kids.rememberHasNoHelpers
 import ro.vatra.ui.plans.PlansHomeCard
 
 private const val TAG = "VatraMinor"
@@ -118,6 +119,7 @@ fun MinorHomeScreen(nav: NavController) {
             helpsSomeone = helpsSomeone,
             error = (consentError ?: startError).takeIf { !running },
             privateDnsStrict = privateDnsStrict,
+            noHelpers = rememberHasNoHelpers(),
         ),
         actions = MinorHomeActions(
             onStartShield = onStart,
@@ -126,6 +128,7 @@ fun MinorHomeScreen(nav: NavController) {
             onReadNotice = { noticeLater = false },
             onRequests = { nav.navigate(Routes.helperInbox) },
             onAboutMe = { nav.navigate(Routes.kidAbout) },
+            onChooseHelpers = { nav.navigate(Routes.helpers) },
         ),
         notices = {
             ConnectionSuggestion()  // agentul Legătură: doar pentru omul de pe acest telefon

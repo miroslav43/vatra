@@ -63,6 +63,12 @@ const HANDLERS = {
   // pair.html
   "pair-start": (message) =>
     api("POST", "/pair/start", { kind: "BROWSER", label: message.label }, { auth: false }),
+  // Intrarea cu contul: parola trece doar prin acest apel; nu o păstrăm și nu o scriem nicăieri.
+  login: async ({ username, password, label }) => {
+    const session = await api("POST", "/account/login", { username, password, kind: "BROWSER", label }, { auth: false });
+    await connect(session);
+    return view();
+  },
   "pair-poll": async (message) => {
     const result = await api("POST", "/pair/poll", { poll_secret: message.secret }, { auth: false });
     if (result.state === "READY") await connect(result.session);

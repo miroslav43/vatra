@@ -59,6 +59,7 @@ class OutboxKind(StrEnum):
     PUSH = "PUSH"
     ESCALATE = "ESCALATE"
     KID_PUSH = "KID_PUSH"  # zona copilului: notificare generică unui tutore, fără Delivery
+    FAMILY_PUSH = "FAMILY_PUSH"  # ceva s-a schimbat în familie: notificare generică unui om, fără Delivery
 
 
 class OutboxStatus(StrEnum):
@@ -327,3 +328,4 @@ from app import db_availability  # noqa: E402,F401
 from app import db_connection  # noqa: E402,F401
 from app import db_kids  # noqa: E402,F401  (zona copilului)
 from app import db_agent  # noqa: E402,F401  (agentul familiei)
+from app import db_accounts  # noqa: E402,F401  (conturile)

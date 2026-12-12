@@ -198,19 +198,36 @@ class KidOut(Model):
     guardians: list[PersonRef]
     devices: list[KidDeviceOut]
     tier_advice: TierAdviceOut | None = None
+    account_username: str | None = None                      # cu ce intră copilul pe dispozitivele lui
+    has_helpers: bool = True           # False: „Ajutor acum” nu ajunge încă la nimeni
+    pending_guardians: list[PersonRef] = Field(default_factory=list)   # propuși, n-au acceptat încă
     agent_enabled: bool = False        # agentul hotărăște singur cazurile clare (WP-K1)
     unseen_actions: int = 0            # ce a hotărât el și niciun tutore n-a văzut încă
 
 
+class GuardianOfferOut(Model):
+    """Cineva îmi propune să fiu tutorele unui copil; accept cu `POST /kids/{kid_id}/guardian-offer`."""
+
+    kid: PersonRef
+    offered_by: str            # numele celui care propune
+    created_at: datetime
+
+
 class KidsResponse(Model):
-    """`GET /kids`: copiii cărora le sunt tutore; `claimable`, minorii fără tutore pe care îi pot prelua."""
+    """`GET /kids`: copiii cărora le sunt tutore; `claimable`, minorii fără tutore pe care îi pot prelua.
+
+    `unclaimed`: minorii fără tutore pe care îi poate prelua doar `claims_by` (cel mai vechi adult).
+    """
 
     kids: list[KidOut]
     claimable: list[PersonRef]
+    unclaimed: list[PersonRef] = Field(default_factory=list)
+    claims_by: str | None = None
+    offers: list[GuardianOfferOut] = Field(default_factory=list)
 
 
 class KidCreate(Model):
-    """`POST /kids`: un copil fără telefon. Cine îl adaugă îi devine tutore."""
+    """`POST /kids`: un copil nou, cu zona pornită. Cine îl adaugă îi devine tutore."""
 
     display_name: str = Field(min_length=1, max_length=100)
     tier: Tier
@@ -225,7 +242,7 @@ class KidClaim(Model):
 
 
 class GuardianAdd(Model):
-    """`POST /kids/{kid_id}/guardians`: un tutore adaugă alt adult al familiei."""
+    """`POST /kids/{kid_id}/guardians`: propun alt adult al familiei; devine tutore abia când acceptă."""
 
     member_id: str = Field(min_length=1, max_length=80)
 
@@ -237,6 +254,8 @@ class KidSettingsUpdate(Model):
     daily_minutes: Minutes | None = None
     no_limit: bool = False
     pin: str | None = Field(default=None, pattern=r"^\d{4,8}$")
+    clear_pin: bool = False            # scoate PIN-ul, chiar dacă vine și unul
+    display_name: str | None = Field(default=None, min_length=1, max_length=100)
 
 
 class ItemOut(Model):
@@ -342,8 +361,8 @@ class KidPolicy(Model):
     """`GET /me/kid/policy`: tot ce îi trebuie dispozitivului ca să hotărască singur, și fără rețea.
 
     Treapta 1: doar ce e aprobat, fără căutare. Treapta 2: la fel, plus căutare cu „Cer voie”.
-    Treapta 3: tot, cu filtru strict, minus ce e blocat. Un DENY pe video sau canal bate orice ALLOW;
-    un ALLOW pe video bate un DENY pe canal.
+    Treapta 3: tot, cu filtru strict, minus ce e blocat. Hotărârea pe video bate hotărârea pe canal, iar pe
+    aceeași țintă e una singură (ordinea completă: WP-K0). Listele de site-uri le aplică doar extensia din browser.
     """
 
     kid_id: str
@@ -363,6 +382,7 @@ class KidPolicy(Model):
     sites_allowed: list[str]
     sites_denied: list[str]
     pending: list[str]                 # țintele cu cerere OPEN
+    guardians: list[str] = Field(default_factory=list)       # numele tutorilor: copilul știe cine îi vede zona
     uninstall_url: str | None = None   # doar BROWSER: pentru chrome.runtime.setUninstallURL
     poll_seconds: int = POLICY_POLL_SECONDS
 
@@ -452,7 +472,7 @@ class ChannelVideosResponse(Model):
 
 
 class AdultPauseRequest(Model):
-    """`POST /me/kid/pause`: 403 la PIN greșit (cu limită de încercări), 409 fără PIN setat."""
+    """`POST /me/kid/pause` și `/me/kid/pin`: 403 la PIN greșit (cu limită de încercări), 409 fără PIN setat."""
 
     pin: str = Field(pattern=r"^\d{4,8}$")
 

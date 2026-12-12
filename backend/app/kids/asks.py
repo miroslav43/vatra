@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.contracts_kids import KidRequestCreate, KidRequestOut, KidRequestState, TargetKind
+from app.contracts_kids import Decision, KidRequestCreate, KidRequestOut, KidRequestState, TargetKind
 from app.db import new_id
-from app.db_kids import KidRequest, KidSettings
+from app.db_kids import KidApproval, KidRequest, KidSettings
 from app.family import errors
 from app.kids import help_targets, youtube
 from app.kids.access import KidAccess, require_notice, still_open
@@ -23,6 +23,7 @@ from app.kids.push import KidPush, notify_guardians
 log = logging.getLogger("vatra.kids.asks")
 
 MAX_OPEN = 20
+ASK_AGAIN_AFTER = timedelta(hours=24)   # după un „nu” al părintelui, aceeași cerere nu îl mai sună o zi
 _OPEN = KidRequestState.OPEN.value
 _CLOSED = "Zona copilului s-a schimbat între timp. Încearcă din nou."
 # Ca la răspunsul la profil: un titlu sau un site de ajutor nu ajunge la tutore, fiindcă el poate fi agresorul.
@@ -30,6 +31,7 @@ _HELP = (
     "Cererea asta nu am trimis-o nimănui. Dacă treci prin ceva greu sau cineva îți face rău, și de acasă, poți suna "
     "gratuit la 116 111, Telefonul Copilului. Dacă e urgent, la 112."
 )
+_ALREADY_NO = "Un părinte a spus deja „nu” la asta. Dacă e important, vorbește cu el."
 _TOO_MANY = "Ai deja multe cereri trimise. Așteaptă întâi un răspuns de la părinți."
 
 
@@ -52,6 +54,8 @@ def ask(db: Session, access: KidAccess, body: KidRequestCreate, now: datetime) -
         raise errors.invalid(_HELP)
     if (waiting := _waiting(db, kid_id, kind, target)) is not None:
         return Asked(waiting)
+    if (refused := _refused_by_guardian(db, kid_id, kind, target, now)) is not None:
+        return Asked(refused, _ALREADY_NO)
     judged = act.consider(db, access, kind, target, now)
     if judged is not None and judged.verdict is Verdict.HELP:
         db.execute(select(KidSettings.kid_id).where(KidSettings.kid_id == kid_id).with_for_update())
@@ -77,6 +81,37 @@ def ask(db: Session, access: KidAccess, body: KidRequestCreate, now: datetime) -
     log.info("kids.request_created request_id=%s kid_id=%s", request.id, kid_id)
     notify_guardians(db, kid_id, KidPush.KID_REQUEST, now)
     return Asked(request)
+
+
+def _refused_by_guardian(
+    db: Session, kid_id: str, kind: TargetKind, target: str, now: datetime
+) -> KidRequest | None:
+    """Cererea la care un tutore a spus „nu” de curând, dacă ținta e încă oprită de un om."""
+    still_denied = (
+        select(KidApproval.id)
+        .where(
+            KidApproval.kid_id == kid_id,
+            KidApproval.kind == kind.value,
+            KidApproval.target == target,
+            KidApproval.decision == Decision.DENY.value,
+            KidApproval.decided_by.is_not(None),
+        )
+        .exists()
+    )
+    return db.scalar(
+        select(KidRequest)
+        .where(
+            KidRequest.kid_id == kid_id,
+            KidRequest.kind == kind.value,
+            KidRequest.target == target,
+            KidRequest.state == KidRequestState.DENIED.value,
+            KidRequest.answered_by.is_not(None),
+            KidRequest.answered_at > now - ASK_AGAIN_AFTER,
+            still_denied,
+        )
+        .order_by(KidRequest.answered_at.desc())
+        .limit(1)
+    )
 
 
 def _waiting(db: Session, kid_id: str, kind: TargetKind, target: str) -> KidRequest | None:

@@ -18,6 +18,7 @@ import ro.vatra.core.net.Net
 import ro.vatra.core.net.NetErrors
 import ro.vatra.ui.family.loadFamily
 import ro.vatra.ui.theme.UiResult
+import ro.vatra.ui.theme.uiCall
 import java.io.IOException
 
 private const val TAG = "VatraOnboarding"
@@ -30,14 +31,19 @@ private const val HTTP_GONE = 410
 private const val HTTP_UNPROCESSABLE = 422
 
 /** Pașii de după intrarea în familie, în ordinea în care apar. */
-enum class OnboardingStep { HELPER_PHONES, PROTECTION, SUPPORTED_PHONES, INVITE_FAMILY, CHOOSE_HELPERS }
+enum class OnboardingStep { HELPER_PHONES, PROTECTION, SUPPORTED_PHONES, KIDS, INVITE_FAMILY, CHOOSE_HELPERS }
 
 /**
  * Ce pași are omul, după rolul și legăturile lui:
  *  - familia din seed: numerele oamenilor de sprijin / ale celor sprijiniți, ca înainte;
- *  - cel care tocmai a creat familia (singur în ea): pasul opțional „Invită-ți familia”;
- *  - cine intră într-o familie nouă, fără oameni de sprijin: pasul opțional „Oamenii tăi de sprijin”.
- * Dacă `GET /me/family` nu merge (fără rețea), pașii de familie se sar; ecranele rămân în meniu.
+ *  - cel care tocmai a creat familia (singur în ea): „Ai copii?”, apoi pasul opțional „Invită-ți familia”;
+ *  - cine intră într-o familie nouă, fără oameni de sprijin: pasul „Oamenii tăi de sprijin” (la un copil, cu
+ *    tutorii arătați primii, iar „Nu vreau acum” e un buton clar, nu o săritură din greșeală).
+ * Un copil fără telefon nu apare ca om de sprijin sau ca om de sunat. Dacă `GET /me/family` nu merge (fără rețea),
+ * pașii de familie se sar; ecranele rămân în meniu.
+ *
+ * @param createdNow familia a fost creată chiar acum, pe telefonul acesta.
+ * @param guardianNames numele tutorilor, pentru un copil (din `GET /me/kid/policy`, dacă a răspuns).
  */
 data class OnboardingPlan(
     val role: Role?,
@@ -45,27 +51,39 @@ data class OnboardingPlan(
     val supported: List<PersonRef>,
     val familyId: String? = null,
     val othersInFamily: Int = 0,
+    val createdNow: Boolean = false,
+    val guardianNames: List<String> = emptyList(),
 ) {
     val steps: List<OnboardingStep> = buildList {
         if (helpers.isNotEmpty()) add(OnboardingStep.HELPER_PHONES)
         if (role == Role.ELDER) add(OnboardingStep.PROTECTION)
         if (supported.isNotEmpty()) add(OnboardingStep.SUPPORTED_PHONES)
-        if (familyId != null && role == Role.ADULT && othersInFamily == 0) add(OnboardingStep.INVITE_FAMILY)
+        if (familyId != null && role == Role.ADULT && createdNow && othersInFamily == 0) {
+            add(OnboardingStep.KIDS)
+            add(OnboardingStep.INVITE_FAMILY)
+        }
         if (familyId != null && othersInFamily > 0 && helpers.isEmpty()) add(OnboardingStep.CHOOSE_HELPERS)
     }
 
     companion object {
-        suspend fun load(): OnboardingPlan {
+        suspend fun load(createdNow: Boolean = false): OnboardingPlan {
             val me = Session.member()
             val family = (loadFamily() as? UiResult.Ok)?.value
+            val reachable = family?.members?.filter { it.hasPhone }?.map { it.id }?.toSet()
+            val guardians = if (me?.isMinor == true) loadGuardianNames() else emptyList()
             return OnboardingPlan(
                 role = me?.role,
-                helpers = Session.helpers(),
-                supported = Session.supported(),
+                helpers = Session.helpers().filter { reachable == null || it.id in reachable },
+                supported = Session.supported().filter { reachable == null || it.id in reachable },
                 familyId = family?.family?.id,
                 othersInFamily = family?.members?.count { it.id != me?.id } ?: 0,
+                createdNow = createdNow,
+                guardianNames = guardians,
             )
         }
+
+        private suspend fun loadGuardianNames(): List<String> =
+            (uiCall(TAG, "tutorii") { Net.kids().policy() } as? UiResult.Ok)?.value?.guardians.orEmpty()
     }
 }
 
@@ -81,7 +99,8 @@ suspend fun acceptInvite(context: Context, rawCode: String): String? {
     if (!INVITE_CODE_REGEX.matches(code)) return "Codul are doar litere și cifre, de exemplu MARIA1."
     return try {
         val response = Net.api().acceptInvite(code)
-        Session.save(response)
+        // Un copil nu își face singur contul: îl pune tutorele lui.
+        Session.save(response, accountPending = !response.member.isMinor)
         VatraDb.get(context).journal().deleteAll()
         Log.i(TAG, "Telefonul a intrat în familie, rolul ${response.member.role.wire}")
         null
@@ -114,7 +133,7 @@ suspend fun createFamily(context: Context, rawFamilyName: String, rawMyName: Str
     }
     return try {
         val response = Net.api().createFamily(CreateFamilyRequest(familyName = familyName, displayName = myName))
-        Session.save(response)
+        Session.save(response, accountPending = true)
         VatraDb.get(context).journal().deleteAll()
         Log.i(TAG, "Familie nouă creată, rolul ${response.member.role.wire}")
         null

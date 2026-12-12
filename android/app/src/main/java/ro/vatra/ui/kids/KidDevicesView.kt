@@ -22,6 +22,9 @@ import ro.vatra.core.model.KidDeviceOut
 import ro.vatra.core.model.KidOut
 import ro.vatra.core.model.PAIR_CODE_LENGTH
 import ro.vatra.core.model.PairClaimRequest
+import ro.vatra.core.model.PairPreview
+import ro.vatra.core.net.accountCall
+import ro.vatra.sensors.share.RomanianNames
 import ro.vatra.ui.theme.BigButton
 import ro.vatra.ui.theme.ConfirmDialog
 import ro.vatra.ui.theme.GroupedList
@@ -37,20 +40,26 @@ import ro.vatra.ui.theme.VatraField
 import ro.vatra.ui.theme.VatraScreen
 
 /**
- * Televizorul și browserul copilului: conectarea cu codul de pe ecranul lor și deconectarea. Dispozitivul apare
- * în listă după ce întreabă el serverul (la 3 s), de aceea ecranul se recitește mai des cât e deschis.
+ * Dispozitivele copilului: conectarea cu codul de pe ecranul lor, întâi cu „Chrome pe Windows” arătat spre
+ * confirmare, și scoaterea lor, telefonul tot. Dispozitivul apare în listă după ce întreabă el serverul (la 3 s), de
+ * aceea ecranul se recitește mai des cât e deschis.
  */
 @Composable
 fun KidDevicesView(kid: KidOut, reload: suspend () -> Unit, onBack: () -> Unit) {
     var code by remember { mutableStateOf("") }
     var toRemove by remember { mutableStateOf<KidDeviceOut?>(null) }
+    var preview by remember { mutableStateOf<PairPreview?>(null) }
     val actions = rememberKidActions(reload)
 
     toRemove?.let { device ->
         ConfirmDialog(
-            title = "Deconectezi „${device.label}”?",
-            text = "Dispozitivul nu mai primește regulile copilului. Îl poți conecta din nou cu un cod.",
-            confirm = "Deconectează",
+            title = if (device.kind == KidDeviceKind.PHONE) {
+                "Scoți telefonul din cont?"
+            } else {
+                "Deconectezi „${device.label}”?"
+            },
+            text = KidDevicesTexts.removeText(kid, device),
+            confirm = if (device.kind == KidDeviceKind.PHONE) "Scoate telefonul" else "Deconectează",
             onConfirm = {
                 actions.run("Am deconectat dispozitivul.", {
                     kidCall("deconectarea") { disconnectDevice(kid.id, device.id) }
@@ -60,38 +69,30 @@ fun KidDevicesView(kid: KidOut, reload: suspend () -> Unit, onBack: () -> Unit) 
             destructive = true,
         )
     }
+    preview?.let { found ->
+        val typed = code
+        ConfirmDialog(
+            title = KidDevicesTexts.connectTitle(kid.displayName, found),
+            text = KidDevicesTexts.CONNECT_TEXT,
+            confirm = "Conectează",
+            onConfirm = {
+                actions.run(
+                    "Codul e bun. Dispozitivul apare aici în câteva secunde.",
+                    { kidCall("conectarea") { connectDevice(kid.id, PairClaimRequest(typed)) } },
+                ) { code = "" }
+            },
+            onDismiss = { preview = null },
+        )
+    }
 
-    VatraScreen(title = "Televizor și browser", onBack = onBack) {
+    VatraScreen(title = "Dispozitivele ${RomanianNames.genitive(kid.displayName)}", onBack = onBack) {
         ActionMessages(actions)
-        InfoCard {
-            Text("Conectează cu un cod", style = MaterialTheme.typography.titleLarge)
-            SecondaryText(
-                "Deschide Vatra pe televizor sau extensia Vatra în browser. Scrie aici codul de $PAIR_CODE_LENGTH " +
-                    "caractere de pe ecran. Codul ține 10 minute.",
-            )
-            VatraField(
-                value = code,
-                onValueChange = { typed ->
-                    code = typed.uppercase().filter { it.isLetterOrDigit() }.take(PAIR_CODE_LENGTH)
-                },
-                label = "Codul",
-                large = true,
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Characters,
-                    autoCorrectEnabled = false,
-                    keyboardType = KeyboardType.Password, // fără sugestii; codul nu intră în dicționarul tastaturii
-                ),
-            )
-            BigButton(
-                text = if (actions.busy) "Se conectează…" else "Conectează",
-                enabled = code.length == PAIR_CODE_LENGTH && !actions.busy,
-                onClick = {
-                    val typed = code
-                    actions.run(
-                        "Codul e bun. Dispozitivul apare aici în câteva secunde.",
-                        { kidCall("conectarea") { connectDevice(kid.id, PairClaimRequest(typed)) } },
-                    ) { code = "" }
-                },
+        ConnectCard(code, onCode = { code = it }, busy = actions.busy) {
+            val typed = code
+            actions.run(
+                success = null,
+                action = { accountCall("verificarea codului") { previewDevice(kid.id, PairClaimRequest(typed)) } },
+                onOk = { preview = it },
             )
         }
         SectionTitle("Conectate")
@@ -108,6 +109,62 @@ fun KidDevicesView(kid: KidOut, reload: suspend () -> Unit, onBack: () -> Unit) 
     }
 }
 
+internal object KidDevicesTexts {
+
+    /** Ce se întâmplă cu dispozitivul scos; telefonul iese din cont și poate intra la loc cu numele și parola. */
+    fun removeText(kid: KidOut, device: KidDeviceOut): String {
+        val whose = RomanianNames.genitive(kid.displayName)
+        return when {
+            device.kind != KidDeviceKind.PHONE ->
+                "Dispozitivul nu mai primește regulile copilului. Îl poți conecta din nou cu un cod."
+            kid.accountUsername != null ->
+                "Telefonul iese din contul $whose și nu mai primește regulile. Poate intra din nou cu numele de " +
+                    "utilizator și parola lui."
+            else ->
+                "Telefonul iese din contul $whose și nu mai primește regulile. Ca să intre din nou, are nevoie de " +
+                    "un cont: îl faci din ecranul lui."
+        }
+    }
+
+    /** „Conectezi „Chrome pe Windows” la contul lui Andrei?”: omul vede ce dispozitiv a deschis codul. */
+    fun connectTitle(name: String, found: PairPreview): String =
+        "Conectezi „${found.label}” la contul ${RomanianNames.genitive(name)}?"
+
+    const val CONNECT_TEXT =
+        "Dispozitivul primește regulile zonei și apare la „Conectate”. Dacă nu tu ai deschis codul pe el, " +
+            "apasă „Renunț”."
+}
+
+/** Câmpul codului și „Conectează”, care întâi arată ce dispozitiv e. */
+@Composable
+private fun ConnectCard(code: String, onCode: (String) -> Unit, busy: Boolean, onConnect: () -> Unit) {
+    InfoCard {
+        Text("Conectează cu un cod", style = MaterialTheme.typography.titleLarge)
+        SecondaryText(
+            "Deschide Vatra pe televizor sau extensia Vatra în browser. Scrie aici codul de $PAIR_CODE_LENGTH " +
+                "caractere de pe ecran. Codul ține 10 minute.",
+        )
+        VatraField(
+            value = code,
+            onValueChange = { typed ->
+                onCode(typed.uppercase().filter { it.isLetterOrDigit() }.take(PAIR_CODE_LENGTH))
+            },
+            label = "Codul",
+            large = true,
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Characters,
+                autoCorrectEnabled = false,
+                keyboardType = KeyboardType.Password, // fără sugestii; codul nu intră în dicționarul tastaturii
+            ),
+        )
+        BigButton(
+            text = if (busy) "Se verifică…" else "Conectează",
+            enabled = code.length == PAIR_CODE_LENGTH && !busy,
+            onClick = onConnect,
+        )
+    }
+}
+
 @Composable
 private fun DeviceRow(device: KidDeviceOut, enabled: Boolean, onDisconnect: () -> Unit) {
     val works = KidTexts.deviceProblem(device) == null
@@ -116,12 +173,11 @@ private fun DeviceRow(device: KidDeviceOut, enabled: Boolean, onDisconnect: () -
         detail = KidTexts.deviceStatus(device),
         detailColor = if (works) Color.Unspecified else MaterialTheme.colorScheme.error,
         leading = { IconTile(deviceIcon(device.kind), if (works) Color.Unspecified else VatraColors.Danger) },
-        // Telefonul copilului ține de familie, nu doar de zona copilului: nu se deconectează de aici.
-        trailing = if (device.kind == KidDeviceKind.PHONE) null else ({
+        trailing = {
             TextButton(onClick = onDisconnect, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text("Scoate", style = MaterialTheme.typography.labelMedium)
             }
-        }),
+        },
     )
 }
 

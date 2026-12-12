@@ -92,12 +92,16 @@ private fun FamilyGroup(state: ParentHomeState, actions: ParentHomeActions) {
     val family = state.family
     GroupedList {
         family?.members?.filter { it.id != state.myId }?.forEach { member ->
+            // Un copil fără telefon nu apare la „Sună”.
+            val person = PersonRef(member.id, member.displayName)
+            val callButton: (@Composable () -> Unit)? =
+                if (member.hasPhone) ({ CallButton(member) { actions.onCall(person) } }) else null
             ListRow(
                 title = member.displayName,
                 detail = memberDetail(member, family, state.inbox.orEmpty()),
                 onClick = { actions.onPerson(member) },
                 leading = { Avatar(member.displayName, member.id) },
-                trailing = { CallButton(member) { actions.onCall(PersonRef(member.id, member.displayName)) } },
+                trailing = callButton,
             )
             RowDivider()
         }

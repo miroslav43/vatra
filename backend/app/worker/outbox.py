@@ -8,6 +8,7 @@
   livrarea → FAILED și rândul → CANCELLED.
 - KID_PUSH: notificarea generică pentru tutorele unui copil, fără livrare; dacă între timp nu mai e
   tutore, rândul → CANCELLED. Aceleași reîncercări ca la PUSH.
+- FAMILY_PUSH: la fel, pentru un om al familiei; dacă între timp nu mai e în familie, CANCELLED.
 """
 
 from __future__ import annotations
@@ -35,6 +36,7 @@ from app.db import (
 )
 from app.db_kids import KidGuardian
 from app.family.connection_signals import push_still_allowed
+from app.family.push import FamilyPush
 from app.kids.push import KidPush
 from app.worker import fcm
 
@@ -45,7 +47,8 @@ MAX_ATTEMPTS = 1 + len(BACKOFF_SECONDS)
 _DELIVERED_BY_FALLBACK = (fcm.PushOutcome.SENT, fcm.PushOutcome.NO_CREDENTIALS, fcm.PushOutcome.NO_TOKENS)
 _SIGNAL_KINDS = frozenset(item.value for item in SignalType)
 _KID_KINDS = frozenset(item.value for item in KidPush)
-_RETRIED_KINDS = frozenset({OutboxKind.PUSH.value, OutboxKind.KID_PUSH.value})
+_FAMILY_KINDS = frozenset(item.value for item in FamilyPush)
+_RETRIED_KINDS = frozenset({OutboxKind.PUSH.value, OutboxKind.KID_PUSH.value, OutboxKind.FAMILY_PUSH.value})
 
 
 def process_next() -> bool:
@@ -85,6 +88,8 @@ def _handle(db: Session, row: Outbox, now: datetime) -> None:
         _handle_push(db, row, payload, now)
     elif row.kind == OutboxKind.KID_PUSH.value:
         _handle_kid_push(db, row, payload, now)
+    elif row.kind == OutboxKind.FAMILY_PUSH.value:
+        _handle_family_push(db, row, payload, now)
     elif row.kind == OutboxKind.ESCALATE.value:
         incident_id = payload.get("incident_id")
         if isinstance(incident_id, str):
@@ -138,14 +143,28 @@ def _handle_kid_push(db: Session, row: Outbox, payload: dict[str, Any], now: dat
         row.status = OutboxStatus.CANCELLED.value
         log.info("worker.kid_push_cancelled outbox_id=%s", row.id)
         return
-    outcome, devices = _send(db, guardian_id, kind)
+    _send_generic(db, row, guardian_id, kind, now)
+
+
+def _handle_family_push(db: Session, row: Outbox, payload: dict[str, Any], now: datetime) -> None:
+    member_id, kind = payload.get("member_id"), payload.get("kind")
+    if kind not in _FAMILY_KINDS or not isinstance(member_id, str) or db.get(Member, member_id) is None:
+        row.status = OutboxStatus.CANCELLED.value
+        log.info("worker.family_push_cancelled outbox_id=%s", row.id)
+        return
+    _send_generic(db, row, member_id, kind, now)
+
+
+def _send_generic(db: Session, row: Outbox, member_id: str, kind: str, now: datetime) -> None:
+    """O notificare fără livrare: trimisă sau reîncercată. Felul ei nu intră în log."""
+    outcome, devices = _send(db, member_id, kind)
     row.attempts += 1
     if outcome in _DELIVERED_BY_FALLBACK:
         row.status = OutboxStatus.DONE.value
         log.info(
-            "worker.kid_push outbox_id=%s guardian_id=%s outcome=%s devices=%d",
+            "worker.generic_push outbox_id=%s member_id=%s outcome=%s devices=%d",
             row.id,
-            guardian_id,
+            member_id,
             outcome.value,
             devices,
         )

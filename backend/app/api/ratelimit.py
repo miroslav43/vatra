@@ -56,6 +56,10 @@ class SlidingWindowLimiter:
                 self._hits[key] = hits
             hits.append(now)
 
+    def forget(self, key: str) -> None:
+        with self._lock:
+            self._hits.pop(key, None)
+
     def reset(self) -> None:
         with self._lock:
             self._hits.clear()

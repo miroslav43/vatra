@@ -46,9 +46,17 @@ import ro.vatra.ui.theme.UiResult
  * comutatorul acordului (`POST`/`PUT /me/consents`) și numărul de telefon, ținut doar pe telefon.
  * Se pune în coloana unui ecran (VatraScreen); [onOpenConsents] duce la „Ce se trimite despre mine”.
  * Cu [onDone] (pasul din onboarding): „Mai departe” apare doar după salvare, ca alegerile să nu se piardă.
+ * [guardianNames]: tutorii copilului, arătați primii în lista de alegere. [explicitSkip] (la un copil): pasul nu se
+ * sare din greșeală; copilul salvează sau apasă clar „Nu vreau acum”, după o explicație.
+ * Un copil fără telefon nu poate fi om de sprijin: nu apare în listă.
  */
 @Composable
-fun HelpersEditor(onOpenConsents: (() -> Unit)? = null, onDone: (() -> Unit)? = null) {
+fun HelpersEditor(
+    onOpenConsents: (() -> Unit)? = null,
+    onDone: (() -> Unit)? = null,
+    guardianNames: List<String> = emptyList(),
+    explicitSkip: Boolean = false,
+) {
     val scope = rememberCoroutineScope()
     var me by remember { mutableStateOf<MemberOut?>(null) }
     var family by remember { mutableStateOf<MyFamilyResponse?>(null) }
@@ -62,6 +70,7 @@ fun HelpersEditor(onOpenConsents: (() -> Unit)? = null, onDone: (() -> Unit)? = 
     var busyFor by remember { mutableStateOf<String?>(null) }
     var askPhone by remember { mutableStateOf<PersonRef?>(null) }
     var confirmRemoved by remember { mutableStateOf<List<PersonRef>>(emptyList()) }
+    var confirmSkip by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         me = Session.member()
@@ -165,10 +174,27 @@ fun HelpersEditor(onOpenConsents: (() -> Unit)? = null, onDone: (() -> Unit)? = 
             summary = activeSummaryGrant(consents, person.id),
         )
     }
-    CandidateList(currentFamily, myId = me?.id, chosen = chosen, onAdd = { person -> chosen = chosen + person; notice = null })
+    CandidateList(
+        currentFamily,
+        myId = me?.id,
+        chosen = chosen,
+        guardianNames = guardianNames,
+        onAdd = { person -> chosen = chosen + person; notice = null },
+    )
     val dirty = chosen.map { it.id } != saved.map { it.id }
     when {
         saving -> LoadingBlock("Salvez…")
+        explicitSkip && onDone != null -> {
+            if (dirty) {
+                BigButton(text = "Salvează", onClick = {
+                    val removed = saved.filter { old -> chosen.none { it.id == old.id } }
+                    if (removed.isEmpty()) save() else confirmRemoved = removed
+                })
+            } else if (saved.isNotEmpty()) {
+                BigButton(text = "Mai departe", onClick = onDone)
+            }
+            if (saved.isEmpty() || dirty) SecondaryButton(text = "Nu vreau acum", onClick = { confirmSkip = true })
+        }
         dirty -> {
             BigButton(text = "Salvează", onClick = {
                 val removed = saved.filter { old -> chosen.none { it.id == old.id } }
@@ -191,6 +217,15 @@ fun HelpersEditor(onOpenConsents: (() -> Unit)? = null, onDone: (() -> Unit)? = 
             },
         )
     }
+    if (confirmSkip) {
+        ConfirmDialog(
+            title = "Fără oameni de sprijin?",
+            text = "„Ajutor acum” îți va arăta doar numerele 116 111 și 112. Poți alege oameni oricând, din Setări.",
+            confirm = "Da, nu vreau acum",
+            onConfirm = { onDone?.invoke() },
+            onDismiss = { confirmSkip = false },
+        )
+    }
     if (confirmRemoved.isNotEmpty()) {
         RemovalDialog(
             removed = confirmRemoved,
@@ -200,11 +235,21 @@ fun HelpersEditor(onOpenConsents: (() -> Unit)? = null, onDone: (() -> Unit)? = 
     }
 }
 
-/** Membrii familiei care se pot adăuga (fără mine și fără cei aleși deja), cât e loc în listă. */
+/**
+ * Membrii familiei care se pot adăuga (fără mine, fără cei aleși deja, fără un copil fără telefon), cât e loc în
+ * listă. Tutorii copilului, după nume, sunt primii.
+ */
 @Composable
-private fun CandidateList(family: MyFamilyResponse, myId: String?, chosen: List<PersonRef>, onAdd: (PersonRef) -> Unit) {
+private fun CandidateList(
+    family: MyFamilyResponse,
+    myId: String?,
+    chosen: List<PersonRef>,
+    guardianNames: List<String>,
+    onAdd: (PersonRef) -> Unit,
+) {
     val candidates = family.members
-        .filter { member -> member.id != myId && chosen.none { it.id == member.id } }
+        .filter { member -> member.id != myId && member.hasPhone && chosen.none { it.id == member.id } }
+        .sortedBy { member -> if (member.displayName in guardianNames) 0 else 1 }
         .map { PersonRef(id = it.id, displayName = it.displayName) }
     when {
         family.members.size <= 1 -> SectionNote("Deocamdată ești singur în familie. Când intră și alții, îi poți alege aici.")
@@ -216,6 +261,7 @@ private fun CandidateList(family: MyFamilyResponse, myId: String?, chosen: List<
                     if (index > 0) RowDivider()
                     ListRow(
                         title = person.displayName,
+                        detail = if (person.displayName in guardianNames) "Părintele sau tutorele tău" else null,
                         onClick = { onAdd(person) },
                         leading = { Avatar(person.displayName, person.id) },
                         trailing = {

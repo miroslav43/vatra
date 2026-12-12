@@ -59,7 +59,7 @@ internal class ShieldClassifier(private val context: Context, private val scope:
     fun maybeClassify(domain: String) {
         if (!isValidDomain(domain)) return
         val target = synchronized(lock) { reserve(domain, SystemClock.elapsedRealtime()) } ?: return
-        scope.launch { classify(target) }
+        scope.launch { if (mayClassify(context)) classify(target) else finish(target, State.FAILED) }
     }
 
     /** Ce nume se clasifică acum (domeniul cerut sau domeniul lui înregistrabil), ori null. Sub [lock]. */

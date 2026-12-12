@@ -3,7 +3,7 @@
 Se servesc doar fișierele din `WEB_FILES`, citite o dată la pornire din `app/web/`; numele din
 cale nu ajunge niciodată pe disc. Fiecare răspuns are antete stricte (CSP doar 'self', nosniff,
 fără Referer), iar `index.html` nu se păstrează în cache. Pagina folosește rutele existente
-(`/invites/{code}/accept`, `/inbox`, `/incidents/...`); nu știe numere de telefon și nu are alt
+(`/account/login`, `/invites/{code}/accept`, `/inbox`, `/incidents/...`); nu știe numere de telefon și nu are alt
 conținut decât ce primește aplicația omului de sprijin.
 """
 
@@ -30,8 +30,10 @@ WEB_FILES = (
     "app.js",
     "api.js",
     "availability.js",
+    "device.js",
     "dom.js",
     "inbox.js",
+    "login.js",
     "model.js",
     "plans.js",
     "poll.js",

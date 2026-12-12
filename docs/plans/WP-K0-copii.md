@@ -8,6 +8,7 @@ Contractul: `backend/app/contracts_kids.py` (modelele, cu ruta în docstring), `
 (tabelele), `android/.../core/model/KidsContracts.kt` și `core/net/KidsApi.kt` (oglinda și toate rutele).
 
 Din decembrie 2026, AI-ul poate hotărî singur cazurile clare, în limitele puse de părinte: `WP-K1-agent.md`.
+Contul copilului, telefonul lui și al doilea tutore: `WP-K3-conturi.md`.
 
 ## Treptele
 
@@ -31,8 +32,8 @@ serverului, nu din ceasul aparatului, pe care copilul îl poate muta.
 
 1. **Tutorii, nu rolul.** Accesul îl dă `kid_guardians`. Alt adult din familie: 403. Alt copil/familie: 404.
    Primul tutore: cel mai vechi ADULT al familiei (cel care a creat-o) preia un minor existent, sau orice
-   ADULT adaugă un copil nou fără telefon. Apoi doar un tutore adaugă alt tutore. Ultimul tutore nu se poate
-   scoate (409): șterge zona copilului.
+   ADULT adaugă un copil nou. Apoi doar un tutore propune alt tutore, care citește acordul și acceptă singur.
+   Ultimul tutore nu se poate scoate (409): șterge zona copilului.
 2. **Informarea întâi.** `POST /me/kid/events`, `/search`, `/requests` → 409 până la `notice`.
 3. **Pericol** (`kids/danger.py`), la fiecare căutare, înainte de salvare:
    - caută o linie de ajutor (116 111, Telefonul Copilului, „cu cine pot vorbi”) → nu se salvează nimic;
@@ -80,11 +81,14 @@ Dispozitivul: `POST /pair/start` → arată codul de 6 caractere și întreabă 
 Părintele scrie codul în „Copiii mei” → `POST /kids/{id}/devices`. Următorul `poll` creează dispozitivul și
 întoarce `READY` cu `session` (forma `AcceptResponse`), o singură dată. Codul ține 10 minute.
 
+A doua cale, și singura pentru telefonul copilului: contul lui, `POST /account/login` (`WP-K3-conturi.md`). Tutorii sunt
+anunțați la fiecare dispozitiv nou.
+
 ## Cum se lucrează
 
 - Repo-ul de lucru e `~/vatra-copii`. **`/srv/apps/vatra/vatra` și containerele `vatra-*` fără `-dev` sunt
   Vatra live: nu se ating.** Fără push și fără deploy.
 - Server de dezvoltare: proiectul Docker `vatra-dev`, `http://localhost:9340`, `LLM_ENABLED=false`.
-- Fără teste automate (decizia echipei): verificare de mână și prin probe rulabile, ca `seed.gate_probe`.
+- Fără teste automate (decizia echipei): verificare de mână și prin probe rulabile, ca `seed.kids_probe` și `seed.family_probe`.
 - Comentariile, docstring-urile și textele sunt în română, cu diacritice, în stilul fișierelor vecine.
   Fișiere sub 400 de linii. Textele pentru copil: scurte, calde, fără amenințări.

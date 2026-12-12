@@ -44,7 +44,7 @@ import ro.vatra.ui.theme.VatraScreen
 /** Cât se așteaptă un TV sau o extensie care tocmai a primit codul. */
 private const val DEVICES_POLL_MS = 4_000L
 
-enum class KidSection { HOME, DEVICES, APPROVALS, HISTORY, PROFILE, DECISIONS, AGENT, SETTINGS }
+enum class KidSection { HOME, DEVICES, ACCOUNT, NOTICE, APPROVALS, HISTORY, PROFILE, DECISIONS, AGENT, SETTINGS }
 
 /**
  * Ecranul unui copil: pe prima pagină, ce așteaptă un răspuns (alerte, cereri, propunerea de treaptă); restul
@@ -117,6 +117,8 @@ fun KidScreen(nav: NavController, kidId: String) {
             },
         )
         KidSection.DEVICES -> KidDevicesView(current, reload, back)
+        KidSection.ACCOUNT -> KidAccountView(current, reload, back)
+        KidSection.NOTICE -> KidNoticeView(current, back)
         KidSection.APPROVALS -> KidApprovalsView(current, back)
         KidSection.HISTORY -> KidHistoryView(current, back, heavyOnly = heavyHistory)
         KidSection.PROFILE -> KidProfileView(current, back, onHeavySearches = {
@@ -216,6 +218,15 @@ private fun KidMenu(kid: KidOut, onSection: (KidSection) -> Unit) {
             { onSection(KidSection.DEVICES) },
             detail = if (devices == 0) "Nimic conectat" else if (devices == 1) "Un dispozitiv conectat" else "$devices dispozitive conectate",
         )
+        RowDivider()
+        MenuRow(
+            "Contul ${RomanianNames.genitive(kid.displayName)}",
+            R.drawable.ic_lock,
+            { onSection(KidSection.ACCOUNT) },
+            detail = kid.accountUsername ?: "Încă nu are cont",
+        )
+        RowDivider()
+        MenuRow("Ce i se spune copilului", R.drawable.ic_info, { onSection(KidSection.NOTICE) })
         RowDivider()
         MenuRow("Setări și tutori", R.drawable.ic_settings, { onSection(KidSection.SETTINGS) }, tint = VatraColors.InkSecondary)
     }

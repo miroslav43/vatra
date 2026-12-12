@@ -43,11 +43,11 @@ def create_family(db: Session, body: CreateFamilyRequest, token_hash: str, now: 
         ZoneInfo(body.time_zone)
     except (ZoneInfoNotFoundError, ValueError) as exc:
         raise errors.invalid(_BAD_TIME_ZONE) from exc
-    family = Family(id=new_id("fam"), name=_clean_name(body.family_name), time_zone=body.time_zone)
+    family = Family(id=new_id("fam"), name=clean_name(body.family_name), time_zone=body.time_zone)
     member = Member(
         id=new_id("mem"),
         family_id=family.id,
-        display_name=_clean_name(body.display_name),
+        display_name=clean_name(body.display_name),
         role=Role.ADULT.value,
         is_minor=False,
         created_at=now,
@@ -69,7 +69,7 @@ def create_invite(
     """Cod de unică folosință, valabil 7 zile; membrul nou se creează la `accept`."""
     if member.family_id != family_id or member.role != Role.ADULT.value:
         raise errors.forbidden(_ONLY_ADULTS)
-    display_name = _clean_name(body.display_name)
+    display_name = clean_name(body.display_name)
     code = _unused_code(db)
     db.add(
         Invite(
@@ -89,7 +89,7 @@ def create_invite(
     return InviteOut(code=code, role=body.role, display_name=display_name)
 
 
-def _clean_name(value: str) -> str:
+def clean_name(value: str) -> str:
     """Numele fără spațiile de la capete; refuză caracterele de control (tab, rând nou, …)."""
     if any(unicodedata.category(char) == "Cc" for char in value.strip()):
         raise errors.invalid(_BAD_NAME)

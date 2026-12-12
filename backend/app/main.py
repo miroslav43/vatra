@@ -24,6 +24,7 @@ from app.api import (
     routes_help,
     routes_incidents,
     routes_me,
+    routes_plans,
     routes_shield,
     routes_web,
 )
@@ -101,6 +102,7 @@ for _module in (
     routes_companion,
     routes_shield,
     routes_web,
+    routes_plans,
 ):
     app.include_router(_module.router, prefix=API_PREFIX)
 

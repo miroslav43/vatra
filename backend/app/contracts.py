@@ -122,6 +122,28 @@ class CheckSource(StrEnum):
     SHARE_IMAGE = "share_image"
 
 
+# Planul comun și „a ajutat?” (coloana „Țintă”); modelele sunt în contracts_plans.py.
+class PlanKind(StrEnum):
+    """Catalog fix de angajamente între doi membri: fără text liber (ca `situation`)."""
+
+    CALL_BEFORE_PAYING = "CALL_BEFORE_PAYING"
+    WEEKLY_CALL = "WEEKLY_CALL"
+    CHECK_TOGETHER = "CHECK_TOGETHER"
+    SHIELD_TALK = "SHIELD_TALK"
+
+
+class PlanState(StrEnum):
+    PROPOSED = "PROPOSED"
+    ACTIVE = "ACTIVE"
+    ENDED = "ENDED"
+
+
+class PlanAnswer(StrEnum):
+    HELPED = "HELPED"
+    NOT_REALLY = "NOT_REALLY"
+    SKIPPED = "SKIPPED"
+
+
 # ------------------------------------------------- semnalul: listă închisă
 
 SIGNAL_FIELDS: dict[SignalType, frozenset[str]] = {

@@ -4,7 +4,8 @@
   → Judecător → praguri → Explicator), sub 5 s.
 - `WS /companion/call` (autentificare din antetul `Authorization: Bearer <token>`):
   cadre binare = sunet (PCM s16le, 16 kHz, mono) → transcrierea (`app.stt`); cadre text
-  validate cu modelele din `contracts.py`; replicile finale → `CallSession`. Avertizările,
+  validate cu modelele din `contracts.py`; replicile finale → `CallSession`; `correction`
+  („Îl cunosc, nu e fraudă”) anulează constatările de până acum ale apelului. Avertizările,
   oferta de ajutor și `help_sent` ajung la TOATE conexiunile membrului (telefonul în modul
   `listen` + laptopul care trimite sunetul), printr-un registru în proces.
 
@@ -37,6 +38,7 @@ from app.contracts import (
     WsAppForeground,
     WsCallEnded,
     WsCallStarted,
+    WsCorrection,
     WsListen,
     WsSegment,
 )
@@ -59,6 +61,7 @@ _FRAMES: dict[str, type[BaseModel]] = {
     "call_ended": WsCallEnded,
     "listen": WsListen,
     "segment": WsSegment,
+    "correction": WsCorrection,
 }
 
 
@@ -264,6 +267,13 @@ async def _on_text(conn: Connection, raw: str) -> bool:
     elif isinstance(frame, WsCallEnded):
         for owner in _call_owners(conn):
             await _end_call(owner, "call_ended")
+    elif isinstance(frame, WsCorrection):
+        owners = [owner for owner in _call_owners(conn) if owner.call is not None]
+        if not owners:
+            _ignored(conn, "correction_without_call")
+        for owner in owners:
+            if owner.call is not None:
+                await owner.call.session.on_correction()
     elif isinstance(frame, WsListen):
         conn.listen_only = True
         logger.info("call_ws.listen member=%s conn=%s", conn.member_id, conn.conn_id)

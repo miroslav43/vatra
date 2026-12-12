@@ -81,6 +81,17 @@ def add_findings(key: str, findings: list[Finding]) -> MemoryEntry:
     return _put(key, replace(entry, findings=(*entry.findings, *findings), touched_at=now))
 
 
+def clear_findings(key: str) -> tuple[Finding, ...]:
+    """Șterge constatările intrării (corecția omului); întoarce ce s-a șters. Segmentele rămân."""
+    now = _now()
+    _purge(now)
+    entry = _store.get(key)
+    if entry is None:
+        return ()
+    _put(key, replace(entry, findings=(), touched_at=now))
+    return entry.findings
+
+
 def set_response(key: str, response: BaseModel) -> MemoryEntry:
     now = _now()
     _purge(now)

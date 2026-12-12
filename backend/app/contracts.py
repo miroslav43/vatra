@@ -414,6 +414,12 @@ class WsSegment(Model):
     text: str = Field(min_length=1, max_length=1000)
 
 
+class WsCorrection(Model):
+    """Omul spune „Îl cunosc, nu e fraudă”: constatările de până acum ale apelului se anulează."""
+
+    type: Literal["correction"] = "correction"
+
+
 class WsWarning(Model):
     type: Literal["warning"] = "warning"
     risk: Risk

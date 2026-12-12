@@ -23,8 +23,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from app.companions import thresholds
+from app.companions import rules, thresholds
 from app.companions.calls import analyze_call, window_text
+from app.companions.call_session import merge_by_pattern
 from app.companions.evidence import filter_findings
 from app.companions.judge import judge
 from app.companions.pipeline import check_message
@@ -92,7 +93,10 @@ async def run_messages(subject: str) -> list[Row]:
 
 async def _call_step(window: list[tuple[str, str]]) -> Risk:
     analyzed = window_text(window)
-    findings = filter_findings(await analyze_call(window), analyzed)
+    # ca în call_session: regulile deterministe sunt pragul minim sub constatările modelului
+    findings = merge_by_pattern(
+        filter_findings([*await analyze_call(window), *rules.detect_segments(window)], analyzed)
+    )
     base = thresholds.risk_from_findings(findings)
     if base == Risk.NONE:
         return Risk.NONE

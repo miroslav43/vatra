@@ -33,6 +33,16 @@ Pe stiva completă (`docker compose up -d --build`, `seed --reset`), din `main`:
 
 Prima pornire descarcă modelul (~0,5 GB) înainte ca serverul să răspundă la `/health`; apoi stă în volumul `models`.
 
+**Drumul cu modelul pornit (`LLM_ENABLED=true`), fără cheie: un server Anthropic simulat local** (`ANTHROPIC_BASE_URL`), care verifică forma fiecărei cereri și răspunde cu JSON generat din schemă. Nu spune nimic despre calitatea răspunsurilor lui Haiku, doar că legătura ține:
+
+| Ce | Rezultat |
+| --- | --- |
+| Forma cererilor (toți cei 7 agenți) | `claude-haiku-5-5`, `output_config` cu `json_schema`, `thinking` oprit fără unelte și adaptiv cu unelte, datele doar în `<date_externe>` din mesajul `user`, unelte `strict`, fără `temperature` și fără prefill: nicio abatere |
+| Răspunsurile | toate trec validarea Pydantic (`fallback=no`); bucla de unelte a Verificatorului face tura cu unealta și apoi răspunsul final |
+| Apel `bank_fraud` / `bank_legit` / `relative_in_trouble` prin sesiunea reală | fermă la 19 s / nimic / fermă la 17 s: constatările inventate de model, fără citat exact, se aruncă, iar regulile rămân dedesubt |
+| Agentul Conținut (scut) | `classify` pe un domeniu nou: o singură descărcare a paginii, verdictul AI salvat și citit din bază a doua oară |
+| Model blocat (nu răspunde 30 s) | `/companion/check` răspunde în 4,8 s din reguli; la apel, avertizările vin cu ~6–7 s mai târziu decât fără model, tot sub ținta de 15 s |
+
 Neverificat încă, fiindcă lipsesc cheile sau accesul: apelul real la `claude-haiku-5-5`, Speechmatics/AssemblyAI, FCM real, deploy-ul pe VM, sunetul unui apel adevărat pe difuzor.
 
 ## B. De verificat cu telefoanele

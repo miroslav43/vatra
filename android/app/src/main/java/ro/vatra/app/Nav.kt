@@ -31,6 +31,7 @@ import ro.vatra.ui.helper.RequestScreen
 import ro.vatra.ui.journal.JournalScreen
 import ro.vatra.ui.minor.BlockScreen
 import ro.vatra.ui.minor.MinorHomeScreen
+import ro.vatra.ui.plans.PlansScreen
 
 /**
  * TOATE rutele aplicației. Numele constantelor sunt chiar șirurile rutelor.
@@ -51,6 +52,7 @@ object Routes {
     const val consents = "consents"
     const val family = "family"
     const val helpers = "helpers"
+    const val plans = "plans"
 
     const val ARG_INCIDENT_ID = "incidentId"
     const val ARG_DOMAIN = "domain"
@@ -111,6 +113,7 @@ fun VatraNavHost(nav: NavHostController, startDestination: String, modifier: Mod
         composable(Routes.consents) { ConsentsScreen(nav) }
         composable(Routes.family) { FamilyScreen(nav) }
         composable(Routes.helpers) { HelpersScreen(nav) }
+        composable(Routes.plans) { PlansScreen(nav) }
     }
 }
 

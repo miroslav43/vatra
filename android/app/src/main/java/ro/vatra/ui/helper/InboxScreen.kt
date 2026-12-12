@@ -18,6 +18,7 @@ import ro.vatra.core.model.InboxItem
 import ro.vatra.core.model.SignalType
 import ro.vatra.core.net.Net
 import ro.vatra.core.push.InboxEvents
+import ro.vatra.ui.plans.PlansHomeCard
 import ro.vatra.ui.theme.LoadingBlock
 import ro.vatra.ui.theme.MessageBox
 import ro.vatra.ui.theme.MessageKind
@@ -72,7 +73,9 @@ fun HelperInboxScreen(nav: NavController) {
         } else {
             InboxContent(current, onOpen = { incidentId -> nav.navigate(Routes.request(incidentId)) })
         }
+        PlansHomeCard(nav)
         SmallLink("Familia mea", onClick = { nav.navigate(Routes.family) })
+        SmallLink("Planurile noastre", onClick = { nav.navigate(Routes.plans) })
         SmallLink("Oamenii mei de sprijin", onClick = { nav.navigate(Routes.helpers) })
         SmallLink("Jurnal", onClick = { nav.navigate(Routes.journal) })
         SmallLink("Ce se trimite despre mine", onClick = { nav.navigate(Routes.consents) })

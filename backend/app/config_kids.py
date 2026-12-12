@@ -12,6 +12,7 @@ class KidsSettings:
     youtube_api_key: str | None    # fără ea: titluri prin oEmbed, fără căutare și fără canale după @nume
     title_analysis: bool           # titlurile YouTube NU intră în analiza AI cât e false (WP-K0)
     public_base_url: str           # pentru linkul de dezinstalare al extensiei
+    agent: bool                    # agentul familiei (WP-K1); false îl oprește pentru toți, din server
     profile_hours: int             # la câte ore verifică worker-ul dacă e de făcut un profil (0 = oprit)
 
 
@@ -20,6 +21,7 @@ def load() -> KidsSettings:
         youtube_api_key=_str("YOUTUBE_API_KEY"),
         title_analysis=_bool("KIDS_TITLE_ANALYSIS", False),
         public_base_url=(_str("PUBLIC_BASE_URL", "https://cluj.solemtrix.ro") or "").rstrip("/"),
+        agent=_bool("KIDS_AGENT", True),
         profile_hours=_int("KIDS_PROFILE_HOURS", 6),
     )
 

@@ -376,3 +376,13 @@ def search(db: Session, query: str, now: datetime) -> list[ItemOut]:
         cached = _playable(api.api_search(query), now)
         _searches.put(key, cached)
     return list(cached)
+
+
+def details(kind: TargetKind, youtube_id: str) -> api.YtDetails | None:
+    """Descrierea, pentru judecător; None fără cheie sau când YouTube nu răspunde."""
+    if not api.has_key():
+        return None
+    try:
+        return api.api_details(kind, youtube_id)
+    except YoutubeError:
+        return None

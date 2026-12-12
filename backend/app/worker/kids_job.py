@@ -13,11 +13,12 @@ import threading
 import traceback
 from datetime import datetime, timedelta
 
-from sqlalchemy import delete, select, tuple_
+from sqlalchemy import delete, select, tuple_, update
 from sqlalchemy.orm import Session
 
 from app.contracts_kids import HISTORY_DAYS, KidRequestState, TargetKind
 from app.db import Outbox, OutboxKind, OutboxStatus, session_scope, utcnow
+from app.db_agent import KidAgentAction, KidProfileCompare
 from app.db_kids import KidAlert, KidApproval, KidEvent, KidProfile, KidRequest, KidTierAdvice, PairCode, YoutubeItem
 
 log = logging.getLogger("vatra.worker.kids")
@@ -59,6 +60,7 @@ def _drop_old_traces(db: Session, limit: datetime, now: datetime) -> int:
     rows = (
         (KidAlert, KidAlert.created_at < limit),
         (KidProfile, KidProfile.created_at < limit),
+        (KidProfileCompare, KidProfileCompare.created_at < limit),
         (KidTierAdvice, KidTierAdvice.created_at < limit),
         (KidRequest, KidRequest.answered_at < limit),
         (
@@ -67,6 +69,12 @@ def _drop_old_traces(db: Session, limit: datetime, now: datetime) -> int:
             & (Outbox.status != OutboxStatus.PENDING.value)
             & (Outbox.created_at < now - PUSH_MAX_AGE),
         ),
+    )
+    # Decizia agentului rămâne, ca orice aprobare; motivul spune ce a văzut copilul, deci pleacă la termen.
+    db.execute(
+        update(KidAgentAction)
+        .where(KidAgentAction.created_at < limit, KidAgentAction.reason.is_not(None))
+        .values(reason=None)
     )
     return sum(db.execute(delete(table).where(old)).rowcount or 0 for table, old in rows)
 

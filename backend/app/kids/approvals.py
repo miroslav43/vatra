@@ -20,6 +20,7 @@ from app.db_kids import KidApproval, KidRequest
 from app.family import errors
 from app.kids import youtube
 from app.kids.access import KidAccess
+from app.kids.agent import ledger
 
 log = logging.getLogger(__name__)
 
@@ -42,6 +43,7 @@ def list_approvals(db: Session, kid_id: str, now: datetime) -> list[ApprovalOut]
 
 def approvals_out(db: Session, rows: Iterable[KidApproval], now: datetime) -> list[ApprovalOut]:
     rows = list(rows)
+    by_agent = ledger.active_targets(db, rows[0].kid_id) if rows else set()
     items = youtube.items_out(db, [(TargetKind(row.kind), row.target) for row in rows], now)
     return [
         ApprovalOut(
@@ -50,6 +52,7 @@ def approvals_out(db: Session, rows: Iterable[KidApproval], now: datetime) -> li
             decision=Decision(row.decision),
             topic=KidTopic(row.topic) if row.topic else None,
             updated_at=row.updated_at,
+            by_agent=(row.kind, row.target) in by_agent,
         )
         for row in rows
     ]
@@ -72,7 +75,7 @@ def save(
     topic: KidTopic | None,
     now: datetime,
 ) -> KidApproval:
-    """Upsert pe (copil, fel, țintă), pentru o țintă deja normalizată."""
+    """Upsert pe (copil, fel, țintă), pentru o țintă deja normalizată. O decizie a agentului se înlocuiește."""
     changes = {
         "decision": decision.value,
         "topic": topic.value if topic else None,
@@ -86,6 +89,7 @@ def save(
         .returning(KidApproval),
         execution_options={"populate_existing": True},
     ).one()
+    ledger.human_decided(db, access.kid.id, kind, target, access.caller.id, now)
     log.info(
         "kids.approval_saved approval_id=%s kid_id=%s by=%s", row.id, access.kid.id, access.caller.id
     )
@@ -109,11 +113,16 @@ def close_open(
     return bool(result.rowcount)
 
 
-def remove(db: Session, access: KidAccess, approval_id: str) -> None:
-    """Scoate decizia: de acum hotărăște treapta."""
-    result = db.execute(
-        delete(KidApproval).where(KidApproval.id == approval_id, KidApproval.kid_id == access.kid.id)
-    )
-    if not result.rowcount:
+def remove(db: Session, access: KidAccess, approval_id: str, now: datetime) -> None:
+    """Scoate decizia: de acum hotărăște treapta. Agentul nu o pune la loc, oricare din ei ar fi luat-o."""
+    removed = db.execute(
+        delete(KidApproval)
+        .where(KidApproval.id == approval_id, KidApproval.kid_id == access.kid.id)
+        .returning(KidApproval.kind, KidApproval.target)
+    ).one_or_none()
+    if removed is None:
         raise errors.not_found(_NOT_FOUND)
+    kind, caller = TargetKind(removed.kind), access.caller.id
+    if not ledger.human_decided(db, access.kid.id, kind, removed.target, caller, now, state=ledger.UNDONE):
+        ledger.hands_off(db, access.kid.id, kind, removed.target, caller, now)
     log.info("kids.approval_removed approval_id=%s kid_id=%s", approval_id, access.kid.id)

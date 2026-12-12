@@ -14,12 +14,23 @@ import re
 import unicodedata
 
 from app.contracts import Model
-from app.contracts_kids import KidProfileContent, KidTopic, ProfileFact, ProfileNote, ProfileSource
+from app.contracts_kids import (
+    KidProfileContent,
+    KidTopic,
+    PortraitKind,
+    PortraitNote,
+    ProfileFact,
+    ProfileNote,
+    ProfileSource,
+    Trait,
+    TraitNote,
+)
 from app.kids.profile_facts import (
     FACT_BLOCKED,
     FACT_LATE,
     FACT_SEARCHES,
     FACT_WATCH,
+    MIN_TRAIT_DAYS,
     TOPIC_LABELS,
     TOPIC_PREFIX,
     Pair,
@@ -31,8 +42,8 @@ from app.llm import run_agent_sync
 log = logging.getLogger("vatra.kids.profile")
 
 AGENT_NAME = "kid_profile"
-TIMEOUT_S = 25.0
-_MAX_TOKENS = 2048
+TIMEOUT_S = 40.0
+_MAX_TOKENS = 4096
 MAX_NOTES = 5
 NOTE_MAX_CHARS = 300
 SUMMARY_MAX_CHARS = 500
@@ -41,19 +52,28 @@ CHANGE_MIN = 15            # minute; sub atât nu spunem că „s-a schimbat” 
 CHANGE_RATIO = 0.3
 
 SYSTEM = """Ești agentul Profil din aplicația de familie Vatra. Scrii pentru un părinte câteva observații
-despre ce l-a interesat pe copil săptămâna aceasta pe YouTube și pe internet, ca să aibă despre ce vorbi cu
-el. La adolescenți, același text îl citește și copilul: scrie cu respect, ca și cum ar fi de față.
+despre ce l-a interesat pe copil săptămâna aceasta pe YouTube și pe internet, ca să îl cunoască mai bine și să
+aibă despre ce vorbi cu el. La adolescenți, același text îl citește și copilul: scrie cu respect, ca și cum ar fi de față.
 Primești "facts" (cifre calculate de aplicație, fiecare cu "id" și "text"), "searches" (ce a căutat
 copilul) și, uneori, "titles" (titluri de video-uri).
 Răspunzi cu JSON:
 - "summary": 2-3 propoziții calde și concrete (cel mult 400 de caractere);
 - "interests": ce pare să îl intereseze acum (cel mult 4);
 - "changes": ce s-a schimbat față de săptămâna dinainte (cel mult 3; listă goală dacă nimic clar);
-- "talk_about": întrebări sau idei de discuție pentru părinte, deschise și fără reproș (2-4).
+- "talk_about": întrebări sau idei de discuție pentru părinte, deschise și fără reproș (2-4);
+- "portrait": cel mult câte o observație de fiecare "kind", doar unde cifrele sau căutările chiar arată ceva:
+  "ATTRACTS" (ce îl atrage), "LEARNS" (cum învață: caută, revine, urmărește până la capăt), "ROUTINE" (când și cât de
+  regulat se uită), "LIMITS" (ce face când ajunge la o limită: cere voie, se oprește, încearcă din nou), "MOOD" (ce s-a
+  schimbat vizibil în comportament în ultima vreme, fără să ghicești ce simte), "HELPS" (ce ar putea ajuta acum);
+- "traits": câte o intrare pentru fiecare dintre cele șase: "CURIOSITY" (curiozitate: teme și căutări variate),
+  "CREATIVITY" (creativitate: face, desenează, construiește), "SOCIAL" (sociabilitate), "ROUTINE" (nevoie de rutină:
+  aceleași lucruri, la aceleași ore), "PATIENCE" (răbdare), "SELF_CONTROL" (autocontrol la ecran: limita și orele
+  târzii). "level" e de la 1 (puțin) la 5 (mult). Pune null când datele nu arată clar; e un răspuns bun și cinstit, iar
+  pentru "SOCIAL" și "PATIENCE" va fi așa de cele mai multe ori. "text" spune din ce se vede, nu ce fel de om este.
 Fiecare observație are "text" (o propoziție, cel mult 200 de caractere) și "facts": id-urile cifrelor
 pe care se sprijină, copiate exact din listă. Pentru ceva din căutări folosește id-ul "searches".
 Reguli:
-- Fără diagnostice sau presupuneri despre sănătate, emoții ori caracter. Fără etichete, note sau scoruri.
+- Fără diagnostice sau presupuneri despre sănătate ori emoții. Fără etichete și fără note. Niveluri doar la "traits".
 - Nu compara copilul cu alți copii. Nu judeca și nu speria. O căutare poate fi simplă curiozitate.
 - Nu inventa nimic ce nu reiese din date. Nu scrie cifre în observații: aplicația le arată alături.
 - Nu spune că un video sau un site e sigur ori potrivit. Nu da ordine părintelui.
@@ -97,6 +117,15 @@ class DraftNote(Model):
     facts: list[str]
 
 
+class DraftPortrait(DraftNote):
+    kind: PortraitKind
+
+
+class DraftTrait(DraftNote):
+    trait: Trait
+    level: int | None
+
+
 class ProfileDraft(Model):
     """`KidProfileContent` fără `facts`: cifrele le pune codul. Lungimile se taie aici, nu resping răspunsul."""
 
@@ -104,10 +133,12 @@ class ProfileDraft(Model):
     interests: list[DraftNote]
     changes: list[DraftNote]
     talk_about: list[DraftNote]
+    portrait: list[DraftPortrait]
+    traits: list[DraftTrait]
 
 
 def build_content(
-    stats: WeekStats, facts: list[ProfileFact], queries: list[str], titles: list[str]
+    stats: WeekStats, facts: list[ProfileFact], queries: list[str], titles: list[str], active_days: int
 ) -> tuple[KidProfileContent, ProfileSource]:
     """Profilul gata verificat și de unde vine: AI, sau RULES fără model ori fără nimic folosibil de la el."""
     rules = rules_content(stats, facts)
@@ -120,7 +151,7 @@ def build_content(
         json.dumps(data, ensure_ascii=False, indent=1),
         ProfileDraft,
         TIMEOUT_S,
-        lambda: ProfileDraft(summary="", interests=[], changes=[], talk_about=[]),
+        lambda: ProfileDraft(summary="", interests=[], changes=[], talk_about=[], portrait=[], traits=[]),
         max_tokens=_MAX_TOKENS,
     )
     if outcome.used_fallback:
@@ -142,8 +173,30 @@ def build_content(
         changes=changes,
         talk_about=talk_about or rules.talk_about,
         facts=facts,
+        portrait=_portrait(draft.portrait, known),
+        traits=_traits(draft.traits, known, active_days),
     )
     return content, ProfileSource.AI
+
+
+def _portrait(notes: list[DraftPortrait], known: set[str]) -> list[PortraitNote]:
+    """Câte o observație de fiecare fel, în ordinea din contract."""
+    kept: dict[PortraitKind, PortraitNote] = {}
+    for note in notes:
+        if note.kind not in kept and (clean := _clean([note], known)):
+            kept[note.kind] = PortraitNote(kind=note.kind, **clean[0].model_dump())
+    return [kept[kind] for kind in PortraitKind if kind in kept]
+
+
+def _traits(notes: list[DraftTrait], known: set[str], active_days: int) -> list[TraitNote]:
+    """Toate șase, mereu. Fără destule zile sau fără cifre în spate, nivelul rămâne „Nu știu încă”."""
+    kept: dict[Trait, TraitNote] = {}
+    for note in notes:
+        if note.trait in kept or active_days < MIN_TRAIT_DAYS or note.level not in range(1, 6):
+            continue
+        if clean := _clean([note], known):
+            kept[note.trait] = TraitNote(trait=note.trait, level=note.level, **clean[0].model_dump())
+    return [kept.get(trait, TraitNote(trait=trait)) for trait in Trait]
 
 
 def is_labelling(text: str) -> bool:

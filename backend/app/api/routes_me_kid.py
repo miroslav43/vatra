@@ -94,9 +94,10 @@ def post_events(
 def post_request(
     body: KidRequestCreate, access: KidAccess = Depends(kid_access), db: Session = Depends(get_db)
 ) -> KidRequestOut:
+    """Cel mult ~15 secunde: agentul răspunde pe loc la cazurile clare, restul rămân OPEN, la un tutore."""
     now = utcnow()
-    request = _run(db, lambda: asks.ask(db, access, body, now))
-    return asks.request_out(db, request, now)
+    asked = _run(db, lambda: asks.ask(db, access, body, now))
+    return asks.request_out(db, asked, now)
 
 
 @router.post("/me/kid/search", response_model=KidSearchResponse)

@@ -19,6 +19,7 @@ from app.db import get_db, utcnow
 from app.family.errors import FamilyError
 from app.kids import advice_store, profile_store
 from app.kids.access import KidAccess, guardian_access, kid_access
+from app.kids.agent import compare
 
 router = APIRouter(tags=["kids"])
 
@@ -54,6 +55,7 @@ def build_profile(
     """Îl face acum: 409 dacă nu sunt destule date, 429 mai des de o dată la 10 minute."""
     now = utcnow()
     row = _run(db, lambda: profile_store.request_profile(db, access.kid, access.settings, now))
+    compare.refresh(db, access.kid.id)
     return profile_store.profile_out(db, row, access.settings)
 
 
@@ -66,7 +68,7 @@ def answer_tier_advice(
 ) -> OkResponse:
     """Treapta se schimbă doar la `accept=true`; 409 dacă s-a răspuns deja."""
     now = utcnow()
-    _run(db, lambda: advice_store.answer_advice(db, access.kid.id, advice_id, body.accept, now))
+    _run(db, lambda: advice_store.answer_advice(db, access.kid.id, access.caller.id, advice_id, body.accept, now))
     return OkResponse()
 
 

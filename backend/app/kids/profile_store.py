@@ -1,7 +1,7 @@
-"""Profilul săptămânal: când se face, unde se salvează și cum ajunge la tutore și la copil.
+"""Profilul făcut de AI: când se face, unde se salvează și cum ajunge la tutore și la copil.
 
-Un rând pe copil și săptămână (`week_start` = luni, în fusul familiei); refacerea îl înlocuiește, dar
-păstrează răspunsul copilului. `generate` face un commit înainte de apelul modelului, ca să nu țină o
+Un rând pe copil și săptămână (`week_start` = luni, în fusul familiei). Se reface cel mult o dată pe zi, dacă au apărut
+date noi; refacerea îl înlocuiește, dar păstrează răspunsul copilului. Nu citește profilul scris de părinte. `generate` face un commit înainte de apelul modelului, ca să nu țină o
 conexiune la bază cât așteaptă; salvarea o încheie cel care a chemat.
 """
 
@@ -29,7 +29,14 @@ from app.family import errors
 from app.kids import danger, events, tier_advice
 from app.kids.access import KidAccess, family_zone, still_open
 from app.kids.profile_agent import build_content
-from app.kids.profile_facts import TOPIC_PREFIX, facts_out, recent_queries, recent_titles, week_stats
+from app.kids.profile_facts import (
+    TOPIC_PREFIX,
+    facts_out,
+    habit_facts,
+    recent_queries,
+    recent_titles,
+    week_stats,
+)
 from app.kids.recommendations import suggest
 
 log = logging.getLogger(__name__)
@@ -82,13 +89,14 @@ def generate(db: Session, kid: Member, settings: KidSettings, now: datetime) -> 
     stats = week_stats(db, kid.id, zone, now)
     if not stats.enough:
         raise errors.conflict(_NOT_ENOUGH)
-    facts = facts_out(stats)
+    habits, active_days = habit_facts(db, settings, zone, now)
+    facts = facts_out(stats) + habits
     queries = recent_queries(db, kid.id, now)
     titles = recent_titles(db, kid.id, now)
     monday = week_start(db, kid, now)
     last_event = db.scalar(select(func.max(KidEvent.seq)).where(KidEvent.kid_id == kid.id))
     db.commit()   # eliberează conexiunea cât lucrează modelul
-    content, source = build_content(stats, facts, queries, titles)
+    content, source = build_content(stats, facts, queries, titles, active_days)
     if not still_open(db, KidAccess(kid=kid, settings=settings, caller=kid)):
         raise errors.conflict(_CLOSED)
     if db.scalar(select(KidEvent.seq).where(KidEvent.seq == last_event)) is None:
@@ -175,6 +183,7 @@ def explanation(tier: int) -> list[str]:
     if tier <= 1:
         return [
             "Vatra ține minte ce filmulețe vezi.",
+            "Când ceri voie, răspunde un program sau un om mare.",
             "Le poate vedea și un om mare care are grijă de tine.",
             "Așa puteți vorbi despre ce îți place.",
         ]
@@ -183,7 +192,9 @@ def explanation(tier: int) -> list[str]:
             "Vatra ține minte, cel mult 30 de zile, ce video-uri vezi, ce cauți și ce site-uri deschizi "
             "în browserul conectat.",
             "Părintele care are grijă de zona ta poate vedea lista și poate șterge oricând istoricul.",
-            "O dată pe săptămână, Vatra face un rezumat: la ce teme te-ai uitat și cât timp.",
+            "Vatra face un rezumat, cel mult o dată pe zi: la ce teme te-ai uitat și cât timp.",
+            "Când ceri voie, răspunde uneori un program, după ce a scris părintele tău. Dacă mai ceri o dată, "
+            "întrebarea ajunge la el.",
             "Rezumatul e ca să aveți despre ce vorbi. Nu e o notă și nu e o pedeapsă.",
         ]
     sources = "din cifre și din căutări"
@@ -193,6 +204,7 @@ def explanation(tier: int) -> list[str]:
         "Vatra ține cel mult 30 de zile ce video-uri vezi, ce cauți și ce site-uri deschizi în browserul conectat. "
         "Părintele care are grijă de zona ta le poate vedea și le poate șterge.",
         f"Profilul îl face un program, {sources}, fără numele tău. Poate greși.",
-        "Vezi exact același profil ca părintele tău.",
+        "Vezi exact același profil ca părintele tău. Și el poate scrie câteva lucruri despre tine, ca programul să hotărască "
+        "mai bine ce să-ți aprobe. Pe acelea nu le vezi aici, dar îl poți întreba.",
         "Dacă ceva nu e așa, scrie mai jos. Răspunsul tău îl citește și părintele.",
     ]

@@ -3,7 +3,7 @@
 Doar tabele NOI (`create_all` nu adaugă coloane la cele existente); `app/db.py` importă modulul la final.
 Deciziile AI-ului pe o țintă stau tot în `kid_approvals`, cu `decided_by` gol; rândul ACTIVE din
 `kid_agent_actions` spune că decizia e a lui. Un rând UNDONE sau REPLACED spune că un părinte a hotărât altfel:
-AI-ul nu se mai atinge de ținta aceea.
+AI-ul nu se mai atinge de ținta aceea. Cine scrie aici: doar `kids/agent/ledger.py`.
 """
 
 from __future__ import annotations
@@ -11,12 +11,17 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Boolean, Index, Integer, String
+from sqlalchemy import Boolean, ForeignKey, Index, Integer, String
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import ENUM_LENGTH, ID_LENGTH, Base, _member_fk, utcnow
 from app.db_kids import TARGET_LENGTH, TITLE_LENGTH
+
+
+def _by() -> Any:
+    """Tutorele care a schimbat ceva: dacă pleacă din familie, rândul copilului rămâne."""
+    return mapped_column(String(ID_LENGTH), ForeignKey("members.id", ondelete="SET NULL"), nullable=True)
 
 
 class KidAgentSettings(Base):
@@ -31,7 +36,7 @@ class KidAgentSettings(Base):
     max_tier: Mapped[int] = mapped_column(Integer, default=1)     # până unde poate urca singur
     last_run_at: Mapped[datetime | None]                          # verificarea zilnică
     last_digest_at: Mapped[datetime | None]                       # cel mult o notificare pe zi
-    updated_by: Mapped[str | None] = _member_fk(nullable=True, index=False)
+    updated_by: Mapped[str | None] = _by()
     updated_at: Mapped[datetime] = mapped_column(default=utcnow)
 
 
@@ -42,7 +47,7 @@ class KidParentProfile(Base):
 
     kid_id: Mapped[str] = _member_fk(primary_key=True)
     content: Mapped[dict[str, Any]] = mapped_column(JSONB)
-    updated_by: Mapped[str | None] = _member_fk(nullable=True, index=False)
+    updated_by: Mapped[str | None] = _by()
     updated_at: Mapped[datetime] = mapped_column(default=utcnow)
 
 
@@ -66,16 +71,16 @@ class KidAgentAction(Base):
 
     id: Mapped[str] = mapped_column(String(ID_LENGTH), primary_key=True)
     kid_id: Mapped[str] = _member_fk(index=False)
-    kind: Mapped[str] = mapped_column(String(ENUM_LENGTH))                 # `AgentActionKind`
+    kind: Mapped[str] = mapped_column(String(ENUM_LENGTH))                 # `AgentActionKind` sau HANDS_OFF (ledger.py)
     target_kind: Mapped[str | None] = mapped_column(String(ENUM_LENGTH))   # gol la MINUTES și TIER
     target: Mapped[str | None] = mapped_column(String(TARGET_LENGTH))
     old: Mapped[dict[str, Any] | None] = mapped_column(JSONB)              # ex. {"minutes": 60}; None = nu era nimic
     new: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     reason: Mapped[str | None] = mapped_column(String(TITLE_LENGTH))       # pentru părinte; se golește după 30 de zile
-    state: Mapped[str] = mapped_column(String(ENUM_LENGTH))                # `AgentActionState`
+    state: Mapped[str] = mapped_column(String(ENUM_LENGTH))                # `AgentActionState` sau SUPERSEDED
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     closed_at: Mapped[datetime | None]
-    closed_by: Mapped[str | None] = _member_fk(nullable=True, index=False)
+    closed_by: Mapped[str | None] = _by()
     seen_at: Mapped[datetime | None]
 
 

@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.config_kids import kids_settings
 from app.contracts_kids import KidEventKind, KidTopic, ProfileFact
-from app.db_kids import KidEvent, YoutubeItem
+from app.db_kids import KidEvent, KidRequest, KidSettings, YoutubeItem
 
 WEEK = timedelta(days=7)
 LATE_FROM_HOUR = 22          # „târziu”: de la 22:00 …
@@ -25,6 +25,7 @@ MAX_QUERIES = 40             # câte căutări ajung, ca date, la model
 MAX_TITLES = 40
 MIN_WATCH_MINUTES = 20       # sub atât și sub MIN_EVENTS nu se face profil
 MIN_EVENTS = 5
+LIMIT_TOLERANCE = 5          # minute peste limită care nu se pun la socoteală
 
 TOPIC_PREFIX = "topic:"
 FACT_WATCH = "watch"
@@ -32,6 +33,11 @@ FACT_LATE = "late"
 FACT_SEARCHES = "searches"
 FACT_SITES = "sites"
 FACT_BLOCKED = "blocked"
+FACT_DAYS = "days"
+FACT_CHANNELS = "channels"
+FACT_LIMIT = "limit"
+FACT_ASKS = "asks"
+MIN_TRAIT_DAYS = 7           # zile cu activitate din ultimele 14; sub atât nicio trăsătură nu primește un nivel
 
 TOPIC_LABELS: dict[KidTopic, str] = {
     KidTopic.LEARNING: "Învățare",
@@ -163,6 +169,38 @@ def facts_out(stats: WeekStats) -> list[ProfileFact]:
         if not pair.empty:
             facts.append(ProfileFact(id=fact_id, text=f"{label}: {pair.now}, față de {pair.before}"))
     return facts
+
+
+def habit_facts(db: Session, settings: KidSettings, zone: ZoneInfo, now: datetime) -> tuple[list[ProfileFact], int]:
+    """Obiceiurile din ultimele două săptămâni, din care se pot citi trăsăturile, și în câte zile a fost activ."""
+    kid_id, since = settings.kid_id, now - 2 * WEEK
+    window = (KidEvent.kid_id == kid_id, KidEvent.at > since, KidEvent.at <= now)
+    day = func.date(func.timezone(zone.key, KidEvent.at))
+    active, channels, opened = db.execute(
+        select(
+            func.count(distinct(day)),
+            func.count(distinct(KidEvent.channel_id)),
+            func.count(distinct(KidEvent.video_id)),
+        ).where(*window)
+    ).one()
+    facts = [ProfileFact(id=FACT_DAYS, text=f"Zile cu activitate, din ultimele 14: {active}")]
+    if channels:
+        facts.append(
+            ProfileFact(id=FACT_CHANNELS, text=f"În ultimele 14 zile: {channels} canale și {opened} video-uri diferite")
+        )
+    days = daily_minutes(db, kid_id, zone, since, now)
+    if days:
+        spread = f"YouTube, pe zi: între {min(days.values())} și {minutes_ro(max(days.values()))}"
+        if settings.daily_minutes is not None:
+            over = sum(1 for minutes in days.values() if minutes > settings.daily_minutes + LIMIT_TOLERANCE)
+            spread += f"; limita e de {minutes_ro(settings.daily_minutes)}, depășită în {count_ro(over, 'o zi', 'zile')}"
+        facts.append(ProfileFact(id=FACT_LIMIT, text=spread))
+    asked = db.scalar(
+        select(func.count()).select_from(KidRequest).where(KidRequest.kid_id == kid_id, KidRequest.created_at > since)
+    )
+    if asked:
+        facts.append(ProfileFact(id=FACT_ASKS, text=f"A cerut voie, în ultimele 14 zile: {count_ro(asked, 'o dată', 'ori')}"))
+    return facts, active
 
 
 def _minutes_line(label: str, pair: Pair) -> str:

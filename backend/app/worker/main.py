@@ -53,7 +53,7 @@ def _tick() -> None:
 
 def run() -> None:
     from app.db import init_db  # după verificarea variabilelor de mediu
-    from app.worker import kids_job, kids_profile_job, onjn_job
+    from app.worker import kids_agent_job, kids_job, kids_profile_job, onjn_job
 
     init_db()
     signal.signal(signal.SIGTERM, _request_stop)
@@ -61,7 +61,8 @@ def run() -> None:
     log.info("worker.started tick_s=%.1f", TICK_SECONDS)
     onjn_job.start(_stop)  # lista ONJN, pe un fir separat (ONJN_SYNC_HOURS)
     kids_job.start(_stop)  # zona copilului: istoricul vechi, datele YouTube, codurile expirate
-    kids_profile_job.start(_stop)  # zona copilului: profilurile săptămânale (KIDS_PROFILE_HOURS)
+    kids_profile_job.start(_stop)  # zona copilului: profilurile (KIDS_PROFILE_HOURS)
+    kids_agent_job.start(_stop)  # zona copilului: agentul, din oră în oră (KIDS_AGENT)
 
     ticks = 0
     last_heartbeat = time.monotonic()

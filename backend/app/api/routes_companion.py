@@ -95,9 +95,10 @@ class _ActiveCall:
 class _Connection:
     """O conexiune WebSocket a unui membru; trimiterile sunt serializate."""
 
-    def __init__(self, websocket: WebSocket, member_id: str) -> None:
+    def __init__(self, websocket: WebSocket, member_id: str, token: str) -> None:
         self.ws = websocket
         self.member_id = member_id
+        self.token = token  # doar în memorie, ca tokenul să poată fi reverificat (revocare)
         self.conn_id = uuid.uuid4().hex[:12]
         self.alive = True
         self.listen_only = False
@@ -167,6 +168,34 @@ def _member_id_for(token: str) -> str | None:
         return member.id if member is not None else None
 
 
+# Un dispozitiv revocat (de ex. la coduri noi de invitație) nu rămâne conectat: tokenul se
+# reverifică la fiecare apel nou și periodic; nicio conexiune nu trăiește mai mult de 4 ore.
+REVALIDATE_EVERY_S = 60
+MAX_CONNECTION_S = 4 * 3600
+
+
+async def _token_still_valid(conn: _Connection) -> bool:
+    return await run_in_threadpool(_member_id_for, conn.token) == conn.member_id
+
+
+async def _watch(conn: _Connection) -> None:
+    started = time.monotonic()
+    while conn.alive:
+        await asyncio.sleep(REVALIDATE_EVERY_S)
+        expired = time.monotonic() - started > MAX_CONNECTION_S
+        try:
+            valid = not expired and await _token_still_valid(conn)
+        except Exception as exc:  # noqa: BLE001 - baza indisponibilă o clipă: nu tăiem apelul
+            logger.warning("call_ws.revalidate_failed conn=%s error=%s", conn.conn_id,
+                           type(exc).__name__)
+            continue
+        if not valid:
+            logger.info("call_ws.revoked member=%s conn=%s reason=%s", conn.member_id,
+                        conn.conn_id, "max_lifetime" if expired else "token")
+            await _close(conn, CLOSE_UNAUTHORIZED)  # bucla de citire se oprește și curăță
+            return
+
+
 # ------------------------------------------------------------- apelul (F1)
 
 
@@ -207,6 +236,10 @@ async def _pump(conn: _Connection, stt: SttSession, session: CallSession) -> Non
 
 
 async def _start_call(conn: _Connection, frame: WsCallStarted, scenario: str | None) -> bool:
+    if not await _token_still_valid(conn):
+        logger.info("call_ws.revoked member=%s conn=%s reason=token", conn.member_id, conn.conn_id)
+        await _close(conn, CLOSE_UNAUTHORIZED)
+        return False
     if conn.call is not None:
         await _end_call(conn, "restarted")
     fake = settings.stt_provider == "fake"
@@ -357,9 +390,10 @@ async def companion_call(websocket: WebSocket) -> None:
         logger.info("call_ws.rejected reason=unauthorized")
         await websocket.close(code=CLOSE_UNAUTHORIZED)
         return
-    conn = _Connection(websocket, member_id)
+    conn = _Connection(websocket, member_id, token or "")
     logger.info("call_ws.connected member=%s conn=%s connections=%d", member_id, conn.conn_id,
                 registry.add(conn))
+    watchdog = asyncio.create_task(_watch(conn), name=f"ws-watch-{conn.conn_id}")
     try:
         await _receive_loop(conn)
     except Exception as exc:  # noqa: BLE001 - granița conexiunii: curățăm oricum
@@ -367,6 +401,7 @@ async def companion_call(websocket: WebSocket) -> None:
                      type(exc).__name__)
     finally:
         conn.alive = False
+        watchdog.cancel()
         await _end_call(conn, "disconnect")
         remaining = registry.remove(conn)
         logger.info("call_ws.disconnected member=%s conn=%s listen_only=%s ignored_frames=%d "

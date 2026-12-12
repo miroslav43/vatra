@@ -188,6 +188,7 @@ class CallSession:
         self._started = time.monotonic()
         self._wake = asyncio.Event()
         self._pending_since: float | None = None  # sosirea celui mai vechi segment neanalizat
+        self._rules_upto = 0  # câte segmente au trecut deja prin regulile deterministe
         self._context_at: float | None = None
         self._worker: asyncio.Task[None] | None = None
         self._closed = False
@@ -278,10 +279,17 @@ class CallSession:
     async def _analyze(self, trigger_at: float) -> None:
         started = time.monotonic()
         budget = _Budget.from_now()
-        segments = memory.last_segments(self.key, WINDOW)
-        if not segments:
+        entry = memory.get(self.key)
+        all_segments = list(entry.segments) if entry else []
+        if not all_segments:
             return
+        segments = all_segments[-WINDOW:]
         analyzed = window_text(segments)
+        # Prag minim: regulile deterministe trec peste FIECARE segment sosit de la ultima analiză
+        # (cu puțin context), nu doar peste fereastra modelului: o rafală de replici nu le ocolește.
+        span = all_segments[max(0, self._rules_upto - WINDOW + 1):]
+        self._rules_upto = len(all_segments)
+        span_hints = filter_findings(rules.detect_segments(span), window_text(span))
         specialists, triage_mode = await self._specialists(analyzed, budget)
         triage_ms = _ms(started)
         hints = rules.detect_segments(segments)  # prag minim + tipare pentru Verificator
@@ -294,9 +302,10 @@ class CallSession:
         )
         specialists_ms = _ms(started) - triage_ms
         # întâi dovezile (o constatare fără citat exact se aruncă), apoi unirea pe tipar
-        window_findings = merge_by_pattern(filter_findings(
-            [*found, *hints, *findings_from_report(report, analyzed, None)], analyzed
-        ))
+        window_findings = merge_by_pattern([
+            *filter_findings([*found, *hints, *findings_from_report(report, analyzed, None)], analyzed),
+            *span_hints,
+        ])
         self._remember(window_findings)
         self._state = replace(
             self._state,

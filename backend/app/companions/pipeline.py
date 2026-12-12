@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import logging
 import time
 from dataclasses import dataclass
@@ -48,10 +49,24 @@ class _Budget:
         return max(0.0, min(agent_max, self.deadline - time.monotonic() - reserve))
 
 
-def make_check_id(subject_id: str, text: str) -> str:
-    """Același text (spațiile normalizate) de la același om dă același check_id."""
-    digest = hashlib.sha256((subject_id + normalize_spaces(text)).encode("utf-8")).hexdigest()
+def make_check_id(subject_id: str, text: str, sender: str | None = None) -> str:
+    """Același text (spațiile normalizate), de la același expeditor, verificat de același om,
+    dă același check_id. Câmpurile sunt codate fără ambiguitate (listă JSON)."""
+    key = json.dumps([subject_id, sender or "", normalize_spaces(text)], ensure_ascii=False)
+    digest = hashlib.sha256(key.encode("utf-8")).hexdigest()
     return "chk_" + digest[:24]
+
+
+def _merge_by_pattern(findings: list[Finding]) -> list[Finding]:
+    """Regulile deterministe sunt un prag minim: modelul poate adăuga constatări, dar nu le
+    poate șterge pe cele găsite de reguli. Pentru același tipar și aceeași direcție rămâne
+    constatarea cu încrederea cea mai mare."""
+    best: dict[tuple[Pattern, str], Finding] = {}
+    for finding in findings:
+        key = (finding.pattern, finding.direction)
+        if key not in best or finding.confidence > best[key].confidence:
+            best[key] = finding
+    return list(best.values())
 
 
 def _validated(subject_id: str, text: str, sender: str | None) -> tuple[str, str | None]:
@@ -126,8 +141,8 @@ async def check_message(subject_id: str, text: str, sender: str | None = None) -
     """
     started = time.monotonic()
     text, sender = _validated(subject_id, text, sender)
-    check_id = make_check_id(subject_id, text)
-    cached = memory.get(check_id)
+    check_id = make_check_id(subject_id, text, sender)
+    cached = memory.peek(check_id)
     if cached is not None and isinstance(cached.response, CheckResponse):
         return cached.response
 
@@ -145,7 +160,10 @@ async def check_message(subject_id: str, text: str, sender: str | None = None) -
     analyzed = f"{sender}\n{text}" if sender else text
     findings = [
         f.model_copy(update={"source_event_ids": [check_id]})
-        for f in filter_findings([*found, *findings_from_report(report, text, sender)], analyzed)
+        for f in filter_findings(
+            _merge_by_pattern([*found, *hints, *findings_from_report(report, text, sender)]),
+            analyzed,
+        )
     ]
     response = await _decide(check_id, findings, report, budget)
 

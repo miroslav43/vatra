@@ -233,8 +233,17 @@ def normalize_number(raw: str) -> str:
     return "+" + digits
 
 
+_CONTROL_CHARS = re.compile(r"[\x00-\x20\x7f]")
+
+
+def _clean_url(url: str) -> str:
+    """Ca un browser: „\\” devine „/”, iar caracterele de control și spațiile dispar."""
+    return _CONTROL_CHARS.sub("", url.replace("\\", "/"))
+
+
 def link_host(url: str) -> str:
-    candidate = url if "://" in url else "http://" + url
+    cleaned = _clean_url(url)
+    candidate = cleaned if "://" in cleaned else "http://" + cleaned
     try:
         host = (urlsplit(candidate).hostname or "").lower()
     except ValueError:
@@ -259,6 +268,11 @@ def assess_link(url: str) -> LinkAssessment:
     host = link_host(url)
     if not host:
         return LinkAssessment("", "medium", ("adresă neclară",))
+    cleaned = _clean_url(url)
+    netloc = urlsplit(cleaned if "://" in cleaned else "http://" + cleaned).netloc
+    if "@" in netloc or "\\" in url:
+        # user@host sau „\\”: adresa arată un site și deschide altul; nu contează lista oficială
+        return LinkAssessment(host, "high", ("adresă care ascunde site-ul real",))
     registered = _registered(host)
     if registered in _OFFICIAL or host in _OFFICIAL:
         return LinkAssessment(host, "none", ("domeniu oficial cunoscut",))

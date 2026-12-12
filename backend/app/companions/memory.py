@@ -56,6 +56,12 @@ def get(key: str) -> MemoryEntry | None:
     return _put(key, replace(entry, touched_at=now))
 
 
+def peek(key: str) -> MemoryEntry | None:
+    """Intrarea vie pentru cheie, fără să-i prelungească viața (pentru cache-ul de verdicte)."""
+    _purge(_now())
+    return _store.get(key)
+
+
 def append_segment(key: str, speaker: str, text: str) -> MemoryEntry:
     now = _now()
     _purge(now)

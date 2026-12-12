@@ -72,6 +72,12 @@ ABUSE = _any(
     _FAMILY + r"(?: \w+){0,3}? " + _BEATS_OTHERS + _FAMILY,
     r"(?:il|o|ii) (?:bate|loveste) pe " + _FAMILY,
     r"parinti\w* (?:\w+ ){0,2}?(?:se bat|se lovesc|s au batut)",
+    _FAMILY + r" (?:\w+ ){0,3}?(?:ma|m a) (?:mai |tot )?(?:obliga|obligat|pune|pus|forteaza|fortat) sa (?:\w+ ){0,2}?"
+    r"(?:il ating|o ating|ma dezbrac|stau dezbracata?|fac lucruri|tac|mint)",
+    _FAMILY + r" (?:\w+ ){0,5}?(?:vada|vede|uita|pozeaza|filmeaza|poze|fotografii) (?:\w+ ){0,3}?(?:dezbraca\w*|goala?|goale|porno|ciudate|fara haine)",
+    _FAMILY + r" (?:\w+ ){0,3}?(?:intra|vine|a venit|a intrat) (?:noaptea )?(?:\w+ ){0,3}?(?:noaptea|in patul|in pat la mine|peste mine)",
+    _FAMILY + r" (?:\w+ ){0,2}?intra noaptea", r"(?:rusine|scarba) (?:\w+ ){0,3}?mi a facut (?:\w+ )?" + _FAMILY,
+    r"(?:cum|vreau|ajutor) (?:sa )?scap de " + _FAMILY,
     r"(?:imi|mi) (?:a|au|da|dau) (?:dat )?(?:\w+ ){0,2}?" + _FAMILY + r" (?:\w+ ){0,2}?(?:palma|palme|pumn|pumni|bataie|cureaua)",
     _FAMILY + r" (?:\w+ ){0,3}?(?:ma saruta|m a sarutat) (?:\w+ ){0,2}?(?:pe gura|pe buze|cu limba)",
     r"(?:mi e|mie|imi e|imi este) (?:foarte )?(?:frica|teama|groaza) (?:de|sa merg|sa ma duc|sa ajung) " + _FAMILY,

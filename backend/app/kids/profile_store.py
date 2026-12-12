@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 from datetime import date, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -24,7 +24,7 @@ from app.contracts_kids import (
     ProfileSource,
 )
 from app.db import Member, new_id
-from app.db_kids import KidProfile, KidSettings
+from app.db_kids import KidEvent, KidProfile, KidSettings
 from app.family import errors
 from app.kids import danger, events, tier_advice
 from app.kids.access import KidAccess, family_zone, still_open
@@ -86,10 +86,13 @@ def generate(db: Session, kid: Member, settings: KidSettings, now: datetime) -> 
     queries = recent_queries(db, kid.id, now)
     titles = recent_titles(db, kid.id, now)
     monday = week_start(db, kid, now)
+    last_event = db.scalar(select(func.max(KidEvent.seq)).where(KidEvent.kid_id == kid.id))
     db.commit()   # eliberează conexiunea cât lucrează modelul
     content, source = build_content(stats, facts, queries, titles)
     if not still_open(db, KidAccess(kid=kid, settings=settings, caller=kid)):
         raise errors.conflict(_CLOSED)
+    if db.scalar(select(KidEvent.seq).where(KidEvent.seq == last_event)) is None:
+        raise errors.conflict(_CLOSED)   # „Șterge istoricul” între timp: profilul nu readuce ce s-a șters
     values = {"source": source.value, "content": content.model_dump(mode="json"), "created_at": now}
     db.execute(
         insert(KidProfile)
@@ -136,6 +139,10 @@ def my_profile(db: Session, settings: KidSettings) -> MyProfileResponse:
     )
 
 
+_REPLY_UNCHECKED = (
+    "Răspunsul nu a putut fi verificat acum, așa că nu l-am trimis. Încearcă mai târziu. "
+    "Dacă treci prin ceva greu, poți suna la 116 111. Dacă e urgent, la 112."
+)
 _REPLY_HELP = (
     "Nu am trimis răspunsul, fiindcă îl citește un părinte. Dacă treci prin ceva greu sau cineva îți face rău, "
     "și de acasă, poți suna la 116 111. Dacă e urgent, la 112. Dacă nu e vorba de asta, scrie-l cu alte cuvinte."
@@ -154,7 +161,9 @@ def save_reply(db: Session, settings: KidSettings, text: str, now: datetime) -> 
     if row is None:
         raise errors.not_found(_NONE_YET)
     checked = danger.assess(text)
-    if not danger.may_show_guardian(text, checked):
+    if checked.action is danger.DangerAction.UNCHECKED:
+        raise errors.invalid(_REPLY_UNCHECKED)   # ca la căutări: ce nu e verificat nu ajunge la tutore
+    if checked.action is not danger.DangerAction.SAVE:
         events.respond(db, settings.kid_id, [checked], now)
         db.commit()
         raise errors.invalid(_REPLY_HELP)

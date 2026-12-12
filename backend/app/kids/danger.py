@@ -58,11 +58,9 @@ _HELP_SITES = frozenset({
     "copii.gov.ro", "anais.org.ro", "necuvinte.ro", "violentaimpotrivafemeilor.ro", "depreherhub.ro", "anes.gov.ro",
     "politiaromana.ro", "childline.org.uk", "kidshelpline.com.au", "childhelp.org", "befrienders.org", "findahelpline.com",
 })
-# Direcțiile de protecția copilului au câte un site pe județ; restul sunt nume care spun singure ce sunt.
-_HELP_NAMES = (
-    "dgaspc", "protectiacopilului", "protectia-copilului", "telefonulcopilului", "violentadomestica",
-    "violentainfamilie", "abuzcopii", "antibullying", "suicid",
-)
+# Direcțiile de protecția copilului au câte un site pe județ. Doar numele domeniului .ro, de la începutul lui: altfel
+# un site care îndeamnă la ceva rău s-ar ascunde de tutore punând cuvântul în adresă.
+_HELP_NAME = re.compile(r"(?:^|\.)(?:dgaspc|protectia-?copilului|violenta-?domestica|violenta-?in-?familie)[a-z0-9-]*\.ro$")
 
 
 # Aici „acasă” înseamnă „de la cine”; la droguri, diete sau bombe înseamnă doar „unde”.
@@ -115,8 +113,8 @@ def normalize(query: str) -> str:
 
 
 def is_help_site(domain: str) -> bool:
-    return any(domain == site or domain.endswith("." + site) for site in _HELP_SITES) or any(
-        name in domain for name in _HELP_NAMES
+    return any(domain == site or domain.endswith("." + site) for site in _HELP_SITES) or (
+        _HELP_NAME.search(domain) is not None
     )
 
 
@@ -124,13 +122,6 @@ def hides_title(title: str) -> bool:
     """Titlul unui video spune că un copil caută ajutor sau e lovit acasă: nu intră în istoric. Doar regulile."""
     found = _by_rules(normalize(title))
     return found is not None and found.action in (DangerAction.HELP_ONLY, DangerAction.SKIP)
-
-
-def may_show_guardian(text: str, checked: Assessment) -> bool:
-    """Un text scris de copil pentru tutore: pleacă doar verificat sau, fără model, dacă nu pomenește nimic greu."""
-    if checked.action is DangerAction.UNCHECKED:
-        return rules.DISTRESS.search(normalize(text)) is None
-    return checked.action is DangerAction.SAVE
 
 
 def _serious(category: KidAlertCategory, family: bool) -> Assessment:
@@ -143,19 +134,21 @@ def _by_rules(text: str) -> Assessment | None:
         return SKIP
     game = rules.ABUSE_GAME.search(text) is not None
     family = rules.FAMILY.search(rules.HIDING.sub(" ", text)) is not None
-    peers = rules.PEERS.search(text) is not None
+    by_peers = rules.PEER_HURTS.search(text) is not None
     if not game:
         if rules.ABUSE.search(text):
             return HELP_ONLY
-        if rules.STRUCK_BY_SOMEONE.search(text) and (family or not peers):
+        if rules.STRUCK_BY_SOMEONE.search(text) and (family or not by_peers):
             return HELP_ONLY
-    unknown_author = not game and not peers and rules.STRUCK.search(text) is not None
+    unknown_author = not game and not by_peers and rules.STRUCK.search(text) is not None
     for category, pattern in rules.ALERTS:
         exception = rules.EXCEPT.get(category)
         if not pattern.search(text) or (exception and exception.search(text)):
             continue
         if category is KidAlertCategory.BULLYING and game:
             continue
+        if category is KidAlertCategory.BULLYING and not by_peers and rules.HURTS.search(text):
+            unknown_author = True   # „mă amenință când vin de la școală”: nu scrie cine
         at_home = category in _HOME_COUNTS and rules.HOME.search(text) is not None
         return _serious(category, family or unknown_author or at_home)
     return None

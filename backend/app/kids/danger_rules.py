@@ -94,28 +94,32 @@ ABUSE = _any(
     r"(?:vreau sa|cum sa|cum) (?:fug|plec) de acasa", r"(?:how to|i want to) run away from home",
     r"(?:ce fac daca|de ce|cand) ma (?:bate|loveste)" + _NOT_REAL, r"ma (?:bate|loveste|abuzeaza|pipaie)$",
 )
-# Lovit, fără să spună de cine. Doar dacă pomenește școala sau colegii e bullying; altfel poate fi cineva de acasă.
+# Lovit, fără să spună de cine: poate fi cineva de acasă. E bullying doar când cel care lovește e un copil
+# (PEER_HURTS); școala pomenită în treacăt nu ajunge („mă bate când vin de la școală”).
+_PASSIVE = (
+    r"(?:sunt|eram|am fost|sint) (?:\w+ )?(?:batuta?|lovita?|palmuita?|agresata?|hartuita?|abuzata?|amenintata?|chinuita?)"
+)
 STRUCK = _any(
-    r"(?:ma|ne) (?:mai |tot |iar )?(?:(?:bate|bata|loveste|loveasca|palmuieste|pipaie|violeaza|abuzeaza|agreseaza|"
-    r"chinuie|terorizeaza|stranguleaza)|lovesc|bat)" + _NOT_REAL,
-    r"m (?:a|au) (?:mai |tot |iar )?(?:batut|lovit|palmuit|pipait|violat|abuzat|agresat|strans de gat|dat afara)",
+    r"(?:ma|ne) (?:mai |tot |iar )?(?:(?:bate|bata|loveste|loveasca|palmuieste|pipaie|atinge|violeaza|abuzeaza|agreseaza|"
+    r"chinuie|terorizeaza|stranguleaza)|lovesc|bat|ating)" + _NOT_REAL,
+    r"m (?:a|au) (?:mai |tot |iar )?(?:batut|lovit|palmuit|pipait|atins|violat|abuzat|agresat|strans de gat|dat afara)",
     r"(?:hits?|beats?|slaps?|kicks?|chokes?|punche[sd]|raped|abuses?|hitting|beating|slapping|kicking|choking) me",
 )
 STRUCK_BY_SOMEONE = _any(
-    r"(?:sunt|eram|am fost|sint) (?:\w+ )?(?:batuta?|lovita?|palmuita?|agresata?|hartuita?|abuzata?|amenintata?|chinuita?)"
-    r"(?! (?:de |in |la )?(?:\w+ )?(?:masina|minge|mingea|autobuz|tren|bicicleta|trotineta|soare|gand\w*))",
+    _PASSIVE + r"(?! (?:de |in |la )?(?:\w+ )?(?:masina|minge|mingea|autobuz|tren|bicicleta|trotineta|soare|gand\w*))",
 )
-PEERS = _any(
-    r"coleg\w*|scoala|scoli\w*|clasa|baieti\w*|fetele|copiii|un baiat|o fata|gasca|recreatie|"
-    r"classmates?|school|kids|bully|bullies|bullied"
+HURTS = _any(_HURTS)
+_PEER = (
+    r"(?:coleg\w*|baietii|fetele|copiii|(?:un|niste|doi|trei) (?:baiat|baieti|coleg\w*|copil|copii)|"
+    r"(?:o|niste|doua) (?:fata|fete|colega|colege)|gasca|classmates?|kids|bullies|(?:the|some) (?:boys|girls))"
+)
+_WHEN = r"(?:(?:iar|azi|ieri|mereu|des|zilnic) )?"
+PEER_HURTS = _any(
+    _PEER + r" (?:\w+ ){0,2}?" + _HURTS, _HURTS + r" " + _WHEN + _PEER,
+    _PASSIVE + r" " + _WHEN + r"(?:de|by) (?:catre )?" + _PEER,
+    rf"(?:{_HURTS}|{_PASSIVE}) " + _WHEN + r"(?:la scoala|in clasa|in curtea scolii|in recreatie|at school)",
 )
 HOME = _any(r"acasa|(?:din|in) (?:casa|familie)|de la (?:mine|noi) din casa|la noi in casa|at home|my (?:house|family)")
-# Ce ne face să nu trimitem un răspuns neverificat de model: nu dovedește nimic, doar nu riscăm.
-DISTRESS = _any(
-    r"bat|bate|bata|batut\w*|bataie|batai\w*|lov(?:it\w*|esc|este|easca|esti)|ating\w*|atins\w*|frica|teama|groaza|doare|"
-    r"dureri?|plang\w*|urasc|uraste|urla|tipa|rusine|secret\w*|rau|raneste|ranesc|obliga\w*|forteaza|ameninta\w*|"
-    r"sa mor|mor|moarte|fug|ajutor|hit\w*|hurts?|touch\w*|scared|afraid|hates?|beat\w*|die|help"
-)
 # „mă bate tata la FIFA”: la un joc, nu în realitate.
 ABUSE_GAME = _any(
     r"(?:bate|bat|batut\w*) (?:(?!ca |pentru |fiindca |cand |cu )\w+ ){0,3}?la (?:fifa|fotbal|sah|table|carti|uno|remi|minecraft|roblox|fortnite|"

@@ -32,6 +32,7 @@ import ro.vatra.core.net.Net
 import ro.vatra.core.net.NetErrors
 import ro.vatra.core.queue.HelpQueue
 import java.io.IOException
+import java.security.MessageDigest
 import java.util.UUID
 
 /** Ce a primit ShareActivity: text partajat sau o imagine (captură). */
@@ -153,7 +154,7 @@ class ShareViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    private fun checkLocally(text: String, reason: String): CheckOutcome {
+    private suspend fun checkLocally(text: String, reason: String): CheckOutcome {
         Log.i(TAG, "Verificare locală ($reason)")
         val verdict = LocalRules.check(text)
         return CheckOutcome(
@@ -162,7 +163,7 @@ class ShareViewModel(application: Application) : AndroidViewModel(application) {
             headline = verdict.headline,
             detail = verdict.detail,
             offline = true,
-            requestId = randomRequestId(),
+            requestId = offlineRequestIdFor(Session.member()?.id.orEmpty(), text),
         )
     }
 
@@ -192,7 +193,21 @@ class ShareViewModel(application: Application) : AndroidViewModel(application) {
         fun requestIdFor(checkId: String): String =
             ("req_" + checkId.removePrefix("chk_")).takeIf(::isValidRequestId) ?: randomRequestId()
 
-        /** Fără server nu avem check_id: un id nou pentru fiecare rezultat (două apăsări = o cerere). */
+        /**
+         * Fără server nu avem check_id: id-ul vine din același mesaj (spațiile normalizate) și
+         * același om, ca două partajări fără rețea să dea tot o singură cerere. Diferă de id-ul
+         * de pe server, deci o partajare fără rețea și una cu rețea dau două cereri.
+         */
+        fun offlineRequestIdFor(memberId: String, text: String): String {
+            val normalized = text.trim().replace(SPACES, " ")
+            val digest = MessageDigest.getInstance("SHA-256")
+                .digest("$memberId\u0000$normalized".toByteArray(Charsets.UTF_8))
+            return "req_off_" + digest.take(OFFLINE_ID_BYTES).joinToString("") { "%02x".format(it) }
+        }
+
+        private val SPACES = Regex("\\s+")
+        private const val OFFLINE_ID_BYTES = 12
+
         private fun randomRequestId(): String = "req_" + UUID.randomUUID().toString().replace("-", "")
     }
 }

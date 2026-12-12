@@ -17,6 +17,7 @@ import ro.vatra.app.Routes
 import ro.vatra.core.model.ConsentOut
 import ro.vatra.core.model.ConsentUpdate
 import ro.vatra.core.net.Net
+import ro.vatra.ui.minor.rememberKidZone
 import ro.vatra.ui.theme.InfoCard
 import ro.vatra.ui.theme.LoadingBlock
 import ro.vatra.ui.theme.MessageBox
@@ -41,6 +42,7 @@ fun ConsentsScreen(nav: NavController) {
     var error by remember { mutableStateOf<String?>(null) }
     var busyId by remember { mutableStateOf<String?>(null) }
     var confirmStop by remember { mutableStateOf<ConsentOut?>(null) }
+    val kidZone = rememberKidZone()  // doar pe telefonul unui copil cu zona pornită
 
     LaunchedEffect(Unit) {
         when (val result = uiCall(TAG, "consimțămintele") { Net.api().consents() }) {
@@ -65,9 +67,15 @@ fun ConsentsScreen(nav: NavController) {
 
     VatraScreen(title = "Ce se trimite despre mine", onBack = { nav.popBackStack() }) {
         Text(
-            "Tu alegi ce semnale pleacă despre tine. Conținutul nu pleacă niciodată.",
+            "Tu alegi ce semnale pleacă despre tine. " +
+                if (kidZone == null) "Conținutul nu pleacă niciodată." else "Semnalele nu au niciodată conținut.",
             style = MaterialTheme.typography.bodyLarge,
         )
+        if (kidZone != null) {
+            MessageBox(
+                "Separat de semnale, tutorele tău a pornit zona copilului. Ce vede el scrie în „Ce știe Vatra despre mine”.",
+            )
+        }
         Text(
             "„Ajutor acum” ajunge mereu la toți oamenii tăi de sprijin.",
             style = MaterialTheme.typography.bodyMedium,

@@ -31,7 +31,10 @@ import ro.vatra.ui.family.HelpersScreen
 import ro.vatra.ui.helper.HelperInboxScreen
 import ro.vatra.ui.helper.RequestScreen
 import ro.vatra.ui.journal.JournalScreen
+import ro.vatra.ui.kids.KidScreen
+import ro.vatra.ui.kids.KidsScreen
 import ro.vatra.ui.minor.BlockScreen
+import ro.vatra.ui.minor.KidAboutScreen
 import ro.vatra.ui.minor.MinorHomeScreen
 import ro.vatra.ui.plans.PlansScreen
 
@@ -57,12 +60,19 @@ object Routes {
     const val plans = "plans"
     const val familyDns = "familyDns"
     const val availability = "availability"
+    const val kids = "kids"
+    const val kid = "kid/{kidId}"
+    const val kidAbout = "kidAbout"
 
     const val ARG_INCIDENT_ID = "incidentId"
     const val ARG_DOMAIN = "domain"
     const val ARG_CATEGORY = "category"
+    const val ARG_KID_ID = "kidId"
 
     fun request(incidentId: String): String = "request/${Uri.encode(incidentId)}"
+
+    /** Un copil din „Copiii mei” (doar pentru tutorii lui; verificarea o face serverul). */
+    fun kid(kidId: String): String = "kid/${Uri.encode(kidId)}"
 
     /** @param category valoarea din JSON a categoriei (Category.wire), ex. "gambling". */
     fun block(domain: String, category: String): String = "block/${Uri.encode(domain)}/${Uri.encode(category)}"
@@ -120,6 +130,14 @@ fun VatraNavHost(nav: NavHostController, startDestination: String, modifier: Mod
         composable(Routes.plans) { PlansScreen(nav) }
         composable(Routes.familyDns) { FamilyDnsScreen(nav) }
         composable(Routes.availability) { AvailabilityScreen(nav) }
+        composable(Routes.kids) { KidsScreen(nav) }
+        composable(
+            Routes.kid,
+            arguments = listOf(navArgument(Routes.ARG_KID_ID) { type = NavType.StringType }),
+        ) { entry ->
+            KidScreen(nav, entry.arguments?.getString(Routes.ARG_KID_ID).orEmpty())
+        }
+        composable(Routes.kidAbout) { KidAboutScreen(nav) }
     }
 }
 

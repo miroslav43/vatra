@@ -90,8 +90,8 @@ private suspend fun <T> planCall(what: String, block: suspend () -> T): UiResult
 }
 
 /** Retrofit păstrează deja corpul erorii în memorie, deci citirea nu mai merge în rețea. */
-private fun serverDetail(error: HttpException): String? {
-    if (error.code() !in READABLE_CODES) return null
+internal fun serverDetail(error: HttpException, codes: Set<Int> = READABLE_CODES): String? {
+    if (error.code() !in codes) return null
     val body = try {
         error.response()?.errorBody()?.string()
     } catch (e: java.io.IOException) {

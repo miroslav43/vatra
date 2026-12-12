@@ -21,6 +21,7 @@ import ro.vatra.core.model.InboxItem
 import ro.vatra.core.model.SignalType
 import ro.vatra.core.net.Net
 import ro.vatra.core.push.InboxEvents
+import ro.vatra.ui.kids.KidsHomeButton
 import ro.vatra.ui.plans.PlansHomeCard
 import ro.vatra.ui.theme.LoadingBlock
 import ro.vatra.ui.theme.MessageBox
@@ -82,6 +83,7 @@ fun HelperInboxScreen(nav: NavController) {
             // agentul Legătură: doar pentru omul de pe acest telefon; după cereri, ca ele să rămână primele
             ConnectionSuggestion()
         }
+        KidsHomeButton(nav)  // doar pentru adulți
         PlansHomeCard(nav)
         SmallLink("Familia mea", onClick = { nav.navigate(Routes.family) })
         SmallLink("Planurile noastre", onClick = { nav.navigate(Routes.plans) })

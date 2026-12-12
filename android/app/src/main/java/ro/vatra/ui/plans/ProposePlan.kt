@@ -144,7 +144,7 @@ private fun KindChoice(kinds: List<PlanKind>, partnerName: String, selected: Pla
 
 /** Un rând de ales (radio), mare și ușor de atins; tot rândul se apasă. */
 @Composable
-private fun ChoiceRow(selected: Boolean, title: String, detail: String, onClick: () -> Unit) {
+internal fun ChoiceRow(selected: Boolean, title: String, detail: String, onClick: () -> Unit) {
     Surface(
         color = if (selected) VatraColors.CalmContainer else VatraColors.PaperMuted,
         shape = MaterialTheme.shapes.medium,

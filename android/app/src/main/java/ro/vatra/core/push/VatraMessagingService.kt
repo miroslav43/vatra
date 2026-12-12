@@ -11,10 +11,11 @@ import ro.vatra.core.model.SignalType
  *
  * - token nou → `POST /devices/push-token`, doar dacă există sesiune;
  * - mesaj primit (aplicația în prim-plan sau mesaj doar cu date) → notificarea generică pe canalul
- *   HELP și reîmprospătarea imediată a inbox-ului (InboxEvents).
+ *   HELP sau KIDS și reîmprospătarea imediată a inbox-ului și a lui „Copiii mei” (InboxEvents).
  *
  * Când aplicația e în fundal și mesajul are `notification`, îl afișează sistemul pe canalul implicit
- * (help); atingerea deschide MainActivity cu extra-ul `kind`, pe care MainActivity îl duce la inbox.
+ * (help) sau pe cel cerut de server; atingerea deschide MainActivity cu extra-ul `kind`, pe care MainActivity
+ * îl duce la inbox, iar pentru zona copilului (KidPush) la „Copiii mei”.
  */
 class VatraMessagingService : FirebaseMessagingService() {
 
@@ -25,7 +26,7 @@ class VatraMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         val kind = message.data[KEY_KIND]
-        val known = SignalType.entries.any { it.wire == kind }
+        val known = KidPush.isKid(kind) || SignalType.entries.any { it.wire == kind }
         Log.i(TAG, "Mesaj FCM primit, kind=${if (known) kind else "necunoscut"}")
         InboxEvents.requestRefresh()
         HelpNotifications.show(applicationContext, kind)

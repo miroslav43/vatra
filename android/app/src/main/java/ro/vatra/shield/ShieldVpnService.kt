@@ -34,6 +34,7 @@ import ro.vatra.core.model.Category
  *
  * Fiecare interogare: BLOCK după liste → NXDOMAIN + contor zilnic + notificare; altfel trimisă mai departe
  * (DnsTunnel). Domeniile nu se loghează și nu se păstrează; rămâne doar contorul de azi (ShieldStats).
+ * Excepția declarată: în zona copilului, după ce el citește informarea, tutorele vede ce s-a blocat (BlockedReports).
  *
  * Prim-planul: startForeground(systemExempted) DOAR după establish(), în try/catch; dacă sistemul refuză,
  * rămâne notificarea permanentă simplă (INTERFACES-android.md §4).
@@ -158,6 +159,7 @@ class ShieldVpnService : VpnService() {
             }
         }
         if (!isNew) return
+        BlockedReports.onBlocked(applicationContext, domain)  // doar în zona copilului, după informare
         try {
             ShieldStats.recordBlock(applicationContext)
         } catch (e: SQLException) {

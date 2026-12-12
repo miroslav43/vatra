@@ -25,6 +25,7 @@ import ro.vatra.core.model.CheckResponse
 import ro.vatra.core.model.CheckSource
 import ro.vatra.core.model.DeliveryStatus
 import ro.vatra.core.model.HelpKind
+import ro.vatra.core.model.KidOut
 import ro.vatra.core.model.Pattern
 import ro.vatra.core.model.Risk
 import ro.vatra.core.model.Situation
@@ -62,6 +63,9 @@ sealed interface ShareUiState {
     data object Working : ShareUiState
     data object NoSession : ShareUiState
     data class Failed(val message: String) : ShareUiState
+
+    /** Un link YouTube partajat de un tutore; [askFirst]: linkul pleacă la server doar după o apăsare. */
+    data class ForKids(val link: String, val kids: List<KidOut>, val askFirst: Boolean) : ShareUiState
     data class Done(val outcome: CheckOutcome, val helperName: String?, val help: HelpState) : ShareUiState
 }
 
@@ -78,6 +82,7 @@ class ShareViewModel(application: Application) : AndroidViewModel(application) {
 
     private var started = false
     private var helpJob: Job? = null
+    private var shared: ShareInput? = null
 
     /** Textul verificat, doar pentru request_id-ul de la „Cere părerea” (nu pleacă nicăieri). */
     private var checkedText: String? = null
@@ -85,11 +90,24 @@ class ShareViewModel(application: Application) : AndroidViewModel(application) {
     fun start(input: ShareInput?) {
         if (started) return
         started = true
+        shared = input
         viewModelScope.launch {
-            val result = run(input)
-            _state.value = result
-            if (result is ShareUiState.Done) CheckEvents.onCheckShown(getApplication(), result.outcome.risk, result.outcome.origin)
+            val forKids = approvalFor(getApplication(), input)
+            if (forKids != null) _state.value = forKids else check(input)
         }
+    }
+
+    /** „Verifică mesajul” de pe ecranul „Aprobă pentru …”: aceeași verificare ca pentru orice mesaj. */
+    fun checkMessage() {
+        if (_state.value !is ShareUiState.ForKids) return
+        _state.value = ShareUiState.Working
+        viewModelScope.launch { check(shared) }
+    }
+
+    private suspend fun check(input: ShareInput?) {
+        val result = run(input)
+        _state.value = result
+        if (result is ShareUiState.Done) CheckEvents.onCheckShown(getApplication(), result.outcome.risk, result.outcome.origin)
     }
 
     /**

@@ -100,9 +100,9 @@ Pe serverul public (`cluj.solemtrix.ro`) seed-ul se rulează cu `--codes random`
 
 ```bash
 cd android
-./gradlew assembleDebug                                    # cu adb reverse spre backend-ul de pe laptop
-adb reverse tcp:8000 tcp:8000 && ./gradlew installDebug
-./gradlew assembleDebug -Pvatra.baseUrl=https://cluj.solemtrix.ro   # APK-ul de demo, spre VM
+./gradlew assemblePhoneDebug                               # telefonul, cu adb reverse spre backend-ul de pe laptop
+adb reverse tcp:8000 tcp:8000 && ./gradlew installPhoneDebug
+./gradlew assemblePhoneDebug assembleTvDebug -Pvatra.baseUrl=https://cluj.solemtrix.ro   # telefonul și televizorul, spre VM
 ```
 
 `app/google-services.json` (Firebase) nu e în repo: fără el aplicația merge, iar inbox-ul se reîmprospătează cât e deschis. Detaliile sunt în [`docs/plans/INTERFACES-android.md`](docs/plans/INTERFACES-android.md).

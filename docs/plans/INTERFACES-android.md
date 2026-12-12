@@ -6,17 +6,17 @@ Scheletul din `android/`: un singur modul Gradle, `app`, cu package-ul și `appl
 
 ```bash
 cd android
-./gradlew assembleDebug                      # APK: app/build/outputs/apk/debug/app-debug.apk
+./gradlew assemblePhoneDebug                      # APK: app/build/outputs/apk/phone/debug/app-phone-debug.apk
 adb reverse tcp:8000 tcp:8000                # telefonul vede backend-ul laptopului pe localhost:8000
-./gradlew installDebug                       # pe toate dispozitivele din `adb devices`
-adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk   # pe un singur telefon
+./gradlew installPhoneDebug                       # pe toate dispozitivele din `adb devices`
+adb -s <serial> install -r app/build/outputs/apk/phone/debug/app-phone-debug.apk   # pe un singur telefon
 ```
 
 - `local.properties` (în `.gitignore`) conține `sdk.dir=/cale/către/Android/sdk`. Android Studio îl creează singur; altfel îl scrieți de mână.
 - Versiunile: Gradle 8.14.3 (wrapper), AGP 8.13.0, Kotlin 2.2.21, KSP 2.2.21-2.0.4, compileSdk și targetSdk 36, minSdk 29, Java 17 pentru bytecode (Gradle rulează pe JDK 17+). Toate bibliotecile sunt în `android/gradle/libs.versions.toml`. Nu le urcați fără să verificați `minCompileSdk` și versiunea de AGP cerută.
 - **BASE_URL.** `BuildConfig.BASE_URL` este gazda backend-ului, **fără `/v1`**. Implicit este `http://localhost:8000`, pentru debug cu `adb reverse`. Se schimbă la build:
-  - `./gradlew assembleDebug -Pvatra.baseUrl=https://cluj.solemtrix.ro` (demo pe VM);
-  - `./gradlew assembleDebug -Pvatra.baseUrl=http://10.0.2.2:8000` (emulator, fără `adb reverse`);
+  - `./gradlew assemblePhoneDebug -Pvatra.baseUrl=https://cluj.solemtrix.ro` (demo pe VM);
+  - `./gradlew assemblePhoneDebug -Pvatra.baseUrl=http://10.0.2.2:8000` (emulator, fără `adb reverse`);
   - sau permanent, cu linia `vatra.baseUrl=…` în `~/.gradle/gradle.properties`.
   - Build-ul se oprește cu mesaj clar dacă adresa nu începe cu `http://` sau `https://` ori dacă se termină cu `/v1`.
 - **Cleartext.** Doar în debug și doar spre `localhost` și `10.0.2.2` (`src/debug/res/xml/network_security_config.xml`). Release acceptă doar HTTPS, deci un APK release se face mereu cu `-Pvatra.baseUrl=https://…`.

@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,19 +44,17 @@ fun ElderHomeScreen(nav: NavController) {
     val context = LocalContext.current
     var showProtection by rememberSaveable { mutableStateOf(false) }
     var protectionReady by remember { mutableStateOf(true) }
-    var listening by rememberSaveable { mutableStateOf(false) }
-    var listenMessage by remember { mutableStateOf<String?>(null) }
+    // Starea vine din serviciu: se oprește singur la sfârșitul apelului sau din notificare.
+    val listening by CallListenService.running.collectAsState()
+    var micDenied by remember { mutableStateOf(false) }
 
     LifecycleResumeEffect(Unit) {
         protectionReady = isCallProtectionReady(context)
         onPauseOrDispose { }
     }
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) {
-            CallListenService.start(context)
-            listening = true
-        }
-        listenMessage = if (granted) LISTENING_TEXT else NO_MIC_TEXT
+        if (granted) CallListenService.start(context)
+        micDenied = !granted
     }
 
     if (showProtection) {
@@ -70,23 +69,21 @@ fun ElderHomeScreen(nav: NavController) {
         HelpNowButton(onClick = { HelpNowLauncher.open(nav) })
 
         if (listening) {
-            SecondaryButton(text = "Oprește ascultarea", onClick = {
-                CallListenService.stop(context)
-                listening = false
-                listenMessage = null
-            })
+            SecondaryButton(text = "Oprește ascultarea", onClick = { CallListenService.stop(context) })
         } else {
             BigButton(text = "Ascultă apelul", color = VatraColors.Calm, onClick = {
                 if (hasMicPermission(context)) {
+                    micDenied = false
                     CallListenService.start(context)
-                    listening = true
-                    listenMessage = LISTENING_TEXT
                 } else {
                     micPermission.launch(Manifest.permission.RECORD_AUDIO)
                 }
             })
         }
-        listenMessage?.let { MessageBox(it, if (it == NO_MIC_TEXT) MessageKind.ERROR else MessageKind.INFO) }
+        when {
+            listening -> MessageBox(LISTENING_TEXT, MessageKind.INFO)
+            micDenied -> MessageBox(NO_MIC_TEXT, MessageKind.ERROR)
+        }
 
         if (!protectionReady) SmallLink("Pornește protecția la apeluri", onClick = { showProtection = true })
         SmallLink("Ce se trimite despre mine", onClick = { nav.navigate(Routes.consents) })

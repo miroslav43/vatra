@@ -63,6 +63,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         // La recrearea activității (rotire), intent-ul e același: nu navigăm a doua oară.
         if (savedInstanceState == null) pendingRoute.value = routeFromIntent(intent)
+        // NavHost citește intent-ul activității ca legătură de navigare (extra-urile
+        // android-support-nav:controller:* și URI-ul de date) și ar ocoli filtrul de mai jos.
+        // După ce am extras ruta validată, rămâne un intent curat.
+        setIntent(cleanIntent())
         lifecycleScope.launch { resumeSessionWork() }
         setContent {
             VatraTheme {
@@ -75,9 +79,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        setIntent(intent)
         routeFromIntent(intent)?.let { pendingRoute.value = it }
+        setIntent(cleanIntent())
     }
+
+    private fun cleanIntent(): Intent = Intent(this, MainActivity::class.java)
 
     /** Cu sesiune: reprogramează cererile rămase în coadă și reîmprospătează tokenul FCM la server. */
     private suspend fun resumeSessionWork() {

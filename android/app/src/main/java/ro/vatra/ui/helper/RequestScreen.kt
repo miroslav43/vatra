@@ -5,6 +5,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -48,6 +49,13 @@ private const val HTTP_CONFLICT = 409
  */
 @Composable
 fun RequestScreen(nav: NavController, incidentId: String) {
+    // Toată starea ține de incident: dacă aceeași intrare din stivă primește alt id (launchSingleTop),
+    // ecranul pornește de la zero, ca să nu sune sau să închidă cererea altcuiva.
+    key(incidentId) { RequestScreenContent(nav, incidentId) }
+}
+
+@Composable
+private fun RequestScreenContent(nav: NavController, incidentId: String) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var incident by remember { mutableStateOf<IncidentOut?>(null) }

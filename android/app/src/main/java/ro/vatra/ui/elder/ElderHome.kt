@@ -67,7 +67,7 @@ fun ElderHomeScreen(nav: NavController) {
     VatraScreen(title = null) {
         Text("Ești protejată", style = MaterialTheme.typography.displaySmall)
         Text("Dacă ceva nu e în regulă, apasă butonul roșu.", style = MaterialTheme.typography.bodyLarge)
-        HelpNowButton(onClick = { nav.navigate(Routes.helpNow) { launchSingleTop = true } })
+        HelpNowButton(onClick = { HelpNowLauncher.open(nav) })
 
         if (listening) {
             SecondaryButton(text = "Oprește ascultarea", onClick = {

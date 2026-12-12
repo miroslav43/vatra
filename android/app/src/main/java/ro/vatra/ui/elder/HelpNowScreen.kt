@@ -27,6 +27,7 @@ import ro.vatra.ui.theme.LoadingBlock
 import ro.vatra.ui.theme.MessageBox
 import ro.vatra.ui.theme.MessageKind
 import ro.vatra.ui.theme.PollWhileVisible
+import ro.vatra.ui.theme.BigButton
 import ro.vatra.ui.theme.SecondaryButton
 import ro.vatra.ui.theme.UiResult
 import ro.vatra.ui.theme.VatraScreen
@@ -54,7 +55,12 @@ fun HelpNowScreen(nav: NavController) {
     var actionError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) { contacts = loadTrustedContacts() }
-    LaunchedEffect(requestId) { queueError = enqueueHelpNow(context, requestId) }
+    // Cererea pleacă doar dacă ecranul a fost deschis de butonul din aplicație (sau după o apăsare
+    // explicită mai jos); rememberSaveable ține decizia peste rotire.
+    var sendRequested by rememberSaveable { mutableStateOf(HelpNowLauncher.consume()) }
+    LaunchedEffect(requestId, sendRequested) {
+        if (sendRequested) queueError = enqueueHelpNow(context, requestId)
+    }
 
     val outboxFlow = remember(requestId) { HelpQueue.observe(context, requestId) }
     val outbox by outboxFlow.collectAsStateWithLifecycle(initialValue = null)
@@ -79,6 +85,11 @@ fun HelpNowScreen(nav: NavController) {
         }
 
         queueError?.let { MessageBox(it, MessageKind.ERROR) }
+        if (!sendRequested) {
+            BigButton(text = "Trimite cererea de ajutor", onClick = { sendRequested = true })
+            SecondaryButton(text = "Înapoi acasă", onClick = { nav.popBackStack() })
+            return@VatraScreen
+        }
         HelpStatusPanel(
             stage = helpStage(outbox, incident),
             helperName = incident?.helperName,

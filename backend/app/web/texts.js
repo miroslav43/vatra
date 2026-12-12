@@ -145,3 +145,14 @@ export function formatLocalTime(iso) {
   if (days === 1) return `ieri, ${TIME_FORMAT.format(date)}`;
   return DATE_TIME_FORMAT.format(date);
 }
+
+/** Propoziția de stare de pe pagină: spune doar ce știe pagina, adică cererile deschise. */
+export function statusSentence(openRequests) {
+  const count = openRequests.length;
+  if (count === 0) return 'Nicio cerere de ajutor';
+  if (count === 1) return `${openRequests[0].subjectName} te cheamă`;
+  if (count === 2) return 'Două cereri așteaptă';
+  return count < 20 ? `${count} cereri așteaptă` : `${count} de cereri așteaptă`;
+}
+
+export const STATUS_CALM_DETAIL = 'Te anunțăm pe telefon când cineva are nevoie de tine.';

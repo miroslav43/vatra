@@ -24,6 +24,8 @@ import ro.vatra.app.tabsFor
 import ro.vatra.core.model.Pattern
 import ro.vatra.core.model.Risk
 import ro.vatra.core.model.Role
+import ro.vatra.core.model.SignalType
+import ro.vatra.core.model.Urgency
 import ro.vatra.sensors.share.CheckOrigin
 import ro.vatra.sensors.share.CheckOutcome
 import ro.vatra.sensors.share.CheckResultScreen
@@ -67,6 +69,17 @@ class Capturi {
         ParentHomeContent(quiet.copy(inbox = listOf(Pop.fraudRequest, Pop.shield)), parentActions) { KidsWaiting(listOf(Pop.kid), onOpen = {}) }
     }
 
+    // Runda 3: propoziția de peste foc, pe nume lung și urgent, și pe două cereri.
+    @Test fun parinteUrgentNumeLung() = shot("parinte-6-urgent-nume-lung", Role.ADULT, Routes.helperInbox) {
+        val urgent = Pop.fraudRequest.copy(subjectName = "Maria-Magdalena", urgency = Urgency.HIGH, kind = SignalType.HELP_NOW)
+        ParentHomeContent(quiet.copy(inbox = listOf(urgent, Pop.shield)), parentActions)
+    }
+
+    @Test fun parinteDouaCereri() = shot("parinte-7-doua-cereri", Role.ADULT, Routes.helperInbox) {
+        val second = Pop.fraudRequest.copy(incidentId = "inc-2", subjectName = "Ion")
+        ParentHomeContent(quiet.copy(inbox = listOf(Pop.fraudRequest, second, Pop.shield)), parentActions)
+    }
+
     @Test fun parintePersoana() = shot("parinte-3-persoana", Role.ADULT) {
         Box(Modifier.fillMaxSize()) { PersonSheetContent(Pop.andrei, "Scutul e pornit", {}, {}, {}, {}) }
     }
@@ -101,6 +114,7 @@ class Capturi {
 
     @Test fun bunicaAcasa() = shot("bunica-1-acasa", Role.ELDER) { ElderHomeContent(ElderHomeState("Maria"), elderActions) }
     @Test fun bunicaAcasaTextMare() = shot("bunica-1-acasa-text-200", Role.ELDER, fontScale = 2f) { ElderHomeContent(ElderHomeState("Maria"), elderActions) }
+    @Test fun bunicaAcasaText150() = shot("bunica-1-acasa-text-150", Role.ELDER, fontScale = 1.5f) { ElderHomeContent(ElderHomeState("Maria"), elderActions) }
     @Test fun bunicaAsculta() = shot("bunica-2-asculta", Role.ELDER) {
         ElderHomeContent(ElderHomeState("Maria", listening = true, protectionReady = false), elderActions)
     }

@@ -1,13 +1,18 @@
 package ro.vatra.ui.helper
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import ro.vatra.core.model.InboxItem
 import ro.vatra.core.model.IncidentState
@@ -36,16 +41,34 @@ internal fun shieldActive(memberId: String, inbox: List<InboxItem>): Boolean? =
         .maxByOrNull { it.createdAt }
         ?.active
 
-/** O cerere deschisă: „Bunica Maria are nevoie de ajutor: posibilă fraudă bancară”, urgența, ora. */
+/**
+ * O cerere deschisă, ca un card de rezumat din Sănătate: rândul colorat „Cerere de ajutor · ora”, cine și ce,
+ * cine se ocupă, apoi butonul. Roșu doar la urgență mare.
+ */
 @Composable
 fun HelpRequestCard(item: InboxItem, onOpen: (String) -> Unit) {
     val high = item.urgency == Urgency.HIGH
-    InfoCard(color = if (high) VatraColors.DangerContainer else VatraColors.EmberContainer) {
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Avatar(item.subjectName, item.subjectId, size = 48.dp)
+    val tint = if (high) MaterialTheme.colorScheme.error else VatraColors.Attention
+    InfoCard {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(10.dp).clip(CircleShape).background(tint))
+            Text(
+                "Cerere de ajutor",
+                style = MaterialTheme.typography.labelMedium,
+                color = tint,
+                modifier = Modifier.weight(1f),
+            )
+            Text(formatLocalTime(item.createdAt), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Avatar(item.subjectName, item.subjectId, size = 44.dp)
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(helpHeadline(item.subjectName, item.kind, item.situation), style = MaterialTheme.typography.titleLarge)
-                Text(requestDetails(item), style = MaterialTheme.typography.bodyMedium)
+                Text(helpHeadline(item.subjectName, item.kind, item.situation), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    requestDetails(item),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
         item.incidentId?.let { id ->
@@ -70,8 +93,6 @@ fun ClosedRequestRow(item: InboxItem, onOpen: (String) -> Unit) {
     )
 }
 
-/** Două rânduri: cât de urgent și de când, apoi cine se ocupă. */
-private fun requestDetails(item: InboxItem): String = listOfNotNull(
-    listOfNotNull(urgencyText(item.urgency), formatLocalTime(item.createdAt)).joinToString(" · "),
-    incidentStateText(item.state),
-).joinToString("\n")
+/** Cât de urgent și cine se ocupă (ora e în rândul de sus). */
+private fun requestDetails(item: InboxItem): String =
+    listOfNotNull(urgencyText(item.urgency), incidentStateText(item.state)).joinToString(" · ")

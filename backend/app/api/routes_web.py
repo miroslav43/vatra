@@ -37,7 +37,11 @@ WEB_FILES = (
     "poll.js",
     "request.js",
     "texts.js",
+    "hearth.js",
     "favicon.svg",
+    "inter.woff2",
+    "vatra-lit.webp",
+    "vatra-mask.webp",
 )
 
 _MEDIA_TYPES = MappingProxyType(
@@ -46,6 +50,8 @@ _MEDIA_TYPES = MappingProxyType(
         ".css": "text/css; charset=utf-8",
         ".js": "text/javascript; charset=utf-8",
         ".svg": "image/svg+xml",
+        ".webp": "image/webp",
+        ".woff2": "font/woff2",
     }
 )
 _CACHE_INDEX = "no-store"

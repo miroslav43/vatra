@@ -1,5 +1,8 @@
 package ro.vatra.capturi
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
@@ -55,6 +58,10 @@ class Trasee {
     private fun waitFor(text: String) = compose.waitUntil(10_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
     private fun click(text: String) = compose.onNodeWithText(text).performClick()
 
+    /** O filă din bara de jos: titlul mare al ecranului poate avea același text („Acasă”, „Scut”). */
+    private fun tab(text: String) =
+        compose.onNode(hasText(text) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
+
     /** În aplicație îl pornește manifestul (androidx.startup); aici nu rulează. */
     @Before fun workManager() {
         val app = ApplicationProvider.getApplicationContext<Context>()
@@ -81,7 +88,7 @@ class Trasee {
 
     private fun parintele() {
         start(Pop.ioana)
-        waitFor("Bună, Ioana")
+        waitFor("Ce poți face")
         click("Setări"); waitFor("Confidențialitate")
         click("Jurnal"); waitFor("Înapoi")
         click("Înapoi"); waitFor("Confidențialitate")
@@ -90,7 +97,7 @@ class Trasee {
         click("Ore de liniște"); waitFor("Înapoi")
         click("Înapoi"); waitFor("Confidențialitate")
         click("Planuri"); waitFor("Planurile noastre")
-        click("Acasă"); waitFor("Bună, Ioana")
+        tab("Acasă"); waitFor("Ce poți face")
         compose.onNodeWithText("Verifică un mesaj").performScrollTo().performClick()
         waitFor("Alege o captură de ecran")
         compose.onNode(hasText("Lipește mesajul aici")).performTextInput("Mama, mi-am schimbat numărul, trimite bani")
@@ -106,12 +113,12 @@ class Trasee {
 
     private fun copilul() {
         start(Pop.andrei)
-        waitFor("Bună, Andrei")
-        click("Familia"); waitFor("Familia mea")
+        waitFor("Verifică un mesaj")
+        tab("Familia"); waitFor("Familia mea")
         click("Setări"); waitFor("Scutul și pe laptop")
         click("Scutul și pe laptop"); waitFor("Înapoi")
         click("Înapoi"); waitFor("Scutul și pe laptop")
-        click("Scut"); waitFor("Bună, Andrei")
+        tab("Scut"); waitFor("Verifică un mesaj")
     }
 
     private fun bunica() {

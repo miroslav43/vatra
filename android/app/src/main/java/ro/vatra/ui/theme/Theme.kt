@@ -26,33 +26,37 @@ import ro.vatra.R
 import ro.vatra.core.model.Role
 
 /*
- * Tema Vatra: fundal gri foarte deschis, carduri albe, un singur accent. Trei stiluri, după rol:
- *  - adultul și minorul: text de 17sp, butoane de 52dp (accent albastru, respectiv violet);
- *  - bunica: text de 22sp, butoane de 72dp, culori cu contrast peste 7:1 (WCAG AAA).
- * Roșul înseamnă doar pericol sau „Ajutor acum”. Fără culori dinamice și, deocamdată, doar tema deschisă.
+ * Tema Vatra (runda 3, aprobată): ca aplicațiile Apple. Fundal #F2F2F7, liste albe grupate, separatoare
+ * subțiri, un singur accent albastru. Două stiluri, după rol:
+ *  - adultul și minorul: text de 17sp, butoane de 52dp, accent #0071E3;
+ *  - bunica: text de 22sp, butoane de 72dp, accent închis #0A4699 (contrast peste 7:1, WCAG AAA).
+ * Roșul înseamnă doar pericol sau „Ajutor acum”. Focul („vatra”) e în Hearth.kt. Vezi .ux-profile.md.
  */
 
 object VatraColors {
     val Ink = Color(0xFF1C1C1E)
-    val InkSecondary = Color(0xFF55555C)
+    val InkSecondary = Color(0xFF6C6C70)   // secondaryLabel, cu contrast 5,1:1 pe alb
     val Paper = Color(0xFFFFFFFF)        // carduri
     val Canvas = Color(0xFFF2F2F7)       // fundalul ecranelor
     val PaperMuted = Paper               // cardul neutru
-    val Accent = Color(0xFF0B57C2)       // adult
+    val Accent = Color(0xFF0071E3)       // adult și minor
     val AccentElder = Color(0xFF0A4699)
-    val AccentMinor = Color(0xFF5B3FD6)
+    val AccentMinor = Accent
     val Ember = Accent                   // numele vechi al accentului; preferați colorScheme.primary
     val EmberContainer = Color(0xFFFFF0DE)  // „uită-te aici”, fără alarmă
     val Attention = Color(0xFF9A4A00)
     val Calm = Accent
-    val CalmContainer = Color(0xFFE5EEFB)
+    val CalmContainer = Color(0xFFE5F0FC)
     val Danger = Color(0xFFC0182B)       // avertizări și „Ajutor acum”
     val DangerElder = Color(0xFFA30F22)
     val DangerContainer = Color(0xFFFDE8EA)
     val Safe = Color(0xFF1B6E34)         // „E în siguranță”, scut activ
     val SafeContainer = Color(0xFFE4F4E8)
     val Outline = Color(0xFF8E8E93)
-    val Separator = Color(0xFFE0E0E6)
+    val Chevron = Color(0xFFC4C4C7)      // săgețile din liste, doar decorative
+    val Separator = Color(0xFFC6C6C8)
+    val Hearth = Color(0xFFF2A93B)       // jarul, doar decorativ
+    val HearthNight = Color(0xFF120C09)  // fundalul din spatele focului
 }
 
 /** Ce diferă între roluri, în afară de culori și text. */
@@ -74,7 +78,7 @@ private val CompactStyle = VatraStyle(
     screenPadding = 20.dp,
     gap = 16.dp,
     rowHeight = 60.dp,
-    iconTile = 38.dp,
+    iconTile = 30.dp,
 )
 
 private val ElderStyle = VatraStyle(
@@ -148,7 +152,7 @@ private val ElderTypography = Typography(
 private val VatraShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(16.dp),
+    medium = RoundedCornerShape(12.dp),
     large = RoundedCornerShape(20.dp),
     extraLarge = RoundedCornerShape(28.dp),
 )
@@ -187,7 +191,7 @@ private fun colors(accent: Color, accentContainer: Color, danger: Color, seconda
     )
 
 private val AdultColors = colors(VatraColors.Accent, VatraColors.CalmContainer, VatraColors.Danger, VatraColors.InkSecondary)
-private val MinorColors = colors(VatraColors.AccentMinor, Color(0xFFEDE9FC), VatraColors.Danger, VatraColors.InkSecondary)
+private val MinorColors = colors(VatraColors.AccentMinor, VatraColors.CalmContainer, VatraColors.Danger, VatraColors.InkSecondary)
 private val ElderColors = colors(VatraColors.AccentElder, VatraColors.CalmContainer, VatraColors.DangerElder, Color(0xFF3A3A40))
 
 /** @param role rolul celui care ține telefonul; hotărăște mărimea textului, a butoanelor și accentul. */

@@ -217,11 +217,11 @@ async function applyMode() {
 
 function showBadge(now) {
   const [text, color, title] =
-    now.link === LINK.NEW ? ["?", "#8a2a06", "Vatra: extensia nu e conectată"]
-    : now.link === LINK.DISCONNECTED ? ["!", "#b00020", "Vatra: extensia a fost deconectată"]
-    : now.paused ? ["II", "#0b3d91", "Vatra: pauză pentru adulți"]
-    : now.policy && !now.policy.notice_seen ? ["i", "#0b3d91", "Vatra: citește ce se vede"]
-    : ["", "#1b5e20", "Vatra"];
+    now.link === LINK.NEW ? ["?", "#c25e00", "Vatra: extensia nu e conectată"]
+    : now.link === LINK.DISCONNECTED ? ["!", "#d70015", "Vatra: extensia a fost deconectată"]
+    : now.paused ? ["II", "#0071e3", "Vatra: pauză pentru adulți"]
+    : now.policy && !now.policy.notice_seen ? ["i", "#0071e3", "Vatra: citește ce se vede"]
+    : ["", "#1f7a35", "Vatra"];
   chrome.action.setBadgeText({ text });
   chrome.action.setBadgeBackgroundColor({ color });
   chrome.action.setTitle({ title });

@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -27,6 +28,8 @@ import ro.vatra.shield.KidZoneInfo
 import ro.vatra.shield.ShieldTexts
 import ro.vatra.ui.theme.BigButton
 import ro.vatra.ui.theme.GroupedList
+import ro.vatra.ui.theme.HearthCard
+import ro.vatra.ui.theme.HearthState
 import ro.vatra.ui.theme.HelpNowButton
 import ro.vatra.ui.theme.InfoCard
 import ro.vatra.ui.theme.MenuRow
@@ -57,13 +60,13 @@ class MinorHomeActions(
 )
 
 /**
- * Acasă la copil: scutul mare, „Ajutor acum”, verificarea unui mesaj. Sub scut scrie mereu ce vede familia.
+ * Acasă la copil (runda 3, ca Timp de utilizare): scutul ca foc sub clopot, „Ajutor acum”, verificarea unui mesaj. Sub scut scrie mereu ce vede familia.
  * Fără puncte, serii de zile sau recompense (principiul 9).
  */
 @Composable
 fun MinorHomeContent(state: MinorHomeState, actions: MinorHomeActions, notices: @Composable () -> Unit = {}) {
     val noticeWaiting = state.zone != null && !state.zone.noticeSeen
-    VatraScreen(title = state.name?.let { "Bună, $it" } ?: "Bună") {
+    VatraScreen(title = "Scut") {
         if (noticeWaiting) {
             InfoCard(color = VatraColors.EmberContainer) {
                 Text("Ceva nou în zona copilului", style = MaterialTheme.typography.titleMedium)
@@ -76,14 +79,14 @@ fun MinorHomeContent(state: MinorHomeState, actions: MinorHomeActions, notices: 
         HelpNowButton(onClick = actions.onHelpNow)
         notices()
         GroupedList {
-            MenuRow("Verifică un mesaj", R.drawable.ic_chat, actions.onCheckMessage, detail = "Pare ciudat? Îl citim împreună.")
+            MenuRow("Verifică un mesaj", R.drawable.ic_chat, actions.onCheckMessage, detail = "Pare ciudat? Îl citim împreună.", tint = Color(0xFF34C759))
             if (state.helpsSomeone) {
                 RowDivider()
                 MenuRow("Cererile de ajutor", R.drawable.ic_favorite, actions.onRequests, detail = "Când cineva din familie te cheamă")
             }
             if (state.zone != null) {
                 RowDivider()
-                MenuRow("Ce știe Vatra despre mine", R.drawable.ic_visibility, actions.onAboutMe)
+                MenuRow("Ce știe Vatra despre mine", R.drawable.ic_visibility, actions.onAboutMe, tint = Color(0xFF5856D6))
             }
         }
         Text(
@@ -95,42 +98,15 @@ fun MinorHomeContent(state: MinorHomeState, actions: MinorHomeActions, notices: 
     }
 }
 
+/** Scutul ca foc sub clopot de sticlă: pornit = jar sub clopot; oprit = vatră stinsă, fără clopot. */
 @Composable
 private fun ShieldHero(running: Boolean, blockedToday: Int, onStart: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val container = if (running) scheme.primary else VatraColors.Paper
-    val content = if (running) VatraColors.Paper else VatraColors.Ink
-    Surface(color = container, contentColor = content, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(112.dp)
-                    .clip(CircleShape)
-                    .background(if (running) VatraColors.Paper.copy(alpha = 0.16f) else scheme.errorContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painterResource(if (running) R.drawable.ic_shield_check_fill else R.drawable.ic_shield_off),
-                    contentDescription = null,
-                    tint = if (running) VatraColors.Paper else scheme.error,
-                    modifier = Modifier.size(64.dp),
-                )
-            }
-            Text(
-                if (running) "Scutul e pornit" else "Scutul e oprit",
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
-            Text(
-                if (running) ShieldTexts.blockedToday(blockedToday) else "Pornește-l ca să blocheze site-urile de pariuri și pentru adulți.",
-                style = MaterialTheme.typography.bodyLarge,
-                textAlign = TextAlign.Center,
-            )
-            if (!running) BigButton("Pornește scutul", onClick = onStart)
-        }
-    }
+    HearthCard(
+        state = if (running) HearthState.CALM else HearthState.SHIELD_OFF,
+        title = if (running) "Scutul e pornit" else "Scutul e oprit",
+        detail = if (running) ShieldTexts.blockedToday(blockedToday) else "Pornește-l ca să blocheze site-urile de pariuri și pentru adulți.",
+        height = 250.dp,
+        dome = running,
+    )
+    if (!running) BigButton("Pornește scutul", onClick = onStart)
 }

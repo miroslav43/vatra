@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.dp
 import ro.vatra.R
 import ro.vatra.ui.theme.BigButton
 import ro.vatra.ui.theme.GroupedList
+import ro.vatra.ui.theme.HearthCard
+import ro.vatra.ui.theme.HearthState
 import ro.vatra.ui.theme.IconTile
 import ro.vatra.ui.theme.ListRow
 import ro.vatra.ui.theme.RowDivider
@@ -36,30 +38,20 @@ import ro.vatra.ui.theme.VatraScreen
 
 /**
  * Primul ecran: ce face Vatra, apoi intru cu un cod primit de la familie sau creez o familie nouă.
- * @param onDevEntry doar în debug: apăsare lungă pe logo.
+ * @param onDevEntry doar în debug: apăsare lungă pe foc.
  */
 @Composable
 fun WelcomeStep(onInvite: () -> Unit, onCreate: () -> Unit, onDevEntry: (() -> Unit)? = null) {
     VatraScreen(title = null) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Logo(onDevEntry)
-            Text(
-                "Bine ai venit în Vatra",
-                style = MaterialTheme.typography.headlineMedium,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(
-                "Te ajută când cineva încearcă să te păcălească.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-        }
+        val press = if (onDevEntry != null) Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { onDevEntry() }) } else Modifier
+        // Prima impresie: focul viu, cu urarea peste el.
+        HearthCard(
+            state = HearthState.ATTENTION,
+            title = "Bine ai venit în Vatra",
+            detail = "Te ajută când cineva încearcă să te păcălească.",
+            height = 260.dp,
+            modifier = Modifier.padding(top = 8.dp).then(press),
+        )
         GroupedList {
             ListRow("Verifică apeluri și mesaje", detail = "Îți spune când ceva pare o înșelătorie.", leading = { IconTile(R.drawable.ic_shield) })
             RowDivider()
@@ -84,21 +76,5 @@ fun WelcomeStep(onInvite: () -> Unit, onCreate: () -> Unit, onDevEntry: (() -> U
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
         )
-    }
-}
-
-@Composable
-private fun Logo(onDevEntry: (() -> Unit)?) {
-    val press = if (onDevEntry != null) Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { onDevEntry() }) } else Modifier
-    Box(
-        modifier = Modifier
-            .size(88.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .background(colorResource(R.color.ic_launcher_background))
-            .then(press),
-        contentAlignment = Alignment.Center,
-    ) {
-        // Desenul pictogramei adaptive are margini: partea vizibilă e 72 din 108.
-        Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, modifier = Modifier.requiredSize(132.dp))
     }
 }

@@ -4,7 +4,8 @@
 import * as api from './api.js';
 import { loadAvailability, resetAvailability, setupAvailability } from './availability.js';
 import { showMessage } from './dom.js';
-import { renderInbox, renderInboxLoading } from './inbox.js';
+import { mountHearth } from './hearth.js';
+import { inboxStatus, renderInbox, renderInboxLoading } from './inbox.js';
 import { isValidId } from './model.js';
 import { renderPlans } from './plans.js';
 import { createPoller } from './poll.js';
@@ -34,6 +35,7 @@ let inboxSignature = null;
 let current = EMPTY_REQUEST;
 let requestSignature = null;
 let plansView = EMPTY_PLANS;
+const hearths = {};
 
 const inboxPoller = createPoller(refreshInbox, POLL_MS);
 const requestPoller = createPoller(refreshRequest, POLL_MS);
@@ -45,6 +47,17 @@ function showView(name) {
   $('who').hidden = !session;
   $('who-name').textContent = session ? [session.name, session.family].filter(Boolean).join(' · ') : '';
   views[name].querySelector('h1')?.focus({ preventScroll: true });
+  // Focul pornește doar pe vederea afișată; pe cerere nu există (fără 3D acolo).
+  const hearthNode = views[name].querySelector('.hearth');
+  if (hearthNode && !hearths[name]) hearths[name] = mountHearth(hearthNode, { mood: 'calm' });
+}
+
+/** Propoziția mare și focul spun același lucru: câte cereri sunt deschise și cât de urgente. */
+function showStatus(items) {
+  const status = inboxStatus(items);
+  if ($('status-line').textContent !== status.sentence) $('status-line').textContent = status.sentence;
+  $('status-detail').textContent = status.detail;
+  hearths.inbox?.setState(status.state);
 }
 
 function route() {
@@ -182,6 +195,7 @@ function showInbox() {
   current = EMPTY_REQUEST;
   requestSignature = null;
   if (inboxSignature === null) renderInboxLoading($('inbox-list'));
+  $('inbox-title').textContent = session?.name ? `Bună, ${session.name.split(' ')[0]}.` : 'Cereri de ajutor';
   showView('inbox');
   inboxPoller.start();
   // Planurile: o citire la intrarea în listă și după fiecare acțiune, fără polling (principiul 9).
@@ -202,6 +216,7 @@ async function refreshInbox() {
     if (signature !== inboxSignature) {
       inboxSignature = signature;
       renderInbox($('inbox-list'), items, (id) => goTo(`#/cerere/${encodeURIComponent(id)}`), onTalked);
+      showStatus(items);
     }
   } catch (error) {
     if (session?.token !== token) return;

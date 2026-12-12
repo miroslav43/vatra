@@ -21,6 +21,7 @@ class Outcome(Enum):
     BLOCKED = "blocked"  # NXDOMAIN după un verdict care blochează
     REFUSED = "refused"  # NXDOMAIN pentru un nume care nu e nume de gazdă
     FORWARDED = "forwarded"  # răspunsul upstream
+    SAFE_SEARCH = "safe_search"  # Google: căutarea sigură, fără upstream
     PENDING = "pending"  # răspunsul upstream cu TTL scurt, domeniu la clasificare
     SERVFAIL = "servfail"  # upstream-ul sau baza nu au răspuns
     BAD_REQUEST = "bad_request"  # 400/415: cerere DNS stricată sau prea mare

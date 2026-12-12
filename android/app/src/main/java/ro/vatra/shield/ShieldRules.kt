@@ -136,6 +136,10 @@ object ShieldRules {
         context.getSharedPreferences(PAUSE_PREFS, Context.MODE_PRIVATE).edit { putLong(PAUSE_KEY, untilMs) }
     }
 
+    /** Doar pe televizor: „Pauză pentru adulți” acum (după ora serverului). Atunci nici căutarea sigură nu se impune. */
+    fun pausedNow(): Boolean =
+        BuildConfig.TV && pausedUntilMs > 0 && TrustedClock.isExact && TrustedClock.nowMs() < pausedUntilMs
+
     private fun savedPause(context: Context): Long =
         context.getSharedPreferences(PAUSE_PREFS, Context.MODE_PRIVATE).getLong(PAUSE_KEY, 0L)
 

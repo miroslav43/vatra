@@ -22,6 +22,7 @@ import java.io.IOException
  *  - ALLOW → interogarea pleacă pe [scope] (IO) la serverul real prin [forwarder]; răspunsul se scrie
  *    înapoi în tunel. Dacă niciun server nu răspunde, aplicația primește SERVFAIL;
  *  - domeniu necunoscut, dar suspect → ALLOW ca mai sus, cu TTL scurt, plus [onSuspicious];
+ *  - pagină de căutare Google sau YouTube → adresa ei sigură ([SafeSearch]), scrisă imediat, fără upstream;
  *  - întrebare care nu se citește sau nume care nu e nume de gazdă (și nu e în liste) → NXDOMAIN, fără
  *    upstream: ce nu putem verifica nu trece.
  *
@@ -34,6 +35,8 @@ internal class DnsTunnel(
     private val scope: CoroutineScope,
     private val onBlocked: (domain: String, category: Category) -> Unit,
     private val onSuspicious: (domain: String) -> Unit,
+    /** „Modul restricționat” strict pe YouTube (treptele 1–2 ale zonei copilului); altfel cel moderat. */
+    private val strictYoutube: () -> Boolean = { false },
 ) {
     @Volatile
     private var active = true
@@ -116,6 +119,11 @@ internal class DnsTunnel(
             write(DnsPacket.nxdomain(query))
             return
         }
+        val safe = if (ShieldRules.pausedNow()) null else SafeSearch.addressesFor(name, strictYoutube())
+        if (safe != null) {
+            write(DnsPacket.safeAnswer(query, safe, SAFE_TTL_SECONDS))
+            return
+        }
         if (decision.shouldClassify) onSuspicious(ShieldRules.normalize(name))
         scope.launch { forward(query, pending = decision.shouldClassify) }
     }
@@ -162,5 +170,7 @@ internal class DnsTunnel(
         private const val POLL_TIMEOUT_MS = 500
         /** TTL-ul maxim pentru un domeniu aflat la clasificare: după verdict, telefonul întreabă iar repede. */
         private const val PENDING_TTL_SECONDS = 5L
+        /** Scurt, ca la sfârșitul unei pauze pe televizor aplicațiile să întrebe iar repede. */
+        private const val SAFE_TTL_SECONDS = 60L
     }
 }

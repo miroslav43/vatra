@@ -35,6 +35,7 @@ Plus **jurnalul de transparență**: fiecare vede ce semnal a plecat despre el, 
 - **Agentul Legătură:** când cineva n-a mai avut de mult un contact cu familia în aplicație, îi propune lui (și numai lui) să sune pe cineva treaz acum; „Anunță-l că vrei să vorbiți” trimite prin poartă semnalul `PROPOSAL`, fără conținut. Modelul alege doar dintre candidații dați de reguli; rezerva e o regulă.
 - **Rezumatul săptămânal (`ALL_GOOD`):** cu acordul omului, telefonul trimite o dată pe săptămână doar patru numere (zile, mesaje verificate, avertizări, cereri de ajutor) celor aleși; niciodată despre un minor.
 - **Verificarea mesajelor doar pe telefon:** cu setarea pornită, textul nu pleacă deloc; telefonul aplică exact regulile serverului, exportate în `assets/rules/rules.json` (`python -m scripts.export_rules --check`). Aceleași reguli sunt rezerva fără rețea.
+- **Căutarea sigură impusă:** scutul de pe telefon și TV răspunde la Google cu `forcesafesearch.google.com` și la YouTube cu „Modul restricționat” (strict la treptele 1–2, moderat altfel), în orice browser sau aplicație; DNS-ul de familie face la fel pentru Google, iar extensia pune parametrul sigur pe Google, Bing, DuckDuckGo, Yahoo și Brave. Nu se aplică în „Pauză pentru adulți”.
 - **DNS de familie:** minorul își face o adresă DNS-over-HTTPS pentru laptop („Scutul și pe laptop”), cu aceleași liste și verdicte ca scutul de pe telefon; serverul nu păstrează nimic despre cereri.
 - **Pagina web pentru omul de sprijin** (mai jos), cu planurile, propunerile, rezumatele și „Când pot fi anunțat”.
 

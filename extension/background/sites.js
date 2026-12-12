@@ -24,6 +24,16 @@ const SEARCH_ENGINES = [
   { host: /(^|\.)startpage\.com$/, path: /^\/(do\/)?search$|^\/sp\/search$/, param: "query" },
 ];
 
+// Căutarea sigură: parametrul oficial al fiecărui motor. O pagină de rezultate fără el se redeschide imediat cu
+// el, ca pe telefon (scutul impune Google SafeSearch din DNS). Nu în pauză și nu cât extensia nu e activă.
+const SAFE_SEARCH = [
+  { host: /(^|\.)google\.[a-z]{2,3}(\.[a-z]{2})?$/, key: "safe", value: "active" },
+  { host: /(^|\.)bing\.com$/, key: "adlt", value: "strict" },
+  { host: /^(html\.)?duckduckgo\.com$/, key: "kp", value: "1" },
+  { host: /^search\.yahoo\.com$/, key: "vm", value: "r" },
+  { host: /^search\.brave\.com$/, key: "safesearch", value: "strict" },
+];
+
 let staticLists = null;
 
 function loadStatic() {
@@ -119,12 +129,29 @@ async function checkSite(tabId, url, visit = false) {
       : page("pair");
     await chrome.tabs.update(tabId, { url: target }).catch(() => {});
     if (nameable) await recordHourly({ kind: "BLOCKED", domain });
-  } else if (visit) {
+    return;
+  }
+  const query = webSearchQuery(domain, url);
+  const safe = query ? safeSearchUrl(domain, url) : null;
+  if (safe) {
+    await chrome.tabs.update(tabId, { url: safe }).catch(() => {});   // se notează pagina cu căutarea sigură
+    return;
+  }
+  if (visit) {
     if (nameable) await recordHourly({ kind: "SITE", domain });
-    const query = webSearchQuery(domain, url);
     if (query) await recordSearch(tabId, query, url);
     if (shield.classify && canRecord()) await classify(tabId, domain);
   }
+}
+
+/** Adresa cu parametrul căutării sigure, dacă lipsește; null dacă e deja sigură sau motorul nu e în listă. */
+function safeSearchUrl(domain, url) {
+  const engine = SAFE_SEARCH.find((item) => item.host.test(domain));
+  if (!engine) return null;
+  const address = new URL(url);
+  if (address.searchParams.get(engine.key) === engine.value) return null;
+  address.searchParams.set(engine.key, engine.value);
+  return address.toString();
 }
 
 /** Termenii căutați, dacă adresa e o pagină de rezultate a unui motor de căutare; altfel null. */

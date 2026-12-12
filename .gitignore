@@ -25,3 +25,6 @@ captures/
 
 # diverse
 .DS_Store
+
+# worktree-urile agenților
+.claude/worktrees/

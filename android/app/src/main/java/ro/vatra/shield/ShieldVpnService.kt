@@ -20,6 +20,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import ro.vatra.BuildConfig
 import ro.vatra.app.MainActivity
 import ro.vatra.core.db.VatraDb
 import ro.vatra.core.model.Category
@@ -140,13 +141,19 @@ class ShieldVpnService : VpnService() {
         ShieldController.setLastError(null)
         ShieldController.setRunning(true)
         goForeground()
-        ShieldStatusWorker.enqueue(applicationContext, active = true)
+        reportStatus(active = true)
         ShieldSyncWorker.schedule(applicationContext)
         Log.i(TAG, "Scutul este activ")
     }
 
+    /** Familia vede o singură stare a scutului pentru copil, cea a telefonului: televizorul nu o suprascrie. */
+    private fun reportStatus(active: Boolean) {
+        if (!BuildConfig.TV) ShieldStatusWorker.enqueue(applicationContext, active)
+    }
+
     /** Cel mult o raportare pe domeniu la [REPEAT_WINDOW_MS]: o pagină blocată face mai multe interogări. */
     private suspend fun reportBlock(domain: String, category: Category) {
+        if (BuildConfig.TV) return   // aplicațiile televizorului întreabă mereu de YouTube: fără contor și notificări
         val now = SystemClock.elapsedRealtime()
         val isNew = synchronized(recentBlocks) {
             val last = recentBlocks[domain]
@@ -199,7 +206,7 @@ class ShieldVpnService : VpnService() {
         ShieldController.setRunning(false)
         stopForeground(Service.STOP_FOREGROUND_REMOVE)
         ShieldNotifications.cancelOngoing(this)
-        if (reportInactive) ShieldStatusWorker.enqueue(applicationContext, active = false)
+        if (reportInactive) reportStatus(active = false)
         Log.i(TAG, "Scutul s-a oprit")
     }
 

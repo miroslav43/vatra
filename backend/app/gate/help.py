@@ -6,8 +6,10 @@ Idempotente pe `request_id`: signal_id = "sig_" + request_id.
 
 HELP_REQUEST: candidații sunt oamenii de sprijin pentru care poarta ar spune ALLOW (fiecare cu
 consimțământul lui); dacă sunt mai mulți, Vatra Coordonator alege unul (`family.coordinator`),
-iar semnalul pleacă cu consimțământul celui ales. HELP_NOW nu trece prin coordonator: merge la
-toți, fără model (principiul 4).
+iar semnalul pleacă cu consimțământul celui ales. Candidații îi primește în ordinea disponibilității
+(întâi cei care nu sunt acum în orele lor de liniște, apoi ceilalți, fiecare grup după prioritate),
+deci regula de rezervă e primul din această ordine. HELP_NOW nu trece prin coordonator: merge la
+toți, imediat, indiferent de program și fără model (principiul 4).
 """
 
 from __future__ import annotations
@@ -20,6 +22,7 @@ from sqlalchemy.orm import Session
 
 from app.contracts import GateDecision, Situation, SignalType, Urgency
 from app.db import Signal, utcnow
+from app.family.availability_store import order_by_availability
 from app.family.coordinator import SignalBrief, coordinate
 from app.family.records import signal_id_for
 from app.gate.candidates import allowed_candidates, confirm_choice
@@ -81,7 +84,9 @@ def request_help(
         allowed = allowed_candidates(ctx, signal_for, now, auto=auto)
         if grant.recipient_id in allowed:
             brief = SignalBrief(SignalType.HELP_REQUEST.value, situation_value, Urgency.HIGH.value)
-            chosen = coordinate(db, subject_id, brief, tuple(allowed), now=now)
+            # întâi cei disponibili acum, apoi cei în ore de liniște (fiecare grup după prioritate)
+            ordered = order_by_availability(db, tuple(allowed), now)
+            chosen = coordinate(db, subject_id, brief, ordered, now=now)
             # modelul poate dura: blocăm și reverificăm consimțământul celui ales înainte de submit
             confirmed = confirm_choice(db, subject_id, chosen, signal_for, auto=auto)
             grant = confirmed.candidate.grant if confirmed else _grant_for_request(

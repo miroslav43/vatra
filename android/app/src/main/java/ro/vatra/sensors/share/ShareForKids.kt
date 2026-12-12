@@ -1,5 +1,8 @@
 package ro.vatra.sensors.share
 
+import ro.vatra.ui.theme.ScreenTitle
+import ro.vatra.ui.theme.SecondaryButton
+import ro.vatra.ui.theme.BigButton
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -92,7 +95,7 @@ internal fun ShareForKidsScreen(state: ShareUiState.ForKids, onCheckMessage: () 
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(VatraDimens.ScreenPadding),
         verticalArrangement = Arrangement.spacedBy(VatraDimens.Gap),
     ) {
-        Text("Aprobă pentru ${names(state.kids)}", style = MaterialTheme.typography.headlineMedium)
+        ScreenTitle("Aprobă pentru ${names(state.kids)}")
         val current = found
         when {
             current != null -> LookupPanel(current) { target, topic ->
@@ -100,8 +103,8 @@ internal fun ShareForKidsScreen(state: ShareUiState.ForKids, onCheckMessage: () 
                 ActionMessages(actions)
                 state.kids.forEach { kid ->
                     val done = (kid.id to target.target) in approvedFor
-                    PrimaryBigButton(
-                        label = if (done) "Aprobat pentru ${kid.displayName}" else "Aprobă pentru ${kid.displayName}",
+                    BigButton(
+                        text = if (done) "Aprobat pentru ${kid.displayName}" else "Aprobă pentru ${kid.displayName}",
                         enabled = !done && !actions.busy,
                         onClick = {
                             actions.run("Am aprobat pentru ${kid.displayName}.", {
@@ -114,14 +117,14 @@ internal fun ShareForKidsScreen(state: ShareUiState.ForKids, onCheckMessage: () 
             search -> LoadingBlock("Caut video-ul…")
             else -> {
                 Text(failed ?: "Ai partajat un link YouTube.", style = MaterialTheme.typography.bodyLarge)
-                PrimaryBigButton(
-                    label = if (failed == null) "Arată ce e la link" else "Încearcă din nou",
+                BigButton(
+                    text = if (failed == null) "Arată ce e la link" else "Încearcă din nou",
                     onClick = { search = true },
                 )
             }
         }
-        SecondaryBigButton(label = "Verifică mesajul", onClick = onCheckMessage)
-        SecondaryBigButton(label = "Închide", onClick = onClose)
+        SecondaryButton(text = "Verifică mesajul", onClick = onCheckMessage)
+        SecondaryButton(text = "Închide", onClick = onClose)
     }
 }
 

@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.navigation.NavController
 import ro.vatra.app.Routes
+import ro.vatra.app.tabBack
 import ro.vatra.core.Session
 import ro.vatra.core.model.MemberOut
 import ro.vatra.core.model.MyFamilyResponse
@@ -48,7 +49,7 @@ fun FamilyScreen(nav: NavController) {
         }
     }
 
-    VatraScreen(title = "Familia mea", onBack = { nav.popBackStack() }) {
+    VatraScreen(title = "Familia mea", onBack = tabBack(nav, Routes.family)) {
         error?.let { MessageBox(it, MessageKind.ERROR) }
         val current = family
         if (current == null) {

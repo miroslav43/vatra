@@ -6,8 +6,6 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -27,26 +25,13 @@ import ro.vatra.app.onboarding.ProtectionSetup
 import ro.vatra.app.onboarding.isCallProtectionReady
 import ro.vatra.core.Session
 import ro.vatra.sensors.call.CallListenService
-import ro.vatra.sensors.share.RomanianNames
 import ro.vatra.ui.plans.PlansHomeCard
-import ro.vatra.ui.theme.BigButton
-import ro.vatra.ui.theme.HelpNowButton
-import ro.vatra.ui.theme.MessageBox
-import ro.vatra.ui.theme.MessageKind
-import ro.vatra.ui.theme.SecondaryButton
-import ro.vatra.ui.theme.SmallLink
-import ro.vatra.ui.theme.VatraColors
-import ro.vatra.ui.theme.VatraScreen
-
-private const val LISTENING_TEXT = "Ascult apelul. Pune telefonul pe difuzor."
-private const val NO_MIC_TEXT = "Fără microfon nu pot asculta apelul. Îl poți permite din setările telefonului."
 
 /** Dacă sesiunea nu are numele (nu ar trebui), titlul rămâne la feminin, ca în demo. */
 private const val DEFAULT_ELDER_NAME = "Bunica"
 
 /**
- * Ecranul bunicii: un mesaj mare și butonul roșu „Ajutor acum”. Dedesubt, „Ascultă apelul”
- * (CallListenService, banda D) și intrările mici „Ce se trimite despre mine” și „Jurnal”.
+ * Ecranul bunicii: logica (microfonul, ascultarea, protecția la apeluri). Aspectul e în [ElderHomeContent].
  */
 @Composable
 fun ElderHomeScreen(nav: NavController) {
@@ -80,44 +65,38 @@ fun ElderHomeScreen(nav: NavController) {
         return
     }
 
-    VatraScreen(title = null) {
-        myName?.let { Text(RomanianNames.youAreProtected(it), style = MaterialTheme.typography.displaySmall) }
-        Text("Dacă ceva nu e în regulă, apasă butonul roșu.", style = MaterialTheme.typography.bodyLarge)
-        HelpNowButton(onClick = { HelpNowLauncher.open(nav) })
-        if (!hasHelpers) {
-            MessageBox("Nu ai ales încă oamenii tăi de sprijin. Fără ei, cererea de ajutor nu are cui să plece.", MessageKind.INFO)
-            BigButton(text = "Alege oamenii de sprijin", color = VatraColors.Calm, onClick = { nav.navigate(Routes.helpers) })
-        }
-        if (listening) {
-            SecondaryButton(text = "Oprește ascultarea", onClick = { CallListenService.stop(context) })
-        } else {
-            BigButton(text = "Ascultă apelul", color = VatraColors.Calm, onClick = {
+    ElderHomeContent(
+        state = ElderHomeState(
+            name = myName,
+            hasHelpers = hasHelpers,
+            listening = listening,
+            micDenied = micDenied && !listening,
+            protectionReady = protectionReady,
+        ),
+        actions = ElderHomeActions(
+            onHelpNow = { HelpNowLauncher.open(nav) },
+            onChooseHelpers = { nav.navigate(Routes.helpers) },
+            onListen = {
                 if (hasMicPermission(context)) {
                     micDenied = false
                     CallListenService.start(context)
                 } else {
                     micPermission.launch(Manifest.permission.RECORD_AUDIO)
                 }
-            })
-        }
-        when {
-            listening -> MessageBox(LISTENING_TEXT, MessageKind.INFO)
-            micDenied -> MessageBox(NO_MIC_TEXT, MessageKind.ERROR)
-        }
-
-        // Sub „Ascultă apelul”, ca butonul de apel să nu fie împins în jos de carduri.
-        ConnectionSuggestion()  // agentul Legătură: doar pentru omul de pe acest telefon
-        FamilySignalsSection()  // propunerile „ar vrea să vorbiți” și rezumatele primite
-        PlansHomeCard(nav)
-
-        if (!protectionReady) SmallLink("Pornește protecția la apeluri", onClick = { showProtection = true })
-        SmallLink("Oamenii mei de sprijin", onClick = { nav.navigate(Routes.helpers) })
-        SmallLink("Familia mea", onClick = { nav.navigate(Routes.family) })
-        SmallLink("Planurile noastre", onClick = { nav.navigate(Routes.plans) })
-        SmallLink("Când pot fi anunțat", onClick = { nav.navigate(Routes.availability) })
-        SmallLink("Ce se trimite despre mine", onClick = { nav.navigate(Routes.consents) })
-        SmallLink("Jurnal", onClick = { nav.navigate(Routes.journal) })
-    }
+            },
+            onStopListening = { CallListenService.stop(context) },
+            onCheckMessage = { nav.navigate(Routes.check) },
+            // Fără HelpNowLauncher: ecranul arată contactele, dar nu trimite nicio cerere.
+            onCallSomeone = { nav.navigate(Routes.helpNow) },
+            onSettings = { nav.navigate(Routes.settings) },
+            onProtection = { showProtection = true },
+        ),
+        notices = {
+            ConnectionSuggestion()  // agentul Legătură: doar pentru omul de pe acest telefon
+            FamilySignalsSection()  // propunerile „ar vrea să vorbiți” și rezumatele primite
+            PlansHomeCard(nav)
+        },
+    )
 }
 
 private fun hasMicPermission(context: Context): Boolean =

@@ -1,5 +1,6 @@
 package ro.vatra.ui.kids
 
+import ro.vatra.ui.theme.InfoCard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -15,7 +16,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,15 +43,7 @@ import ro.vatra.ui.theme.VatraDimens
  */
 
 @Composable
-fun ColorCard(color: Color, content: @Composable ColumnScope.() -> Unit) {
-    Surface(color = color, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(VatraDimens.Gap),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            content = content,
-        )
-    }
-}
+fun ColorCard(color: Color, content: @Composable ColumnScope.() -> Unit) = InfoCard(color = color, content = content)
 
 /** Un video, un canal sau un site: miniatura, titlul și canalul. */
 @Composable

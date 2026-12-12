@@ -37,7 +37,7 @@ private const val TAG = "VatraOnboarding"
  * Apoi `onDone`, iar Nav duce la ecranul rolului și golește stiva.
  */
 @Composable
-fun OnboardingScreen(onDone: () -> Unit) {
+fun OnboardingScreen(onDone: () -> Unit, onDevEntry: (() -> Unit)? = null) {
     val context = LocalContext.current
     var accepted by rememberSaveable { mutableStateOf(false) }
     var entry by rememberSaveable { mutableStateOf(ENTRY_CHOICE) }
@@ -71,7 +71,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
         when (entry) {
             ENTRY_INVITE -> InviteCodeStep(onAccepted = onJoined, onBack = { entry = ENTRY_CHOICE })
             ENTRY_CREATE -> CreateFamilyStep(onCreated = onJoined, onBack = { entry = ENTRY_CHOICE })
-            else -> WelcomeStep(onInvite = { entry = ENTRY_INVITE }, onCreate = { entry = ENTRY_CREATE })
+            else -> WelcomeStep(onInvite = { entry = ENTRY_INVITE }, onCreate = { entry = ENTRY_CREATE }, onDevEntry = onDevEntry)
         }
         return
     }

@@ -1,5 +1,8 @@
 package ro.vatra.sensors.share
 
+import ro.vatra.core.model.Role
+import ro.vatra.core.Session
+import androidx.compose.runtime.produceState
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -89,7 +92,9 @@ class ShareActivity : ComponentActivity() {
 
     @Composable
     private fun Screen(content: @Composable () -> Unit) {
-        VatraTheme {
+        // Același aspect ca în aplicație: la bunică, text și butoane mari. Până se citește rolul, varianta mare.
+        val role by produceState(initialValue = Role.ELDER) { value = Session.member()?.role ?: Role.ADULT }
+        VatraTheme(role) {
             Surface(modifier = Modifier.fillMaxSize()) {
                 Box(modifier = Modifier.fillMaxSize().safeDrawingPadding()) { content() }
             }

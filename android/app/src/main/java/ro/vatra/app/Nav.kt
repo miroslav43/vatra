@@ -1,13 +1,9 @@
 package ro.vatra.app
 
 import android.net.Uri
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -22,6 +18,7 @@ import ro.vatra.app.onboarding.OnboardingScreen
 import ro.vatra.core.Session
 import ro.vatra.core.model.Role
 import ro.vatra.ui.availability.AvailabilityScreen
+import ro.vatra.ui.check.CheckMessageScreen
 import ro.vatra.ui.consents.ConsentsScreen
 import ro.vatra.ui.dns.FamilyDnsScreen
 import ro.vatra.ui.elder.ElderHomeScreen
@@ -37,6 +34,8 @@ import ro.vatra.ui.minor.BlockScreen
 import ro.vatra.ui.minor.KidAboutScreen
 import ro.vatra.ui.minor.MinorHomeScreen
 import ro.vatra.ui.plans.PlansScreen
+import ro.vatra.ui.plans.ProposePlanView
+import ro.vatra.ui.settings.SettingsScreen
 
 /**
  * TOATE rutele aplicației. Numele constantelor sunt chiar șirurile rutelor.
@@ -63,6 +62,9 @@ object Routes {
     const val kids = "kids"
     const val kid = "kid/{kidId}"
     const val kidAbout = "kidAbout"
+    const val settings = "settings"
+    const val check = "check"
+    const val proposePlan = "proposePlan"
 
     const val ARG_INCIDENT_ID = "incidentId"
     const val ARG_DOMAIN = "domain"
@@ -85,20 +87,30 @@ object Routes {
     }
 }
 
+private const val FADE_MS = 180
+
 /** Graful de navigare. `startDestination` îl decide MainActivity din Session. */
 @Composable
 fun VatraNavHost(nav: NavHostController, startDestination: String, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
-    NavHost(navController = nav, startDestination = startDestination, modifier = modifier) {
+    NavHost(
+        navController = nav,
+        startDestination = startDestination,
+        modifier = modifier,
+        enterTransition = { fadeIn(tween(FADE_MS)) },
+        exitTransition = { fadeOut(tween(FADE_MS)) },
+    ) {
         composable(Routes.rolePicker) { RolePickerScreen(nav) }
         composable(Routes.onboarding) {
-            OnboardingWithDevEntry(nav) {
+            // Apăsare lungă pe logo → rolePicker, doar în debug: ecranele se pot vedea fără server.
+            val devEntry: (() -> Unit)? = if (BuildConfig.DEBUG) ({ nav.navigate(Routes.rolePicker) }) else null
+            OnboardingScreen(onDevEntry = devEntry, onDone = {
                 scope.launch {
                     val role = Session.member()?.role
                     val target = if (role != null) Routes.startFor(role) else Routes.onboarding
                     nav.navigate(target) { popUpTo(nav.graph.id) { inclusive = true } }
                 }
-            }
+            })
         }
         composable(Routes.elderHome) { ElderHomeScreen(nav) }
         composable(Routes.helpNow) { HelpNowScreen(nav) }
@@ -138,23 +150,14 @@ fun VatraNavHost(nav: NavHostController, startDestination: String, modifier: Mod
             KidScreen(nav, entry.arguments?.getString(Routes.ARG_KID_ID).orEmpty())
         }
         composable(Routes.kidAbout) { KidAboutScreen(nav) }
-    }
-}
-
-/**
- * Onboarding-ul real (codul de invitație). În build-urile de debug, sub el apare o intrare mică spre
- * RolePicker, ca să se poată vedea ecranele fără server; în release nu există.
- */
-@Composable
-private fun OnboardingWithDevEntry(nav: NavHostController, onDone: () -> Unit) {
-    if (!BuildConfig.DEBUG) {
-        OnboardingScreen(onDone = onDone)
-        return
-    }
-    Column(modifier = Modifier.fillMaxSize()) {
-        Box(modifier = Modifier.weight(1f)) { OnboardingScreen(onDone = onDone) }
-        TextButton(onClick = { nav.navigate(Routes.rolePicker) }, modifier = Modifier.fillMaxWidth()) {
-            Text("Dezvoltare: alege rolul fără cod", style = MaterialTheme.typography.labelMedium)
+        composable(Routes.settings) { SettingsScreen(nav) }
+        composable(Routes.check) { CheckMessageScreen(nav) }
+        composable(Routes.proposePlan) {
+            ProposePlanView(
+                // Planul trimis se vede în listă, la „Propuse de mine”.
+                onSent = { nav.navigate(Routes.plans) { popUpTo(Routes.proposePlan) { inclusive = true } } },
+                onCancel = { nav.popBackStack() },
+            )
         }
     }
 }

@@ -9,21 +9,32 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavHostController
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,10 +44,12 @@ import kotlinx.coroutines.launch
 import ro.vatra.core.connection.AllGoodWorker
 import ro.vatra.BuildConfig
 import ro.vatra.core.Session
+import ro.vatra.core.model.Role
 import ro.vatra.core.push.KidPush
 import ro.vatra.core.push.PushRegistration
 import ro.vatra.core.push.VatraMessagingService
 import ro.vatra.core.queue.HelpQueue
+import ro.vatra.ui.kids.KidsAvailability
 import ro.vatra.ui.theme.VatraTheme
 
 /**
@@ -71,11 +84,7 @@ class MainActivity : ComponentActivity() {
         setIntent(cleanIntent())
         lifecycleScope.launch { resumeSessionWork() }
         setContent {
-            VatraTheme {
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    VatraRoot(routeState, onRouteHandled = { pendingRoute.value = null })
-                }
-            }
+            VatraRoot(routeState, onRouteHandled = { pendingRoute.value = null })
         }
     }
 
@@ -112,17 +121,31 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun VatraRoot(pendingRoute: StateFlow<String?>, onRouteHandled: () -> Unit) {
     var start by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) { if (start == null) start = resolveStartDestination() }
+    var role by rememberSaveable { mutableStateOf(Role.ADULT) }
+    LaunchedEffect(Unit) {
+        if (start == null) {
+            role = readRole() ?: Role.ADULT
+            start = resolveStartDestination()
+        }
+    }
 
     val destination = start
-    if (destination == null) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
-        }
-        return
-    }
     val nav = rememberNavController()
-    VatraNavHost(nav = nav, startDestination = destination, modifier = Modifier.fillMaxSize().safeDrawingPadding())
+    val entry by nav.currentBackStackEntryAsState()
+    val currentRoute = entry?.destination?.route
+    // Rolul dă mărimea textului și accentul: se schimbă după onboarding sau (în debug) din rolePicker.
+    LaunchedEffect(currentRoute) { role = roleOn(currentRoute) ?: role }
+
+    VatraTheme(role) {
+        Surface(modifier = Modifier.fillMaxSize()) {
+            if (destination == null) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            } else {
+                VatraShell(nav, role, currentRoute, destination)
+            }
+        }
+    }
+    if (destination == null) return
 
     val route by pendingRoute.collectAsStateWithLifecycle()
     LaunchedEffect(route) {
@@ -132,6 +155,37 @@ private fun VatraRoot(pendingRoute: StateFlow<String?>, onRouteHandled: () -> Un
         onRouteHandled()
     }
 }
+
+/** Ecranul curent și, dacă e o filă, meniul de jos. Cu tastatura deschisă, meniul se ascunde. */
+@Composable
+private fun VatraShell(nav: NavHostController, role: Role, currentRoute: String?, startDestination: String) {
+    val kidsAvailable by KidsAvailability.available.collectAsStateWithLifecycle()
+    val tabs = remember(role, kidsAvailable) { tabsFor(role, kidsAvailable == true) }
+    val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val showBar = !keyboardOpen && tabs.any { it.route == currentRoute }
+    val sides = if (showBar) WindowInsetsSides.Top + WindowInsetsSides.Horizontal else WindowInsetsSides.Top + WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
+
+    CompositionLocalProvider(LocalTabRoutes provides tabs.map { it.route }.toSet()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            VatraNavHost(
+                nav = nav,
+                startDestination = startDestination,
+                modifier = Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(sides)),
+            )
+            if (showBar) BottomBar(tabs, currentRoute, onSelect = { tab -> openTab(nav, tabs, tab) })
+        }
+    }
+}
+
+/** Rolul pentru ruta curentă; null = rămâne cel de dinainte (de exemplu, în onboarding). */
+private suspend fun roleOn(route: String?): Role? = when (route) {
+    null, Routes.onboarding, Routes.rolePicker -> null
+    Routes.elderHome -> Role.ELDER
+    Routes.minorHome -> Role.MINOR
+    else -> readRole()
+}
+
+private suspend fun readRole(): Role? = if (readTokenOrNull().isNullOrBlank()) null else Session.member()?.role
 
 private suspend fun resolveStartDestination(): String {
     val token = readTokenOrNull()

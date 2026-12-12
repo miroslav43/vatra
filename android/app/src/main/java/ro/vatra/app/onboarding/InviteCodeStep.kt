@@ -47,7 +47,7 @@ fun InviteCodeStep(onAccepted: () -> Unit, onBack: (() -> Unit)? = null) {
 
     VatraScreen(title = "Am un cod de invitație", onBack = if (loading) null else onBack) {
         Text(
-            "Scrie codul de invitație primit de la familie.",
+            "Scrie codul primit de la cineva din familie.",
             style = MaterialTheme.typography.bodyLarge,
         )
         OutlinedTextField(

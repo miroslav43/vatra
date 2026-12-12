@@ -1,5 +1,19 @@
 package ro.vatra.sensors.share
 
+import ro.vatra.ui.theme.SmallLink
+import ro.vatra.ui.theme.SecondaryButton
+import ro.vatra.ui.theme.MessageKind
+import ro.vatra.ui.theme.MessageBox
+import ro.vatra.ui.theme.InfoCard
+import ro.vatra.ui.theme.BigButton
+import ro.vatra.R
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Row
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -7,7 +21,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -61,11 +74,11 @@ fun CheckResultScreen(
 
 @Composable
 private fun NoRiskContent(outcome: CheckOutcome, onDone: () -> Unit) {
-    Banner(text = "Nu am observat nimic suspect", background = VatraColors.CalmContainer, color = VatraColors.Safe)
+    Verdict("Nu am observat nimic suspect", R.drawable.ic_check_circle, VatraColors.Safe, VatraColors.SafeContainer)
     if (outcome.detail.isNotBlank()) {
         Text(outcome.detail, style = MaterialTheme.typography.bodyLarge)
     }
-    PrimaryBigButton(label = "Bine", onClick = onDone, color = VatraColors.Calm)
+    BigButton("Bine", onClick = onDone)
 }
 
 @Composable
@@ -78,28 +91,40 @@ private fun RiskContent(
     onSkip: () -> Unit,
 ) {
     val high = outcome.risk == Risk.HIGH
-    Banner(
+    Verdict(
         text = outcome.headline.ifBlank { "Ai grijă cu acest mesaj." },
-        background = if (high) VatraColors.DangerContainer else VatraColors.EmberContainer,
-        color = if (high) VatraColors.Danger else VatraColors.Ember,
+        icon = R.drawable.ic_warning,
+        color = if (high) MaterialTheme.colorScheme.error else VatraColors.Attention,
+        container = if (high) VatraColors.DangerContainer else VatraColors.EmberContainer,
     )
     val labels = PatternLabels.of(outcome.patterns)
     if (labels.isNotEmpty()) {
-        Text("Ce am observat:", style = MaterialTheme.typography.titleMedium)
-        labels.forEach { label -> Text("•  $label", style = MaterialTheme.typography.bodyLarge) }
+        InfoCard {
+            Text("Ce am observat", style = MaterialTheme.typography.titleMedium)
+            labels.forEach { label ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(
+                        painterResource(R.drawable.ic_error),
+                        contentDescription = null,
+                        tint = if (high) MaterialTheme.colorScheme.error else VatraColors.Attention,
+                        modifier = Modifier.size(24.dp),
+                    )
+                    Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                }
+            }
+        }
     }
     if (outcome.detail.isNotBlank()) {
         Text(outcome.detail, style = MaterialTheme.typography.bodyLarge)
     }
-    PrimaryBigButton(label = "Sun pe cineva cunoscut", onClick = onCallSomeone)
-    PrimaryBigButton(
-        label = "Cere părerea ${RomanianNames.genitive(helperName)}",
+    BigButton("Sun pe cineva cunoscut", onClick = onCallSomeone, icon = R.drawable.ic_call_fill)
+    SecondaryButton(
+        text = "Cere părerea ${RomanianNames.genitive(helperName)}",
         onClick = onAskOpinion,
-        color = VatraColors.Calm,
         enabled = help !is HelpState.Queued,
     )
     HelpStatus(help, helperName)
-    SecondaryBigButton(label = "Sar peste", onClick = onSkip)
+    SmallLink("Sar peste", onClick = onSkip)
 }
 
 @Composable
@@ -115,21 +140,13 @@ private fun HelpStatus(help: HelpState, helperName: String?) {
             DeliveryStatus.FAILED -> "Cererea nu a putut pleca. Sună pe cineva cunoscut."
         }
     }
-    val color = if (help is HelpState.Failed) VatraColors.Danger else VatraColors.Ink
-    Text(text, style = MaterialTheme.typography.bodyLarge, color = color)
+    val failed = help is HelpState.Failed || (help is HelpState.Queued && help.status == DeliveryStatus.FAILED)
+    MessageBox(text, if (failed) MessageKind.ERROR else MessageKind.SUCCESS)
 }
 
 @Composable
 private fun OfflineBadge() {
-    Text(
-        text = "Verificare fără internet: am verificat doar pe telefon, mai simplu decât de obicei.",
-        style = MaterialTheme.typography.bodyMedium,
-        color = VatraColors.Ink,
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(VatraColors.PaperMuted, RoundedCornerShape(12.dp))
-            .padding(12.dp),
-    )
+    MessageBox("Verificare fără internet: am verificat doar pe telefon, mai simplu decât de obicei.")
 }
 
 /** Discret: textul nu a plecat de pe telefon (setarea „Verific mesajele doar pe telefon”). */
@@ -137,22 +154,29 @@ private fun OfflineBadge() {
 private fun PhoneOnlyNote() {
     Text(
         text = "Verificat pe telefon",
-        style = MaterialTheme.typography.bodyMedium,
-        color = VatraColors.Ink,
-        modifier = Modifier.fillMaxWidth(),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 
+/** Verdictul, primul lucru de pe ecran: pictograma și propoziția, pe fundalul culorii lui. */
 @Composable
-internal fun Banner(text: String, background: Color, color: Color) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.headlineMedium,
-        color = color,
+internal fun Verdict(text: String, @DrawableRes icon: Int, color: Color, container: Color) {
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(background, RoundedCornerShape(20.dp))
-            .padding(20.dp)
-            .semantics { heading() },
-    )
+            .background(container, MaterialTheme.shapes.extraLarge)
+            .padding(horizontal = 24.dp, vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(56.dp))
+        Text(
+            text,
+            style = MaterialTheme.typography.headlineSmall,
+            color = color,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { heading() },
+        )
+    }
 }

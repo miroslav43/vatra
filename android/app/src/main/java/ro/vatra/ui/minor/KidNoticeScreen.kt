@@ -12,6 +12,10 @@ import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
 import ro.vatra.shield.KidZone
 import ro.vatra.shield.KidZoneInfo
+import ro.vatra.ui.theme.SecondaryButton
+import ro.vatra.ui.theme.MessageKind
+import ro.vatra.ui.theme.MessageBox
+import ro.vatra.ui.theme.BigButton
 import ro.vatra.ui.theme.InfoCard
 import ro.vatra.ui.theme.SmallLink
 import ro.vatra.ui.theme.UiResult
@@ -121,9 +125,9 @@ internal fun KidNoticeScreen(zone: KidZoneInfo, onLater: () -> Unit, onHelp: () 
             "Dacă ceva nu ți se pare în regulă, spune-i tutorelui. Poate schimba regulile oricând.",
             style = MaterialTheme.typography.bodyLarge,
         )
-        error?.let { ErrorCard(it) }
+        error?.let { MessageBox(it, MessageKind.ERROR) }
         BigButton(
-            label = if (sending) "Se trimite…" else "Am înțeles",
+            text = if (sending) "Se trimite…" else "Am înțeles",
             enabled = !sending,
             onClick = {
                 sending = true
@@ -138,7 +142,7 @@ internal fun KidNoticeScreen(zone: KidZoneInfo, onLater: () -> Unit, onHelp: () 
                 }
             },
         )
-        BigOutlinedButton("Ajutor acum", onClick = onHelp)
+        SecondaryButton("Ajutor acum", onClick = onHelp)
         SmallLink("Citesc mai târziu", onClick = onLater)
     }
 }

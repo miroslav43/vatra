@@ -1,5 +1,7 @@
 package ro.vatra.sensors.call
 
+import ro.vatra.R
+import android.content.res.Resources
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
 import android.content.Context
@@ -34,6 +36,10 @@ internal class WarningOverlay(private val service: AccessibilityService) {
     private val windowManager: WindowManager? = service.getSystemService(WindowManager::class.java)
     private val themed: Context = ContextThemeWrapper(service, android.R.style.Theme_Material_Light_NoActionBar)
     private var root: View? = null
+
+    // Fontul aplicației; fără el (nu ar trebui), avertizarea apare oricum, cu fontul telefonului.
+    private val regularFont: Typeface = try { service.resources.getFont(R.font.inter) } catch (e: Resources.NotFoundException) { Typeface.DEFAULT }
+    private val boldFont: Typeface = Typeface.create(regularFont, BOLD_WEIGHT, false)
 
     /** @return false dacă fereastra nu a putut fi adăugată (atunci se folosește notificarea de rezervă). */
     fun show(alert: CallAlert, onPrimary: () -> Unit, onSkip: () -> Unit, onCorrect: () -> Unit): Boolean {
@@ -85,10 +91,10 @@ internal class WarningOverlay(private val service: AccessibilityService) {
             setPadding(dp(CARD_PADDING_DP), dp(CARD_PADDING_DP), dp(CARD_PADDING_DP), dp(CARD_PADDING_DP))
             background = rounded(
                 fill = if (high) VatraColors.DangerContainer.toArgb() else VatraColors.EmberContainer.toArgb(),
-                stroke = if (high) VatraColors.Danger.toArgb() else VatraColors.Ember.toArgb(),
+                stroke = if (high) VatraColors.DangerElder.toArgb() else VatraColors.Attention.toArgb(),
             )
         }
-        card.addView(text(alert.headline, HEADLINE_SP, bold = true, color = if (high) VatraColors.Danger.toArgb() else VatraColors.Ink.toArgb()).apply {
+        card.addView(text(alert.headline, HEADLINE_SP, bold = true, color = if (high) VatraColors.DangerElder.toArgb() else VatraColors.Ink.toArgb()).apply {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_ASSERTIVE
         })
         if (alert.detail.isNotBlank()) card.addView(text(alert.detail, DETAIL_SP, bold = false, color = VatraColors.Ink.toArgb()))
@@ -108,7 +114,7 @@ internal class WarningOverlay(private val service: AccessibilityService) {
         text = value
         setTextColor(color)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
-        if (bold) setTypeface(typeface, Typeface.BOLD)
+        typeface = if (bold) boldFont else regularFont
         setPadding(0, 0, 0, dp(GAP_DP))
     }
 
@@ -116,14 +122,15 @@ internal class WarningOverlay(private val service: AccessibilityService) {
         text = label
         isAllCaps = false
         setTextSize(TypedValue.COMPLEX_UNIT_SP, BUTTON_SP)
+        typeface = boldFont
         minHeight = dp(BUTTON_HEIGHT_DP)
         stateListAnimator = null
         if (primary) {
             setTextColor(VatraColors.Paper.toArgb())
-            background = rounded(fill = VatraColors.Ember.toArgb(), stroke = VatraColors.Ember.toArgb())
+            background = rounded(fill = VatraColors.AccentElder.toArgb(), stroke = VatraColors.AccentElder.toArgb(), corner = BUTTON_CORNER_DP)
         } else {
             setTextColor(VatraColors.Ink.toArgb())
-            background = rounded(fill = VatraColors.Paper.toArgb(), stroke = VatraColors.Outline.toArgb())
+            background = rounded(fill = VatraColors.Paper.toArgb(), stroke = VatraColors.Paper.toArgb(), corner = BUTTON_CORNER_DP)
         }
         setOnClickListener { onClick() }
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
@@ -136,6 +143,7 @@ internal class WarningOverlay(private val service: AccessibilityService) {
         text = label
         isAllCaps = false
         setTextSize(TypedValue.COMPLEX_UNIT_SP, LINK_SP)
+        typeface = regularFont
         setTextColor(VatraColors.Ink.toArgb())
         minHeight = dp(LINK_HEIGHT_DP)
         stateListAnimator = null
@@ -145,8 +153,8 @@ internal class WarningOverlay(private val service: AccessibilityService) {
         }
     }
 
-    private fun rounded(fill: Int, stroke: Int) = GradientDrawable().apply {
-        cornerRadius = dp(CORNER_DP).toFloat()
+    private fun rounded(fill: Int, stroke: Int, corner: Int = CORNER_DP) = GradientDrawable().apply {
+        cornerRadius = dp(corner).toFloat()
         setColor(fill)
         setStroke(dp(STROKE_DP), stroke)
     }
@@ -169,8 +177,10 @@ internal class WarningOverlay(private val service: AccessibilityService) {
         const val SIDE_MARGIN_DP = 12
         const val CARD_PADDING_DP = 20
         const val GAP_DP = 12
-        const val CORNER_DP = 24
-        const val STROKE_DP = 3
+        const val CORNER_DP = 28
+        const val BUTTON_CORNER_DP = 16
+        const val BOLD_WEIGHT = 700
+        const val STROKE_DP = 2
         const val BUTTON_HEIGHT_DP = 64
         const val HEADLINE_SP = 28f
         const val DETAIL_SP = 20f

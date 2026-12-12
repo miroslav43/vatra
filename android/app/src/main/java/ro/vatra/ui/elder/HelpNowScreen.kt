@@ -23,6 +23,7 @@ import ro.vatra.core.model.IncidentOut
 import ro.vatra.core.model.IncidentState
 import ro.vatra.core.net.Net
 import ro.vatra.core.queue.HelpQueue
+import ro.vatra.ui.theme.InfoCard
 import ro.vatra.ui.theme.LoadingBlock
 import ro.vatra.ui.theme.MessageBox
 import ro.vatra.ui.theme.MessageKind
@@ -76,46 +77,62 @@ fun HelpNowScreen(nav: NavController) {
         }
     }
 
-    VatraScreen(title = "Sună pe cineva acum") {
-        val loaded = contacts
-        if (loaded == null) {
-            LoadingBlock()
-        } else {
-            TrustedContactsList(contacts = loaded, onContactsChanged = { contacts = it })
-        }
-
-        queueError?.let { MessageBox(it, MessageKind.ERROR) }
-        if (!sendRequested) {
-            BigButton(text = "Trimite cererea de ajutor", onClick = { sendRequested = true })
-            SecondaryButton(text = "Înapoi acasă", onClick = { nav.popBackStack() })
-            return@VatraScreen
-        }
-        HelpStatusPanel(
-            stage = helpStage(outbox, incident),
-            helperName = incident?.helperName,
-            connectionProblem = connectionProblem,
-        )
-        actionError?.let { MessageBox(it, MessageKind.ERROR) }
-
-        val openIncident = incident?.takeIf { it.state != IncidentState.CLOSED }
-        if (openIncident != null) {
-            SecondaryButton(text = "Sunt bine, închide cererea", onClick = {
+    val openIncident = incident?.takeIf { it.state != IncidentState.CLOSED }
+    HelpNowContent(
+        contacts = contacts,
+        onContactsChanged = { contacts = it },
+        stage = if (sendRequested) helpStage(outbox, incident) else null,
+        helperName = incident?.helperName,
+        connectionProblem = connectionProblem,
+        error = queueError ?: actionError,
+        onSend = { sendRequested = true },
+        onSafe = openIncident?.let { open ->
+            {
                 scope.launch {
-                    when (val result = uiCall(TAG, "închiderea cererii") { Net.api().closeIncident(openIncident.incidentId) }) {
+                    when (val result = uiCall(TAG, "închiderea cererii") { Net.api().closeIncident(open.incidentId) }) {
                         is UiResult.Ok -> {
-                            incident = openIncident.copy(state = result.value.state)
+                            incident = open.copy(state = result.value.state)
                             actionError = null
                         }
                         is UiResult.Error -> actionError = result.message
                     }
                 }
-            })
+            }
+        },
+        onBack = { nav.popBackStack() },
+    )
+}
+
+/**
+ * Contactele întâi, mereu: apelul direct nu așteaptă cererea. [stage] null = nu s-a cerut nimic („Sună pe cineva”
+ * de pe ecranul principal); atunci cererea pleacă doar la apăsarea butonului. [onSafe] null = nu e ce închide.
+ */
+@Composable
+internal fun HelpNowContent(
+    contacts: List<TrustedContact>?,
+    onContactsChanged: (List<TrustedContact>) -> Unit,
+    stage: HelpStage?,
+    helperName: String?,
+    connectionProblem: Boolean,
+    error: String?,
+    onSend: () -> Unit,
+    onSafe: (() -> Unit)?,
+    onBack: () -> Unit,
+) {
+    VatraScreen(title = if (stage == null) "Sună pe cineva" else "Sună pe cineva acum", onBack = onBack) {
+        if (contacts == null) LoadingBlock() else TrustedContactsList(contacts, onContactsChanged)
+        error?.let { MessageBox(it, MessageKind.ERROR) }
+        if (stage == null) {
+            InfoCard {
+                Text("Vrei să anunți și familia?", style = MaterialTheme.typography.titleLarge)
+                Text("Află doar că ai nevoie de ajutor.", style = MaterialTheme.typography.bodyLarge)
+                BigButton(text = "Trimite cererea de ajutor", color = MaterialTheme.colorScheme.error, onClick = onSend)
+            }
+            return@VatraScreen
         }
-        Text(
-            "Poți închide ecranul: cererea pleacă oricum.",
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        SecondaryButton(text = "Înapoi acasă", onClick = { nav.popBackStack() })
+        HelpStatusPanel(stage = stage, helperName = helperName, connectionProblem = connectionProblem)
+        if (onSafe != null) SecondaryButton(text = "Sunt bine, închide cererea", onClick = onSafe)
+        Text("Poți închide ecranul: cererea pleacă oricum.", style = MaterialTheme.typography.bodyMedium)
     }
 }
 

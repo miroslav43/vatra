@@ -1,7 +1,9 @@
 package ro.vatra.ui.plans
 
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import ro.vatra.ui.theme.VatraColors
+import ro.vatra.ui.theme.MenuRow
+import ro.vatra.ui.theme.GroupedList
+import ro.vatra.R
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,8 +15,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.navigation.NavController
 import kotlinx.coroutines.launch
 import ro.vatra.app.Routes
-import ro.vatra.ui.theme.InfoCard
-import ro.vatra.ui.theme.SecondaryButton
 import ro.vatra.ui.theme.UiResult
 
 /**
@@ -37,8 +37,7 @@ fun PlansHomeCard(nav: NavController) {
     }
 
     val text = nudge ?: return
-    InfoCard {
-        Text(text, style = MaterialTheme.typography.bodyLarge)
-        SecondaryButton(text = "Planurile noastre", onClick = { nav.navigate(Routes.plans) })
+    GroupedList {
+        MenuRow("Planurile noastre", R.drawable.ic_event, { nav.navigate(Routes.plans) }, detail = text, tint = VatraColors.Attention)
     }
 }

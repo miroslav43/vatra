@@ -1,22 +1,30 @@
 package ro.vatra.ui.kids
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import ro.vatra.app.Routes
+import ro.vatra.app.tabBack
 import ro.vatra.core.Session
 import ro.vatra.core.model.KidOut
 import ro.vatra.core.model.KidsResponse
 import ro.vatra.core.model.PersonRef
 import ro.vatra.core.model.Role
+import ro.vatra.ui.theme.Avatar
 import ro.vatra.ui.theme.BigButton
 import ro.vatra.ui.theme.InfoCard
 import ro.vatra.ui.theme.LoadingBlock
@@ -26,8 +34,6 @@ import ro.vatra.ui.theme.SecondaryButton
 import ro.vatra.ui.theme.UiResult
 import ro.vatra.ui.theme.VatraColors
 import ro.vatra.ui.theme.VatraScreen
-
-private val ROUTE_MISSING = setOf(404, 501)
 
 /** Pentru cine se pornește zona: un copil nou, fără telefon ([person] null), sau un minor din familie. */
 private data class Setup(val person: PersonRef?)
@@ -67,7 +73,7 @@ fun KidsScreen(nav: NavController) {
         return
     }
 
-    VatraScreen(title = "Copiii mei", onBack = { nav.popBackStack() }) {
+    VatraScreen(title = "Copiii mei", onBack = tabBack(nav, Routes.kids)) {
         if (role != null && role != Role.ADULT) {
             Text("„Copiii mei” e doar pentru adulții familiei.", style = MaterialTheme.typography.bodyLarge)
             return@VatraScreen
@@ -131,37 +137,44 @@ internal const val NOTICE_WAITING =
     "Nu pornește nimic până când copilul nu citește pe ecranul lui ce vezi tu și apasă „Am înțeles”."
 
 /**
- * Intrarea din ecranul principal al adultului, cu numărul cererilor. Dacă serverul nu are încă zona copilului,
- * butonul rămâne, fără număr, și nu mai întreabă.
+ * Pe ecranul principal al adultului, doar când un copil așteaptă un răspuns: alertele întâi, apoi cererile de voie.
+ * Restul timpului, copiii sunt în meniul de jos.
  */
 @Composable
 fun KidsHomeButton(nav: NavController) {
     var adult by remember { mutableStateOf(false) }
-    var available by remember { mutableStateOf(true) }
-    var requests by remember { mutableIntStateOf(0) }
-    var alerts by remember { mutableIntStateOf(0) }
+    var kids by remember { mutableStateOf<List<KidOut>>(emptyList()) }
+    val available by KidsAvailability.available.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) { adult = Session.member()?.role == Role.ADULT }
-    KidsRefresh(key = Unit, enabled = adult && available) {
-        when (val result = loadKids()) {
-            is UiResult.Ok -> {
-                requests = result.value.kids.sumOf { it.openRequests }
-                alerts = result.value.kids.sumOf { it.unseenAlerts }
-            }
-            is UiResult.Error -> if (result.httpCode in ROUTE_MISSING) available = false
-        }
+    KidsRefresh(key = Unit, enabled = adult && available != false) {
+        (loadKids() as? UiResult.Ok)?.let { kids = it.value.kids }
     }
-    if (!adult) return
+    if (adult) KidsWaiting(kids, onOpen = { kid -> nav.navigate(Routes.kid(kid.id)) })
+}
 
-    val details = listOfNotNull(
-        KidTexts.alerts(alerts).takeIf { alerts > 0 },
-        KidTexts.requests(requests).takeIf { requests > 0 },
-    )
-    val label = (listOf("Copiii mei") + details).joinToString(" · ")
-    val open = { nav.navigate(Routes.kids) }
-    when {
-        alerts > 0 -> BigButton(label, onClick = open, color = VatraColors.Danger)
-        requests > 0 -> BigButton(label, onClick = open, color = VatraColors.Calm)
-        else -> SecondaryButton(label, onClick = open)
+@Composable
+fun KidsWaiting(kids: List<KidOut>, onOpen: (KidOut) -> Unit) {
+    val waiting = kids.filter { it.unseenAlerts > 0 || it.openRequests > 0 }.sortedByDescending { it.unseenAlerts }
+    waiting.forEach { kid ->
+        val alert = kid.unseenAlerts > 0
+        InfoCard(color = if (alert) VatraColors.DangerContainer else VatraColors.CalmContainer) {
+            val waitingFor = listOfNotNull(
+                KidTexts.alerts(kid.unseenAlerts).takeIf { alert },
+                "${KidTexts.requests(kid.openRequests)} de voie".takeIf { kid.openRequests > 0 },
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Avatar(kid.displayName, kid.id, size = 48.dp)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(kid.displayName, style = MaterialTheme.typography.titleLarge)
+                    Text(waitingFor.joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            if (alert) {
+                BigButton("Vezi alerta", color = MaterialTheme.colorScheme.error, onClick = { onOpen(kid) })
+            } else {
+                BigButton("Răspunde", onClick = { onOpen(kid) })
+            }
+        }
     }
 }

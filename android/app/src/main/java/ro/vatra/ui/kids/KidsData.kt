@@ -1,5 +1,8 @@
 package ro.vatra.ui.kids
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -39,7 +42,22 @@ const val KIDS_POLL_MS = 10_000L
 /** Codurile la care serverul zonei copilului scrie un mesaj pentru om. */
 private val READABLE_CODES = setOf(403, 404, 409, 410, 422, 429, 503)
 
-suspend fun loadKids(): UiResult<KidsResponse> = kidCall("copiii mei") { kids() }
+/** Știe serverul de zona copilului? null = încă nu am întrebat. Un server mai vechi răspunde 404 sau 501. */
+object KidsAvailability {
+    private val ROUTE_MISSING = setOf(404, 501)
+    private val state = MutableStateFlow<Boolean?>(null)
+    val available: StateFlow<Boolean?> = state.asStateFlow()
+
+    internal fun onResult(result: UiResult<*>) {
+        when {
+            result is UiResult.Ok -> state.value = true
+            result is UiResult.Error && result.httpCode in ROUTE_MISSING -> state.value = false
+        }
+    }
+}
+
+suspend fun loadKids(): UiResult<KidsResponse> =
+    kidCall("copiii mei") { kids() }.also(KidsAvailability::onResult)
 
 /** Ca `planCall`: un apel la zona copilului, cu mesajul în română scris de server, dacă există. */
 suspend fun <T> kidCall(what: String, block: suspend KidsApi.() -> T): UiResult<T> {

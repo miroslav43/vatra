@@ -15,7 +15,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import ro.vatra.ui.theme.VatraColors
+import ro.vatra.ui.theme.BigButton
+import ro.vatra.ui.theme.ScreenTitle
+import ro.vatra.ui.theme.SecondaryButton
 import ro.vatra.ui.theme.VatraDimens
 
 /** „Verific mesajul…” cât rulează OCR-ul și verificarea. */
@@ -26,7 +28,7 @@ internal fun WorkingScreen() {
         verticalArrangement = Arrangement.spacedBy(VatraDimens.Gap, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        CircularProgressIndicator(modifier = Modifier.size(64.dp), color = VatraColors.Ember)
+        CircularProgressIndicator(modifier = Modifier.size(56.dp))
         Text("Verific mesajul…", style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
         Text(
             "Durează câteva secunde.",
@@ -53,9 +55,9 @@ internal fun MessageScreen(
             .padding(VatraDimens.ScreenPadding),
         verticalArrangement = Arrangement.spacedBy(VatraDimens.Gap),
     ) {
-        Banner(text = title, background = VatraColors.PaperMuted, color = VatraColors.Ink)
+        ScreenTitle(title, modifier = Modifier.padding(top = 20.dp))
         Text(body, style = MaterialTheme.typography.bodyLarge)
-        PrimaryBigButton(label = primaryLabel, onClick = onPrimary)
-        if (secondaryLabel != null) SecondaryBigButton(label = secondaryLabel, onClick = onSecondary)
+        BigButton(primaryLabel, onClick = onPrimary)
+        if (secondaryLabel != null) SecondaryButton(secondaryLabel, onClick = onSecondary)
     }
 }

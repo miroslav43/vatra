@@ -1,5 +1,6 @@
 package ro.vatra.ui.connection
 
+import ro.vatra.R
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,7 +27,6 @@ import ro.vatra.ui.theme.PhoneDialog
 import ro.vatra.ui.theme.SecondaryButton
 import ro.vatra.ui.theme.SmallLink
 import ro.vatra.ui.theme.UiResult
-import ro.vatra.ui.theme.VatraColors
 import ro.vatra.ui.theme.openDialer
 import ro.vatra.ui.theme.uiCall
 
@@ -88,7 +88,7 @@ fun ConnectionSuggestion() {
     InfoCard {
         Text(suggestionText(current.candidateName), style = MaterialTheme.typography.titleLarge)
         error?.let { MessageBox(it, MessageKind.ERROR) }
-        BigButton(text = RomanianNames.callNow(current.candidateName), color = VatraColors.Calm, enabled = !busy, onClick = {
+        BigButton(text = RomanianNames.callNow(current.candidateName), icon = R.drawable.ic_call_fill, enabled = !busy, onClick = {
             scope.launch {
                 val phone = Session.phone(current.candidateId)
                 if (phone != null) dialAndMarkDone(phone) else askPhone = true

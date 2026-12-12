@@ -10,10 +10,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import ro.vatra.ui.theme.SecondaryButton
+import ro.vatra.ui.theme.BigButton
+import ro.vatra.sensors.share.Verdict
+import ro.vatra.R
 import ro.vatra.core.model.Risk
-import ro.vatra.sensors.share.Banner
-import ro.vatra.sensors.share.PrimaryBigButton
-import ro.vatra.sensors.share.SecondaryBigButton
 import ro.vatra.ui.theme.SmallLink
 import ro.vatra.ui.theme.VatraColors
 import ro.vatra.ui.theme.VatraDimens
@@ -32,14 +33,15 @@ fun CallAlertScreen(alert: CallAlert, onPrimary: () -> Unit, onSkip: () -> Unit,
             .padding(VatraDimens.ScreenPadding),
         verticalArrangement = Arrangement.spacedBy(VatraDimens.Gap),
     ) {
-        Banner(
+        Verdict(
             text = alert.headline,
-            background = if (high) VatraColors.DangerContainer else VatraColors.EmberContainer,
-            color = if (high) VatraColors.Danger else VatraColors.Ember,
+            icon = R.drawable.ic_warning,
+            color = if (high) MaterialTheme.colorScheme.error else VatraColors.Attention,
+            container = if (high) VatraColors.DangerContainer else VatraColors.EmberContainer,
         )
         if (alert.detail.isNotBlank()) Text(alert.detail, style = MaterialTheme.typography.bodyLarge)
-        PrimaryBigButton(label = alert.primaryLabel, onClick = onPrimary)
-        if (alert.showSkip) SecondaryBigButton(label = "Sar peste", onClick = onSkip)
+        BigButton(alert.primaryLabel, onClick = onPrimary)
+        if (alert.showSkip) SecondaryButton("Sar peste", onClick = onSkip)
         if (alert.showCorrection) SmallLink(text = CallAlerts.CORRECTION_LABEL, onClick = onCorrect)
     }
 }

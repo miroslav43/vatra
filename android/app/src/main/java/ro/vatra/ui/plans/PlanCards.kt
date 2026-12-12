@@ -1,27 +1,19 @@
 package ro.vatra.ui.plans
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import ro.vatra.core.model.PlanAnswer
 import ro.vatra.core.model.PlanOut
 import ro.vatra.ui.theme.BigButton
 import ro.vatra.ui.theme.InfoCard
 import ro.vatra.ui.theme.SecondaryButton
 import ro.vatra.ui.theme.VatraColors
-import ro.vatra.ui.theme.VatraDimens
 
 /*
  * Cardurile din „Planurile noastre”. Fiecare card arată numele planului și fraza lui, la persoana
@@ -32,11 +24,11 @@ import ro.vatra.ui.theme.VatraDimens
 @Composable
 fun QuestionCard(plan: PlanOut, busy: Boolean, onAnswer: (PlanAnswer) -> Unit) {
     val partner = plan.partner.displayName
-    ColoredCard(VatraColors.CalmContainer) {
+    InfoCard(color = VatraColors.CalmContainer) {
         Text(PlanTexts.question(plan.kind), style = MaterialTheme.typography.titleLarge)
         Text(PlanTexts.sentence(plan.kind, partner), style = MaterialTheme.typography.bodyLarge)
         Text(PlanTexts.answerVisibility(partner), style = MaterialTheme.typography.bodyMedium)
-        BigButton(text = "Da, a ajutat", color = VatraColors.Safe, enabled = !busy, onClick = { onAnswer(PlanAnswer.HELPED) })
+        BigButton(text = "Da, a ajutat", enabled = !busy, onClick = { onAnswer(PlanAnswer.HELPED) })
         SecondaryButton(text = "Nu prea", enabled = !busy, onClick = { onAnswer(PlanAnswer.NOT_REALLY) })
         QuietButton(text = "Sar peste", enabled = !busy, onClick = { onAnswer(PlanAnswer.SKIPPED) })
     }
@@ -46,11 +38,11 @@ fun QuestionCard(plan: PlanOut, busy: Boolean, onAnswer: (PlanAnswer) -> Unit) {
 @Composable
 fun IncomingCard(plan: PlanOut, busy: Boolean, onAccept: () -> Unit, onDecline: () -> Unit) {
     val partner = plan.partner.displayName
-    ColoredCard(VatraColors.EmberContainer) {
+    InfoCard(color = VatraColors.EmberContainer) {
         Text(PlanTexts.incomingHeader(partner), style = MaterialTheme.typography.titleMedium)
         Text(PlanTexts.title(plan.kind), style = MaterialTheme.typography.titleLarge)
         Text(PlanTexts.sentence(plan.kind, partner), style = MaterialTheme.typography.bodyLarge)
-        BigButton(text = "Accept", color = VatraColors.Calm, enabled = !busy, onClick = onAccept)
+        BigButton(text = "Accept", enabled = !busy, onClick = onAccept)
         SecondaryButton(text = "Nu acum", enabled = !busy, onClick = onDecline)
         Text("„Nu acum” doar șterge propunerea. Nu pleacă niciun mesaj.", style = MaterialTheme.typography.bodyMedium)
     }
@@ -107,17 +99,6 @@ fun EndPlanDialog(plan: PlanOut, onConfirm: () -> Unit, onDismiss: () -> Unit) {
         confirmButton = { TextButton(onClick = onConfirm) { Text("Da, încheie") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Renunț") } },
     )
-}
-
-@Composable
-private fun ColoredCard(color: Color, content: @Composable ColumnScope.() -> Unit) {
-    Surface(color = color, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(VatraDimens.Gap),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            content = content,
-        )
-    }
 }
 
 /** Acțiune discretă, cu text („Sar peste”, „Retrage propunerea”); se poate dezactiva. */

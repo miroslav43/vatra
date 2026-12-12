@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import ro.vatra.R
 import ro.vatra.core.Session
 import ro.vatra.core.model.PersonRef
 import ro.vatra.sensors.share.RomanianNames
@@ -48,7 +49,7 @@ fun TrustedContactsList(contacts: List<TrustedContact>, onContactsChanged: (List
     contacts.forEach { contact ->
         val phone = contact.phone
         if (phone != null) {
-            BigButton(text = "Sună pe ${contact.person.displayName}", color = VatraColors.Safe, onClick = { dial(phone) })
+            BigButton(text = "Sună pe ${contact.person.displayName}", color = VatraColors.Safe, icon = R.drawable.ic_call_fill, onClick = { dial(phone) })
         } else {
             SecondaryButton(
                 text = "Scrie numărul ${RomanianNames.genitive(contact.person.displayName)}",

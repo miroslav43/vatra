@@ -74,6 +74,18 @@ android {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
 
+    // Capturile ecranelor, fără telefon: ./gradlew :app:testPhoneDebugUnitTest → app/build/capturi/
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all {
+                it.systemProperty("roborazzi.test.record", "true")
+                it.systemProperty("robolectric.graphicsMode", "NATIVE")
+                it.maxHeapSize = "1g"
+            }
+        }
+    }
+
     lint {
         // Versiunile sunt fixate intenționat (compatibile cu AGP 8.13 + compileSdk 36); vezi libs.versions.toml.
         disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
@@ -121,4 +133,11 @@ dependencies {
     implementation(libs.firebase.messaging)
     // ML Kit, modelul latin inclus în APK (fără descărcare la prima folosire).
     implementation(libs.mlkit.text.recognition)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
 }

@@ -1,5 +1,15 @@
 package ro.vatra.ui.elder
 
+import ro.vatra.ui.theme.VatraColors
+import ro.vatra.R
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,11 +74,19 @@ fun HelpStatusPanel(stage: HelpStage, helperName: String?, connectionProblem: Bo
         val reached = PROGRESS.indexOf(stage)
         PROGRESS.forEachIndexed { index, step ->
             val done = index <= reached
-            Text(
-                text = (if (done) "✓ " else "○ ") + step.label,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (index == reached) FontWeight.Bold else FontWeight.Normal,
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    painterResource(if (done) R.drawable.ic_check_circle_fill else R.drawable.ic_circle),
+                    contentDescription = if (done) "Făcut" else "Urmează",
+                    tint = if (done) VatraColors.Safe else VatraColors.Outline,
+                    modifier = Modifier.size(24.dp),
+                )
+                Text(
+                    text = step.label,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (index == reached) FontWeight.Bold else FontWeight.Normal,
+                )
+            }
         }
         if (connectionProblem && stage != HelpStage.PENDING) {
             Text("Nu am legătură cu serverul acum. Încerc din nou.", style = MaterialTheme.typography.bodySmall)

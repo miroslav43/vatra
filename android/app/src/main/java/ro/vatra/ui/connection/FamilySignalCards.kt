@@ -1,5 +1,6 @@
 package ro.vatra.ui.connection
 
+import ro.vatra.R
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,7 +28,6 @@ import ro.vatra.ui.theme.PhoneDialog
 import ro.vatra.ui.theme.PollWhileVisible
 import ro.vatra.ui.theme.SecondaryButton
 import ro.vatra.ui.theme.UiResult
-import ro.vatra.ui.theme.VatraColors
 import ro.vatra.ui.theme.formatLocalTime
 import ro.vatra.ui.theme.openDialer
 import ro.vatra.ui.theme.uiCall
@@ -57,7 +57,7 @@ fun ProposalCard(item: InboxItem, onTalked: () -> Unit) {
         Text(proposalHeadline(item.subjectName), style = MaterialTheme.typography.titleLarge)
         Text(formatLocalTime(item.createdAt), style = MaterialTheme.typography.bodyMedium)
         error?.let { MessageBox(it, MessageKind.ERROR) }
-        BigButton(text = RomanianNames.callNow(item.subjectName), color = VatraColors.Calm, onClick = {
+        BigButton(text = RomanianNames.callNow(item.subjectName), icon = R.drawable.ic_call_fill, onClick = {
             scope.launch {
                 val phone = Session.phone(person.id)
                 if (phone != null) dial(phone) else askPhone = true

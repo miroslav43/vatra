@@ -1,5 +1,20 @@
 package ro.vatra.ui.helper
 
+import ro.vatra.ui.theme.StatusPill
+import ro.vatra.ui.theme.Avatar
+import ro.vatra.core.model.Urgency
+import ro.vatra.R
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,7 +37,6 @@ import ro.vatra.core.model.SignalType
 import ro.vatra.core.net.Net
 import ro.vatra.sensors.share.RomanianNames
 import ro.vatra.ui.theme.BigButton
-import ro.vatra.ui.theme.InfoCard
 import ro.vatra.ui.theme.LoadingBlock
 import ro.vatra.ui.theme.MessageBox
 import ro.vatra.ui.theme.MessageKind
@@ -87,20 +101,9 @@ private fun RequestScreenContent(nav: NavController, incidentId: String) {
 
     val dial: (String) -> Unit = { phone -> actionError = if (openDialer(context, phone)) null else NO_DIALER_MESSAGE }
 
-    VatraScreen(title = "Cerere de ajutor", onBack = { nav.popBackStack() }) {
-        loadError?.let { MessageBox(it, MessageKind.ERROR) }
+    val call: () -> Unit = {
         val current = incident
-        if (current == null) {
-            if (loadError == null) LoadingBlock()
-            return@VatraScreen
-        }
-        IncidentSummary(current)
-        actionError?.let { MessageBox(it, MessageKind.ERROR) }
-        if (current.state == IncidentState.CLOSED) {
-            SecondaryButton(text = "Înapoi la cereri", onClick = { nav.popBackStack() })
-            return@VatraScreen
-        }
-        BigButton(text = RomanianNames.callNow(current.subjectName), onClick = {
+        if (current != null) {
             if (current.state == IncidentState.HELP_REQUESTED) {
                 acceptInBackground(scope, current) { result -> incident = result.first; actionError = result.second }
             }
@@ -113,16 +116,23 @@ private fun RequestScreenContent(nav: NavController, incidentId: String) {
                     else -> actionError = "Nu știu pe cine să sun. Verifică internetul și încearcă din nou."
                 }
             }
-        })
-        BigButton(text = "E în siguranță", color = VatraColors.Safe, onClick = {
+        }
+    }
+    RequestContent(
+        incident = incident,
+        loadError = loadError,
+        actionError = actionError,
+        onCall = call,
+        onSafe = {
             scope.launch {
                 when (val result = uiCall(TAG, "închiderea cererii") { Net.api().closeIncident(incidentId) }) {
                     is UiResult.Ok -> nav.popBackStack()
                     is UiResult.Error -> actionError = result.message
                 }
             }
-        })
-    }
+        },
+        onBack = { nav.popBackStack() },
+    )
 
     askPhoneFor?.let { person ->
         PhoneDialog(
@@ -138,18 +148,66 @@ private fun RequestScreenContent(nav: NavController, incidentId: String) {
 }
 
 @Composable
+internal fun RequestContent(
+    incident: IncidentOut?,
+    loadError: String?,
+    actionError: String?,
+    onCall: () -> Unit,
+    onSafe: () -> Unit,
+    onBack: () -> Unit,
+) {
+    VatraScreen(title = null, onBack = onBack) {
+        loadError?.let { MessageBox(it, MessageKind.ERROR) }
+        if (incident == null) {
+            if (loadError == null) LoadingBlock()
+            return@VatraScreen
+        }
+        IncidentSummary(incident)
+        actionError?.let { MessageBox(it, MessageKind.ERROR) }
+        if (incident.state == IncidentState.CLOSED) return@VatraScreen
+        BigButton(text = RomanianNames.callNow(incident.subjectName), icon = R.drawable.ic_call_fill, onClick = onCall)
+        SecondaryButton(text = "E în siguranță", icon = R.drawable.ic_check_circle, onClick = onSafe)
+    }
+}
+
+@Composable
 private fun IncidentSummary(incident: IncidentOut) {
     val kind = if (incident.situation == null) SignalType.HELP_NOW else SignalType.HELP_REQUEST
-    InfoCard {
-        Text(helpHeadline(incident.subjectName, kind, incident.situation), style = MaterialTheme.typography.titleLarge)
-        urgencyText(incident.urgency)?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
-        val state = incidentStateText(incident.state)
-        val helper = incident.helperName
-        val stateLine = if (incident.state == IncidentState.ACCEPTED && helper != null) "$state de $helper" else state
-        stateLine?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+    val closed = incident.state == IncidentState.CLOSED
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Avatar(incident.subjectName, incident.subjectId ?: incident.subjectName, size = 88.dp)
+        Text(
+            helpHeadline(incident.subjectName, kind, incident.situation),
+            style = MaterialTheme.typography.headlineSmall,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { heading() },
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!closed) {
+                urgencyText(incident.urgency)?.let { text ->
+                    val high = incident.urgency == Urgency.HIGH
+                    StatusPill(
+                        text,
+                        color = if (high) VatraColors.Danger else VatraColors.Attention,
+                        container = if (high) VatraColors.DangerContainer else VatraColors.EmberContainer,
+                        icon = R.drawable.ic_warning,
+                    )
+                }
+            }
+            val helper = incident.helperName
+            val state = incidentStateText(incident.state)
+            val line = if (incident.state == IncidentState.ACCEPTED && helper != null) "$state de $helper" else state
+            line?.let { StatusPill(it, color = VatraColors.InkSecondary, container = VatraColors.Paper) }
+        }
         Text(
             "Vatra nu trimite conversația sau mesajul, doar situația.",
             style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
         )
     }
 }

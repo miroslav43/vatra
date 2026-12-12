@@ -1,19 +1,25 @@
 package ro.vatra.ui.theme
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -21,19 +27,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import ro.vatra.R
 
 /*
- * Componente comune pentru ecranele Vatra: butoane mari, mesaje clare, un singur stil.
- * Gândite pentru bunică: text mare, ținte mari de apăsat, o singură acțiune principală pe ecran.
+ * Componentele comune ale tuturor ecranelor Vatra. Mărimile și accentul vin din rol (VatraTheme).
+ * Regula: o singură acțiune plină (BigButton) pe ecran; restul sunt SecondaryButton, rânduri sau linkuri.
  */
 
-/** Înălțimea butonului roșu „Ajutor acum”. */
+/** Înălțimea butonului roșu „Ajutor acum” pe ecranul bunicii. */
 val HelpButtonHeight = 160.dp
 
-/** Ecran cu titlu, buton „Înapoi” opțional și conținut care se derulează. */
+/** Ecran cu titlu mare, „Înapoi” opțional și conținut care se derulează. */
 @Composable
 fun VatraScreen(
     title: String?,
@@ -44,90 +56,155 @@ fun VatraScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(VatraDimens.ScreenPadding),
+            .padding(horizontal = VatraDimens.ScreenPadding)
+            .padding(top = if (onBack != null) 4.dp else 20.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(VatraDimens.Gap),
     ) {
         if (onBack != null) BackLink(onBack)
-        if (title != null) Text(title, style = MaterialTheme.typography.headlineMedium)
+        if (title != null) ScreenTitle(title)
         content()
     }
 }
 
 @Composable
-fun BackLink(onBack: () -> Unit) {
-    TextButton(onClick = onBack) { Text("← Înapoi", style = MaterialTheme.typography.labelLarge) }
+fun ScreenTitle(title: String, modifier: Modifier = Modifier) {
+    Text(title, style = MaterialTheme.typography.headlineMedium, modifier = modifier.semantics { heading() })
 }
 
-/** Acțiunea principală a ecranului. */
+@Composable
+fun BackLink(onBack: () -> Unit) {
+    TextButton(
+        onClick = onBack,
+        contentPadding = PaddingValues(start = 0.dp, end = 12.dp),
+        modifier = Modifier.heightIn(min = 48.dp),
+    ) {
+        Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = null, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.width(6.dp))
+        Text("Înapoi", style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+/** Acțiunea principală a ecranului. Fără [color], ia accentul rolului. */
 @Composable
 fun BigButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    color: Color = VatraColors.Ember,
+    color: Color = Color.Unspecified,
+    @DrawableRes icon: Int? = null,
 ) {
     Button(
         onClick = onClick,
         enabled = enabled,
-        colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = VatraColors.Paper),
+        shape = MaterialTheme.shapes.medium,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = color.takeOrElse { MaterialTheme.colorScheme.primary },
+            contentColor = VatraColors.Paper,
+        ),
         modifier = modifier.fillMaxWidth().heightIn(min = VatraDimens.ButtonHeight),
-    ) {
-        Text(text, textAlign = TextAlign.Center)
-    }
+    ) { ButtonLabel(text, icon) }
 }
 
-/** Acțiune secundară, cu contur. */
+/** Acțiune secundară: fundal în nuanța accentului, fără contur. */
 @Composable
-fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    OutlinedButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier.fillMaxWidth().heightIn(min = VatraDimens.ButtonHeight),
-    ) {
-        Text(text, textAlign = TextAlign.Center)
-    }
-}
-
-/** Intrare mică, discretă (Jurnal, „Ce se trimite despre mine”). */
-@Composable
-fun SmallLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    TextButton(onClick = onClick, modifier = modifier.fillMaxWidth()) {
-        Text(text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
-    }
-}
-
-/** Butonul uriaș, roșu, „Ajutor acum”. */
-@Composable
-fun HelpNowButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun SecondaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    @DrawableRes icon: Int? = null,
+) {
     Button(
         onClick = onClick,
-        colors = ButtonDefaults.buttonColors(containerColor = VatraColors.Danger, contentColor = VatraColors.Paper),
-        modifier = modifier.fillMaxWidth().heightIn(min = HelpButtonHeight),
+        enabled = enabled,
+        shape = MaterialTheme.shapes.medium,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.primary,
+        ),
+        modifier = modifier.fillMaxWidth().heightIn(min = VatraDimens.ButtonHeight),
+    ) { ButtonLabel(text, icon) }
+}
+
+@Composable
+private fun ButtonLabel(text: String, @DrawableRes icon: Int?) {
+    if (icon != null) {
+        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(10.dp))
+    }
+    Text(text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+}
+
+/** Acțiune discretă, doar text („Renunț”, „Citesc mai târziu”). */
+@Composable
+fun SmallLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    TextButton(onClick = onClick, modifier = modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        Text(text, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+    }
+}
+
+/** „Ajutor acum”: uriaș la bunică, cât un buton înalt la ceilalți. Singurul buton roșu plin. */
+@Composable
+fun HelpNowButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val elder = LocalVatraStyle.current.isElder
+    Button(
+        onClick = onClick,
+        shape = if (elder) MaterialTheme.shapes.extraLarge else MaterialTheme.shapes.large,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.error,
+            contentColor = VatraColors.Paper,
+        ),
+        modifier = modifier.fillMaxWidth().heightIn(min = if (elder) HelpButtonHeight else 64.dp),
     ) {
-        Text("Ajutor acum", fontSize = 40.sp, lineHeight = 48.sp, textAlign = TextAlign.Center)
+        Text(
+            "Ajutor acum",
+            style = if (elder) MaterialTheme.typography.displaySmall else MaterialTheme.typography.titleLarge,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
 enum class MessageKind { INFO, ERROR, SUCCESS }
 
-/** Un mesaj scurt, pe fundal colorat (eroare, informație sau confirmare). */
+/** Un mesaj scurt, cu pictogramă. TalkBack îl citește când apare. */
 @Composable
 fun MessageBox(text: String, kind: MessageKind = MessageKind.INFO) {
-    val background = when (kind) {
-        MessageKind.INFO -> VatraColors.CalmContainer
-        MessageKind.ERROR -> VatraColors.DangerContainer
-        MessageKind.SUCCESS -> VatraColors.PaperMuted
+    val scheme = MaterialTheme.colorScheme
+    val (background, tint, icon) = when (kind) {
+        MessageKind.INFO -> Triple(scheme.primaryContainer, scheme.primary, R.drawable.ic_info)
+        MessageKind.ERROR -> Triple(scheme.errorContainer, scheme.error, R.drawable.ic_error)
+        MessageKind.SUCCESS -> Triple(scheme.tertiaryContainer, scheme.tertiary, R.drawable.ic_check_circle)
     }
-    Surface(color = background, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
-        Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(VatraDimens.Gap))
+    Surface(
+        color = background,
+        contentColor = VatraColors.Ink,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Row(
+            modifier = Modifier.padding(VatraDimens.Gap),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+            Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        }
     }
 }
 
-/** Un card simplu, cu fundal gri deschis. */
+/** Cardul alb al aplicației. [color] doar când cardul cere atenție (vezi VatraColors.*Container). */
 @Composable
-fun InfoCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Surface(color = VatraColors.PaperMuted, shape = MaterialTheme.shapes.medium, modifier = modifier.fillMaxWidth()) {
+fun InfoCard(
+    modifier: Modifier = Modifier,
+    color: Color = VatraColors.Paper,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Surface(
+        color = color,
+        contentColor = VatraColors.Ink,
+        shape = MaterialTheme.shapes.medium,
+        modifier = modifier.fillMaxWidth(),
+    ) {
         Column(
             modifier = Modifier.padding(VatraDimens.Gap),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -139,11 +216,11 @@ fun InfoCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() 
 @Composable
 fun LoadingBlock(text: String = "Se încarcă…") {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(vertical = VatraDimens.Gap),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 40.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        CircularProgressIndicator()
-        Text(text, style = MaterialTheme.typography.bodyMedium)
+        CircularProgressIndicator(strokeWidth = 3.dp, modifier = Modifier.size(32.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

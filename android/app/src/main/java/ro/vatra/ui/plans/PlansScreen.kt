@@ -1,5 +1,8 @@
 package ro.vatra.ui.plans
 
+import ro.vatra.ui.theme.SectionTitle
+import ro.vatra.ui.theme.EmptyState
+import ro.vatra.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -14,6 +17,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.navigation.NavController
 import kotlinx.coroutines.launch
+import ro.vatra.app.Routes
+import ro.vatra.app.tabBack
 import ro.vatra.core.model.PlanAnswer
 import ro.vatra.core.model.PlanOut
 import ro.vatra.ui.theme.BigButton
@@ -21,7 +26,6 @@ import ro.vatra.ui.theme.LoadingBlock
 import ro.vatra.ui.theme.MessageBox
 import ro.vatra.ui.theme.MessageKind
 import ro.vatra.ui.theme.UiResult
-import ro.vatra.ui.theme.VatraColors
 import ro.vatra.ui.theme.VatraScreen
 
 /**
@@ -90,11 +94,11 @@ fun PlansScreen(nav: NavController) {
         )
     }
 
-    VatraScreen(title = "Planurile noastre", onBack = { nav.popBackStack() }) {
+    VatraScreen(title = "Planurile noastre", onBack = tabBack(nav, Routes.plans)) {
         Text(
-            "Un plan e o înțelegere mică între doi oameni din familie. Îl vedeți doar voi doi. " +
-                "Nu vin notificări: propunerile apar aici când deschizi aplicația.",
+            "O înțelegere mică între doi oameni. O vedeți doar voi doi.",
             style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         notice?.let { MessageBox(it, MessageKind.SUCCESS) }
         error?.let { MessageBox(it, MessageKind.ERROR) }
@@ -112,7 +116,7 @@ fun PlansScreen(nav: NavController) {
                 onWithdraw = { plan -> act("Ai retras propunerea.") { endPlan(plan.id) } },
             )
         }
-        BigButton(text = "Propune un plan", color = VatraColors.Calm, enabled = !busy, onClick = {
+        BigButton(text = "Propune un plan", enabled = !busy, onClick = {
             notice = null
             proposing = true
         })
@@ -130,9 +134,10 @@ private fun PlanSections(
     onWithdraw: (PlanOut) -> Unit,
 ) {
     if (plans.isEmpty()) {
-        Text(
-            "Nu aveți încă niciun plan. De exemplu: înainte să trimiți bani, îl suni pe cineva drag.",
-            style = MaterialTheme.typography.bodyLarge,
+        EmptyState(
+            R.drawable.ic_event,
+            "Niciun plan încă",
+            "De exemplu: înainte să trimiți bani, suni pe cineva drag.",
         )
         return
     }
@@ -148,7 +153,7 @@ private fun PlanSections(
 @Composable
 private fun Section(title: String, plans: List<PlanOut>, card: @Composable (PlanOut) -> Unit) {
     if (plans.isEmpty()) return
-    Text(title, style = MaterialTheme.typography.titleLarge)
+    SectionTitle(title)
     plans.forEach { plan -> card(plan) }
 }
 

@@ -21,6 +21,9 @@ import ro.vatra.ui.kids.ItemRow
 import ro.vatra.ui.kids.ProfileContent
 import ro.vatra.ui.kids.kidCall
 import ro.vatra.ui.kids.rememberKidActions
+import ro.vatra.ui.theme.MessageKind
+import ro.vatra.ui.theme.MessageBox
+import ro.vatra.ui.theme.BigButton
 import ro.vatra.ui.theme.InfoCard
 import ro.vatra.ui.theme.LoadingBlock
 import ro.vatra.ui.theme.UiResult
@@ -50,7 +53,7 @@ fun KidAboutScreen(nav: NavController) {
     LaunchedEffect(Unit) { reload() }
 
     VatraScreen(title = "Ce știe Vatra despre mine", onBack = { nav.popBackStack() }) {
-        error?.let { ErrorCard(it) }
+        error?.let { MessageBox(it, MessageKind.ERROR) }
         val current = mine
         if (current == null) {
             if (error == null) LoadingBlock()
@@ -94,7 +97,7 @@ private fun ReplyCard(sent: String?, reload: suspend () -> Unit) {
         )
         ActionMessages(actions)
         BigButton(
-            label = if (actions.busy) "Se trimite…" else "Trimite",
+            text = if (actions.busy) "Se trimite…" else "Trimite",
             enabled = text.isNotBlank() && !actions.busy,
             onClick = {
                 val reply = text.trim()

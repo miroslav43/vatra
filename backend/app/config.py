@@ -32,6 +32,19 @@ def _int(name: str, default: int) -> int:
         raise ConfigError(f"{name} trebuie să fie un număr întreg, nu {raw!r}") from exc
 
 
+def _float(name: str, default: float) -> float:
+    raw = os.environ.get(name)
+    if raw is None or raw == "":
+        return default
+    try:
+        value = float(raw)
+    except ValueError as exc:
+        raise ConfigError(f"{name} trebuie să fie un număr, nu {raw!r}") from exc
+    if value <= 0:
+        raise ConfigError(f"{name} trebuie să fie mai mare decât 0, nu {raw!r}")
+    return value
+
+
 def _str(name: str, default: str | None = None) -> str | None:
     raw = os.environ.get(name)
     return raw if raw not in (None, "") else default
@@ -49,6 +62,7 @@ class Settings:
     device_token_secret: str | None
     escalation_seconds: int
     demo_call_scenario: str
+    coordinator_timeout_s: float  # Vatra Coordonator: timpul maxim al modelului, apoi regula
 
     def require_api(self) -> None:
         """Pornirea API-ului și a worker-ului: oprește procesul cu un mesaj clar."""
@@ -84,6 +98,7 @@ def load_settings() -> Settings:
         device_token_secret=_str("DEVICE_TOKEN_SECRET"),
         escalation_seconds=_int("ESCALATION_SECONDS", 60),
         demo_call_scenario=_str("DEMO_CALL_SCENARIO", "bank_fraud") or "bank_fraud",
+        coordinator_timeout_s=_float("COORDINATOR_TIMEOUT_S", 3.0),
     )
 
 

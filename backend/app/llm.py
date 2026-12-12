@@ -5,7 +5,8 @@ Reguli (docs/ARCHITECTURE.md, „Contractele agenților”):
   promptul de sistem nu conține niciodată text venit din afară;
 - răspunsul se validează pe schemă; un răspuns invalid se reîncearcă o singură dată;
 - la timeout, eroare sau refuz se aplică regula de rezervă, fără a propaga excepția;
-- logurile conțin doar agentul, latența, tokenii și dacă s-a folosit rezerva.
+- logurile conțin doar agentul, latența, tokenii și dacă s-a folosit rezerva;
+- `run_agent_sync` face același lucru pentru codul sincron (Vatra Coordonator, zona familiei).
 
 Parametrii API confirmați cu skill-ul claude-api (SDK anthropic 2.x):
 - JSON pe schemă: `output_config={"format": {"type": "json_schema", "schema": ...}}`;
@@ -98,6 +99,7 @@ class _Usage:
 
 
 _client: AsyncAnthropic | None = None
+_sync_client: anthropic.Anthropic | None = None
 
 
 def _get_client() -> AsyncAnthropic:
@@ -106,6 +108,14 @@ def _get_client() -> AsyncAnthropic:
     if _client is None:
         _client = AsyncAnthropic(api_key=settings.anthropic_api_key, max_retries=0)
     return _client
+
+
+def _get_sync_client() -> anthropic.Anthropic:
+    """Clientul sincron (pentru `run_agent_sync`), tot leneș, tot fără reîncercări în SDK."""
+    global _sync_client
+    if _sync_client is None:
+        _sync_client = anthropic.Anthropic(api_key=settings.anthropic_api_key, max_retries=0)
+    return _sync_client
 
 
 def wrap_data(data: str) -> str:
@@ -187,6 +197,18 @@ def _fallback_reason(exc: BaseException) -> str:
     return "error"
 
 
+def _skip(
+    name: str, started: float, usage: _Usage, timeout_s: float, fallback: Callable[[], T]
+) -> AgentOutcome[T] | None:
+    """Rezerva fără apel: modelul oprit sau prea puțin timp rămas; altfel None."""
+    if not settings.llm_enabled:
+        return AgentOutcome(fallback(), True, _log(name, started, usage, "disabled"))
+    settings.require_llm()  # LLM_ENABLED=true fără cheie: ConfigError, oprire cu mesaj clar
+    if timeout_s < _MIN_TIMEOUT_S:
+        return AgentOutcome(fallback(), True, _log(name, started, usage, "budget"))
+    return None
+
+
 async def _guarded(
     name: str,
     attempt: Callable[[_Usage], Any],
@@ -195,11 +217,9 @@ async def _guarded(
 ) -> AgentOutcome[T]:
     started = time.perf_counter()
     usage = _Usage()
-    if not settings.llm_enabled:
-        return AgentOutcome(fallback(), True, _log(name, started, usage, "disabled"))
-    settings.require_llm()  # LLM_ENABLED=true fără cheie: ConfigError, oprire cu mesaj clar
-    if timeout_s < _MIN_TIMEOUT_S:
-        return AgentOutcome(fallback(), True, _log(name, started, usage, "budget"))
+    skipped = _skip(name, started, usage, timeout_s, fallback)
+    if skipped is not None:
+        return skipped
     try:
         value = await asyncio.wait_for(attempt(usage), timeout=timeout_s)
     except Exception as exc:  # noqa: BLE001 - orice eșec duce la rezervă, nu în sus
@@ -234,6 +254,59 @@ async def run_agent(
         raise _InvalidResponse()
 
     return await _guarded(name, attempt, timeout_s, fallback)
+
+
+def run_agent_sync(
+    name: str,
+    system: str,
+    data: str,
+    output_model: type[T],
+    timeout_s: float,
+    fallback: Callable[[], T],
+    *,
+    max_tokens: int = 512,
+) -> AgentOutcome[T]:
+    """Varianta sincronă a lui `run_agent`, pentru codul sincron (rute sync, worker, fire).
+
+    Aceeași cerere (`build_request`, `wrap_data`, schema), o reîncercare la răspuns invalid,
+    rezerva la orice eroare și același log fără conținut. Timpul total e ținut cu un termen:
+    fiecare încercare primește doar cât a rămas (timeout-ul clientului HTTP).
+    """
+    started = time.perf_counter()
+    usage = _Usage()
+    skipped = _skip(name, started, usage, timeout_s, fallback)
+    if skipped is not None:
+        return skipped
+    request = build_request(system, output_model, max_tokens, with_tools=False)
+    messages = [{"role": "user", "content": wrap_data(data)}]
+    deadline = time.monotonic() + timeout_s
+    try:
+        value = _attempt_sync(request, messages, output_model, deadline, usage)
+    except Exception as exc:  # noqa: BLE001 - orice eșec duce la rezervă, nu în sus
+        return AgentOutcome(fallback(), True, _log(name, started, usage, _fallback_reason(exc)))
+    return AgentOutcome(value, False, _log(name, started, usage, "no"))
+
+
+def _attempt_sync(
+    request: dict[str, Any],
+    messages: list[dict[str, Any]],
+    output_model: type[T],
+    deadline: float,
+    usage: _Usage,
+) -> T:
+    client = _get_sync_client()
+    for retry in range(2):
+        remaining = deadline - time.monotonic()
+        if remaining < _MIN_TIMEOUT_S:
+            raise TimeoutError()
+        message = client.messages.create(messages=messages, timeout=remaining, **request)
+        usage.add(message)
+        try:
+            return _parse(message, output_model)
+        except (_InvalidResponse, ValidationError):
+            if retry == 1:
+                raise
+    raise _InvalidResponse()
 
 
 def _run_tool(by_name: dict[str, ToolSpec], block: Any) -> dict[str, Any]:

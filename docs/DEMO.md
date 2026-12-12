@@ -43,6 +43,10 @@ Prima pornire descarcă modelul (~0,5 GB) înainte ca serverul să răspundă la
 | Agentul Conținut (scut) | `classify` pe un domeniu nou: o singură descărcare a paginii, verdictul AI salvat și citit din bază a doua oară |
 | Model blocat (nu răspunde 30 s) | `/companion/check` răspunde în 4,8 s din reguli; la apel, avertizările vin cu ~6–7 s mai târziu decât fără model, tot sub ținta de 15 s |
 
+**Notificările FCM, fără proiect Firebase:** worker-ul real, cu un cont de serviciu generat local și punctele Google (token OAuth, `messages:send`) redirecționate spre un server simulat. Autentificarea merge; fiecare notificare are doar `{"title":"Vatra","body":"Ai o cerere de ajutor"}`, `data.kind` și prioritate `high`; livrările trec în `SENT`; un destinatar fără token rămâne pe polling (`NO_TOKENS`). Neverificat: primirea pe un telefon real (cere `google-services.json` și contul de serviciu adevărat).
+
+**nginx:** `nginx -t` trece pentru `cluj.solemtrix.ro.conf` și `casino-test.conf`. Cu un certificat de test, ca după certbot, `GET /v1/health` merge prin HTTPS, iar WebSocket-ul se deschide prin WSS (`101`): avertizările și `help_sent` sosesc la fel ca direct. Jurnalul de acces nginx scrie `/v1/invites/***/accept`, fără cod. Neverificat: DNS-ul și certificatul real pe VM.
+
 Neverificat încă, fiindcă lipsesc cheile sau accesul: apelul real la `claude-haiku-5-5`, Speechmatics/AssemblyAI, FCM real, deploy-ul pe VM, sunetul unui apel adevărat pe difuzor.
 
 ## B. De verificat cu telefoanele

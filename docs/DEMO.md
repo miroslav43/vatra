@@ -90,6 +90,29 @@ Neverificat încă, fiindcă lipsesc cheile sau accesul: apelul real la `claude-
 
 Butonul de corecție a fost apăsat pe emulator, în overlay și pe ecranul de rezervă (vezi E, „Ecranele noi”). Neverificat: apăsat pe un telefon, în timpul unui apel adevărat.
 
+**Scutul, coloana „Țintă”: lista ONJN la zi, recenzia contestațiilor, măsurile.** Postgres 16 propriu, API pe 8223 și worker, `LLM_ENABLED=false`, `seed --reset` la început și la sfârșit:
+
+| Ce | Rezultat |
+| --- | --- |
+| `seed --reset` | 3.058 de verdicte LIST, ca înainte; `shield_list_entries`: `onjn` 3.012, `gambling_test` 25, `adult_test` 25, toate `SEED` |
+| `onjn_sync --once --file` cu 10 domenii | refuzat (`too_small new=10 current=3012`, WARNING), nimic schimbat, cod de ieșire 1 |
+| `--file` cu lista din care lipsesc 3 domenii și la care s-au adăugat 2 (unul scris `WWW.Pariuri-…` cu CRLF) | `added=2 removed=3 unblocked=3`; cele 2 sunt LIST `gambling` (intrare `SYNC`), cele 3 LIST `none`; `GET /shield/lists?since=<vechi>` și `since=0`: cele 2 în `add`, cele 3 în `remove`; `classify` pe unul scos → ALLOW din LIST; pe unul nou și pe un subdomeniu al lui → BLOCK |
+| A doua sincronizare: scos `1xbet.com` (e și în `gambling_test`), readus unul scos | `added=1 removed=1 unblocked=0`; `1xbet.com` rămâne BLOCK și nu apare în `remove`; cel readus apare în `add`; a treia rulare: `unchanged` |
+| Worker-ul cu `ONJN_SYNC_HOURS=0.005`, rulare reală pe URL-ul oficial | fir separat, bucla outbox merge în paralel (PUSH, ESCALATE); prima rulare: `applied added=3 removed=2 unblocked=2 total=3012` (a readus baza modificată de testele de mai sus la lista oficială, 3.012 domenii, ca în copia din repo), apoi `unchanged` la fiecare 18 s, ~0,3–0,4 s pe descărcare. Notă: `curl` cu User-Agent-ul lui implicit primește 403 de la onjn.gov.ro, httpx cu `ListSync/1.0` primește lista |
+| Fără `REVIEW_TOKEN` | `/v1/review/appeals`, `/stats`, `POST /domains/…`, pagina și fișierele ei: 404; `/v1/web/` neatins |
+| Token lipsă, schemă `Basic`, token greșit | 401; după 10 încercări greșite în total (pagina + curl) → 429 „Prea multe încercări…”, și cu tokenul bun; tokenul nu apare în niciun log |
+| Contestații de la Andrei (`POST /shield/appeals`) pe `admiral.ro` (`gambling_test`, de 3 ori, una cu `www.`) și pe `10bet.com` (ONJN) | coada le grupează pe domeniu: număr, prima/ultima dată, motivele distincte, verdictul LIST cu lista lui, `onjn` |
+| ALLOW `admiral.ro` | REVIEW `none`, 3 contestații `ACCEPTED`; `classify` pe `admiral.ro` și `www.admiral.ro` → ALLOW din REVIEW; `/shield/lists` îl are în `remove` |
+| ALLOW `10bet.com` și `sub.10bet.com` | 409 „E în lista oficială ONJN; nu se poate debloca aici.” |
+| BLOCK `10bet.com` cu `adult` | verdict REVIEW `adult`, contestația `REJECTED`; `classify` → BLOCK `adult`; `/shield/lists` îl are în `add` cu `adult` |
+| Erori de validare | BLOCK `drugs`, ALLOW cu `gambling`, câmp în plus, `WARN`, domeniu cu majuscule sau invalid, BLOCK fără categorie pe un domeniu permis → 422, cu mesaj |
+| `GET /review/stats` | numărat corect, separat pentru contestații și pentru „verificare automată” (de ex. 4 contestații: 3 acceptate, 1 respinsă, 75%) |
+| Pagina `/v1/review/` în Chrome (filă nouă) | token prea scurt → mesaj local; token greșit → „Tokenul de recenzent lipsește sau nu e bun.”; token bun → coada și statisticile; „Deblochează” pe `betano.ro` și „Rămâne blocat” cu „conținut pentru adulți” pe un domeniu din coada automată → mesajul de confirmare, cardurile dispar, statisticile se schimbă, `classify` confirmă; un domeniu ONJN are „Deblochează” dezactivat și nota roșie; „Toate” arată și cele rezolvate; motivul `<b>test</b>` apare ca text; tokenul rămâne după reîncărcarea filei (sessionStorage), `localStorage` gol; „Ieși” îl uită; consola fără erori și fără încălcări CSP; antetele CSP, `nosniff`, `no-referrer`, `no-store` pe `index.html` și pe răspunsurile API |
+| Loguri (api, worker, CLI) | doar numere, coduri și `dom=<hmac8>`; logul de acces scrie `/v1/review/domains/***`; nginx (`nginx -t` trece) scrie la fel |
+| `python -m scripts.metrics` după 5 cereri de ajutor preluate cu `curl` (una escaladată) și 2 contestații rezolvate | mediana 5,9 s, p90 12,1 s (escaladata se măsoară de la livrarea către Ioana); contestații 1 din 2 acceptate (50%) |
+| Android: `./gradlew assembleDebug lintDebug` (excepțiile din `remove`) | build reușit, „No issues found” |
+| La sfârșit: `seed --reset`, `seed.gate_probe`, `eval.run_scenarios` | 6/6 respinse cu motivul corect; toate scenariile trec (9/9, 0/8, apelurile ca mai sus) |
+
 ## B. De verificat cu telefoanele
 
 **Pregătire:**
@@ -124,6 +147,7 @@ Butonul de corecție a fost apăsat pe emulator, în overlay și pe ecranul de r
 - dacă rolul de filtrare a apelurilor se poate da pe telefonul bunicii (vede doar numerele care nu sunt în agendă);
 - partajarea din WhatsApp și din Mesaje; OCR pe o captură cu diacritice;
 - atingerea notificării de blocare deschide ecranul „Am blocat acest site”, iar „Cred că e o greșeală” trimite contestația.
+- recenzia până pe telefon: Andrei contestă `admiral.ro`, recenzentul apasă „Deblochează” pe `/v1/review/`; după sincronizarea listei (la pornirea scutului sau în cel mult 15 minute) `admiral.ro` se deschide pe telefonul lui, deși e în `assets/shield/gambling_test.txt` (excepția din Room); un domeniu ONJN rămâne blocat.
 
 ## C. Apelul de pe scenă (F1), pas cu pas
 

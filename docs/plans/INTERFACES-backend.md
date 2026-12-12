@@ -36,7 +36,7 @@ def utcnow() -> datetime                          # datetime.now(timezone.utc)
 
 class OutboxKind(StrEnum):   PUSH, ESCALATE
 class OutboxStatus(StrEnum): PENDING, DONE, FAILED, CANCELLED
-class AppealStatus(StrEnum): OPEN, RESOLVED
+class AppealStatus(StrEnum): OPEN, RESOLVED, ACCEPTED, REJECTED   # RESOLVED nefolosit; ACCEPTED/REJECTED de la recenzent
 ```
 
 `app.db` ridică `ConfigError` la import dacă lipsește `DATABASE_URL`; acceptă și `postgresql://`, pe care îl trece pe `postgresql+psycopg://`.
@@ -57,6 +57,7 @@ class AppealStatus(StrEnum): OPEN, RESOLVED
 | `JournalEntry` | `journal_entries` | `id`, `owner_id`, `signal_id?`, `signal_type`, `recipient_id?`, `fields` (JSONB, listă de nume de câmpuri), `grant_version?`, `decision`, `reason?`, `created_at` | index (`owner_id`, `created_at`); `signal_id` fără FK |
 | `DomainVerdict` | `domain_verdicts` | `domain`, `category`, `confidence`, `source`, `decided_at`, `expires_at?` | PK `domain`; fără membri |
 | `DomainAppeal` | `domain_appeals` | `id`, `domain`, `reason`, `status` (implicit `OPEN`), `created_at` | fără membri |
+| `ShieldListMembership` (`app/db_shield_lists.py`) | `shield_list_entries` | `list_name` (`onjn`, `gambling_test`, `adult_test`), `domain`, `origin` (`SEED`/`SYNC`), `added_at` | PK (`list_name`, `domain`), index `domain`; fără membri |
 | `Invite` | `invites` | `code`, `family_id`, `role`, `display_name`, `member_id?`, `expires_at?`, `max_uses?`, `uses` | PK `code` |
 
 Nu există relații ORM (`relationship`): legăturile se fac prin interogări explicite. Toate cheile străine spre `members` au `ON DELETE CASCADE`. Nu avem migrații: `create_all` creează doar tabelele lipsă, deci o coloană nouă cere `docker compose down -v` (sau `ALTER TABLE`) și `seed --reset`.
@@ -159,7 +160,7 @@ Nu importă nimic din `app.companions` și nici din `app.gate`. Erorile sunt `fa
 
 - `app/main.py`: `app` (FastAPI). Lifespan: `settings.require_api()`, apoi `init_db()`. Toate routerele sub `/v1`, plus `GET /v1/health`. O eroare neprinsă întoarce 500 cu mesaj în română și se loghează fără mesajul excepției (doar ruta, tipul și cadrele). Loggerele `httpx`/`httpcore` sunt pe `WARNING`, ca URL-urile cerute să nu ajungă în log.
 - `app/api/routes_web.py`: pagina web a omului de sprijin, `GET /v1/web/` și fișierele din `app/web/` (listă fixă, citite la pornire), cu CSP doar 'self', `nosniff`, `no-referrer` și `no-store` pe `index.html`.
-- `app/worker/main.py`: `python -m app.worker.main`. `require_api()` (codul 2 la eroare), `init_db()`, buclă la 1 s cu `_tick()` (outbox, vezi mai sus) și heartbeat la 60 s; se oprește curat la SIGTERM.
+- `app/worker/main.py`: `python -m app.worker.main`. `require_api()` (codul 2 la eroare), `init_db()`, buclă la 1 s cu `_tick()` (outbox, vezi mai sus) și heartbeat la 60 s; se oprește curat la SIGTERM. Pe un fir separat (`worker/onjn_job.py`), sincronizarea ONJN la fiecare `ONJN_SYNC_HOURS` (0 = oprit).
 - `seed/gate_probe.py`: `python -m seed.gate_probe`. Trimite prin `gate.submit` 6 semnale greșite (`EXTRA_FIELD`, `BAD_SITUATION`, `MISSING_FIELD`, `NO_CONSENT`, `UNKNOWN_TYPE`, `NOT_AUTO_SEND`) și afișează decizia fiecăruia. Iese cu codul 0 dacă toate deciziile sunt cele așteptate. Rămân în urmă doar intrările `REJECT` din jurnal.
 - `seed/seed.py`: `python -m seed.seed [--reset]`, idempotent (inserează doar rândurile lipsă, `ON CONFLICT DO NOTHING`). `--reset` face `TRUNCATE` pe toate tabelele din metadata, inclusiv `domain_verdicts`. Funcții: `reset_all(db)`, `seed_family(db) -> dict[str, int]`. WP-A3 adaugă aici listele scutului.
 - `scripts/haiku_smoke.py`: `python -m scripts.haiku_smoke`. Triaj pe un eveniment fix, `output_config={"format": {"type": "json_schema", "schema": ...}, "effort": "low"}`, model din `ANTHROPIC_MODEL`. Ieșire: JSON cu `specialists` și `reason`; codul 2 fără cheie, 1 la eroare de API sau schemă.
@@ -193,6 +194,9 @@ Toate sub `/v1`, cu `Authorization: Bearer` în afară de `health` și `accept`.
 | `POST /shield/classify` | `ClassifyResponse` | gata | WP-A3 |
 | `POST /shield/appeals` | `AppealResponse` | gata | WP-A3 |
 | `POST /shield/status` | `DecisionResponse` | gata (doar `is_minor`) | WP-A3 |
+| `GET /review/appeals?status=OPEN\|ALL` | `ReviewAppealsResponse` | gata (`REVIEW_TOKEN`) | Țintă C |
+| `POST /review/domains/{domain}` | `ReviewDecisionResponse` | gata (`REVIEW_TOKEN`) | Țintă C |
+| `GET /review/stats` | `ReviewStatsResponse` | gata (`REVIEW_TOKEN`) | Țintă C |
 
 Stub-urile au deja dependențele (`current_member`, `get_db`) și corpul validat cu modelul din contract: o cerere fără token primește 401, una cu corp greșit 422, abia apoi 501.
 
@@ -298,6 +302,54 @@ def list_changes(db, since: int) -> ShieldListsResponse
   - `appeals` salvează domeniul (fără `www.`) și motivul, fără membru;
   - `status` cere `is_minor` (altfel 403), construiește `{"signal_id": "sig_shield_<uuid hex>", "type": "SHIELD_STATUS", "subject_id", "active", "created_at"}` și îl trimite prin `gate.submit(db, signal, auto=False)`, apoi face commit și întoarce `DecisionResponse(decision)`.
 - **`seed.seed_shield(db) -> int`:** chemat după `seed_family`. Încarcă `seed/shield/*.txt` cu `source=LIST`, încredere 1,0, fără expirare. Este idempotent; un verdict AI/REVIEW pe un domeniu din listă devine LIST. Liniile goale, `#` și `www.` se elimină.
+
+## Scutul, coloana „Țintă”: lista ONJN la zi și verificarea umană a contestațiilor
+
+**Apartenența la liste** (`app/db_shield_lists.py`, tabel nou `shield_list_entries`): `domain_verdicts` are un rând pe domeniu și nu spune din ce listă vine; aici stă (listă, domeniu). Seed-ul completează intrările pentru fiecare fișier din `seed/shield/` cu `origin=SEED` (aceleași fișiere ca `assets/shield/` de pe telefon); sincronizarea ONJN adaugă `origin=SYNC`. Un domeniu scos din ONJN de sincronizare (rând LIST cu categoria `none`) nu primește înapoi intrarea la un `seed` fără `--reset`.
+
+```python
+# shield/memberships.py
+ONJN_LIST = "onjn"
+def list_name(file_name) -> str                            # "onjn.txt" → "onjn"
+def domains_in_list(db, name) -> frozenset[str]
+def lists_by_domain(db, domains) -> dict[str, tuple[str, ...]]   # potrivire exactă
+def onjn_match(db, key) -> str | None                      # el sau un părinte în ONJN (sufix)
+def insert_memberships(db, name, domains, origin, now) -> int
+def delete_memberships(db, name, domains) -> None
+def in_any_list(db, domains) -> frozenset[str]
+
+# shield/lists.py (în plus)
+def parse_domain_text(text) -> tuple[tuple[str, ...], int] # ca read_domain_file, din text
+def phone_relevant() -> ColumnElement[bool]                # rândurile pe care telefonul nu le are în assets
+def lists_version(db) -> int
+
+# shield/onjn_fetch.py, shield/onjn_sync.py
+def download_list(url) -> str                              # ListDownloadError(reason)
+def apply_list(new: frozenset[str], now=None) -> SyncResult  # o tranzacție, pg_advisory_xact_lock
+def run_once(source_file: Path | None = None) -> SyncResult  # nu ridică; scrie logul
+
+# shield/review.py
+def appeal_queue(db, status_filter) -> ReviewAppealsResponse
+def decide(db, key, decision, category) -> ReviewDecisionResponse   # ReviewConflict (409), ReviewInvalid (422)
+def review_stats(db) -> ReviewStatsResponse
+```
+
+- **`GET /shield/lists` (schimbat, compatibil):** trimite tot ce diferă de assets-urile telefonului (`phone_relevant`): verdictele AI/REVIEW ca înainte, plus rândurile LIST schimbate de sincronizare. `add` primește și domeniile noi din ONJN (intrare SYNC fără intrare SEED); `remove` primește și domeniile scoase din ONJN (LIST cu categoria `none`), pe lângă cele deblocate de recenzent (REVIEW `none`). `version` = floor(max(`decided_at`)) peste aceleași rânduri; după `seed --reset` scade tot la 0. Rândurile LIST din fișierele livrate nu se trimit niciodată. Forma răspunsului nu se schimbă.
+- **Sincronizarea ONJN** (`python -m app.shield.onjn_sync --once [--file cale]`; worker-ul, pe un fir separat, la fiecare `ONJN_SYNC_HOURS`, prima dată după un minut):
+  - descarcă `ONJN_LIST_URL` (implicit URL-ul oficial) cu httpx: doar https, cel mult 15 s și 2 MB, redirecționări cel mult 3 și doar pe același host, `trust_env=False`, User-Agent `Mozilla/5.0 (compatible; ListSync/1.0)`; citește liniile cu `normalize_list_line`;
+  - domeniile noi → intrare `onjn` SYNC și verdict LIST `gambling`, încredere 1, fără expirare (înlocuiește AI, REVIEW și LIST `none`; un LIST care blochează deja din altă listă rămâne);
+  - domeniile scoase → intrarea `onjn` dispare; dacă nu mai sunt în nicio listă și verdictul e LIST (nu REVIEW), verdictul devine `none` (încredere 0): `classify` dă ALLOW din LIST, telefonul îl primește în `remove`;
+  - refuză și nu schimbă nimic dacă descărcarea eșuează (`download_failed`), dacă baza nu are încă intrări `onjn` (`no_baseline`, seed nerulat) sau dacă lista nouă are sub 50% din cea curentă (`too_small`);
+  - log, doar numere și coduri: `shield.onjn_sync outcome=applied|unchanged added removed unblocked total previous rejected_lines ms`, respectiv `shield.onjn_sync_refused reason=… new current` (WARNING).
+- **Recenzia** (`api/routes_review.py`, `api/review_auth.py`, `contracts_review.py`):
+  - `REVIEW_TOKEN` gol → toate rutele `/v1/review/*` și pagina răspund 404. Setat, trebuie să aibă 32–256 de caractere ASCII vizibile (altfel `ConfigError` la pornire);
+  - API-ul cere `Authorization: Bearer <REVIEW_TOKEN>`, comparat în timp constant (SHA-256 + `hmac.compare_digest`); greșit sau lipsă → 401; 10 încercări greșite în 15 minute pe adresă (30 pe IPv6 /48, `ratelimit.ClientLimit`) → 429, chiar și cu tokenul bun, până iese fereastra. Răspunsurile au `Cache-Control: no-store` și antetele de securitate ale paginii web;
+  - `GET /review/appeals?status=OPEN|ALL` (implicit OPEN): pe domeniu `domain`, `appeals`, `open`, `first_at`, `last_at`, `reasons` (cel mult 10 distincte, cele mai noi întâi), `verdict` (cel care se aplică acum, poate de la un părinte: `domain`, `category`, `source`, `confidence`, `decided_at`, `expires_at`, `action`, `lists`), `onjn`; cele mai vechi întâi, cel mult 200 (`truncated`);
+  - `POST /review/domains/{domain}` `{decision: "ALLOW"|"BLOCK", category?}` (`extra="forbid"`; la ALLOW categoria lipsește sau e `none`, la BLOCK e `gambling`/`adult` sau lipsește și se ia din verdictul care blochează acum, altfel 422): scrie REVIEW fără expirare (ALLOW → `none`, încredere 1; BLOCK → categoria, încredere 1), trece contestațiile OPEN pe `ACCEPTED`/`REJECTED`, întoarce `lists_version`. ALLOW pe un domeniu din ONJN (el sau un părinte) → 409 „E în lista oficială ONJN; nu se poate debloca aici.”;
+  - `GET /review/stats`: `appeals` (contestațiile minorilor) și `auto_reviews` (motivul „verificare automată”), fiecare cu `total`, `accepted`, `rejected`, `open`, `accepted_pct` (acceptate din total, `null` la 0);
+  - log: `review.decision dom=<hmac8> decision action appeals_closed`, `review.auth_failed`; în logul de acces uvicorn (filtru în `routes_review.py`) și în nginx calea apare `/v1/review/domains/***`.
+- **Pagina recenzentului** `/v1/review/` (`app/web/review/`: `index.html`, `review.css`, `review.js`, `review-api.js`, `review-view.js`; folosește `../web/app.css`, `../web/dom.js`, `../web/favicon.svg`): CSP doar 'self', `nosniff`, `no-referrer`, `no-store` pe `index.html`. Tokenul se scrie o dată, se verifică cu `GET /review/stats` și stă doar în `sessionStorage`; „Ieși” îl șterge. Coada (deschise / toate), „Deblochează” (dezactivat pentru ONJN) și „Rămâne blocat” cu categoria aleasă, plus statisticile.
+- **`scripts/metrics.py`** (`python -m scripts.metrics [--json]`): timpul de răspuns al omului de sprijin (de la rândul PUSH al livrării către cel care a preluat, altfel `opened_at`, până la `accepted_at`; mediana și p90 pe rangul cel mai apropiat, total și pe tip), contestațiile (`review_stats`) și numerele scutului. Doar citește; fără domenii, nume sau id-uri.
 
 ## De știut pentru WP-urile următoare
 

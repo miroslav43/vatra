@@ -27,6 +27,8 @@ Plus **jurnalul de transparență**: fiecare vede ce semnal a plecat despre el, 
 - **Vatra Coordonator** alege omul de sprijin pentru o cerere de ajutor (și la escaladare) dintre candidații permiși de reguli, după cine a fost activ recent și cine are deja cereri deschise; modelul vede doar câmpurile semnalului și date despre candidați, fără conținut. Rezerva: primul după prioritate. „Ajutor acum” nu cheamă niciodată modelul.
 - **Corecția:** pe avertizarea din apel, „Îl cunosc, nu e fraudă” anulează constatările de până atunci; ce se spune după corecție e analizat din nou, normal.
 - **Agentul Conținut** trebuie să citeze din pagină; un verdict fără citat verificat nu blochează, ci dă avertizare și intră la verificare.
+- **Lista ONJN ținută la zi:** worker-ul descarcă lista neagră oficială la fiecare `ONJN_SYNC_HOURS` (implicit 24 h) și aplică doar diferența: domeniile noi blochează, cele scoase din listă nu mai blochează, iar telefoanele le primesc la următoarea sincronizare. Dacă descărcarea eșuează sau lista nouă e sub jumătate din cea curentă, nu se schimbă nimic. De mână: `python -m app.shield.onjn_sync --once [--file cale]`.
+- **Verificarea umană a contestațiilor:** „Cred că e o greșeală” ajunge într-o coadă pe domenii, fără să se știe cine a întrebat. Un om din echipă o rezolvă pe pagina `/v1/review/` (tokenul `REVIEW_TOKEN`): „Deblochează” sau „Rămâne blocat”, cu categoria aleasă. Un domeniu din lista oficială ONJN nu se poate debloca.
 - **Pagina web pentru omul de sprijin** (mai jos).
 
 ## Arhitectura
@@ -56,10 +58,10 @@ Structura repo-ului:
 | --- | --- |
 | `android/` | Aplicația (un singur modul `app`, package `ro.vatra`): `core`, `ui.*`, `sensors.share`, `sensors.call`, `sensors.context`, `shield` |
 | `backend/app/` | `api/` (rute), `gate/`, `family/`, `companions/`, `stt/`, `shield/`, `worker/`, `llm.py`, `contracts.py` |
-| `backend/app/web/` | Pagina web pentru omul de sprijin (`/v1/web/`): HTML, CSS și module JS fără biblioteci, servite de `api/routes_web.py` cu CSP strict |
+| `backend/app/web/` | Pagina web pentru omul de sprijin (`/v1/web/`) și, în `review/`, pagina recenzentului de contestații (`/v1/review/`): HTML, CSS și module JS fără biblioteci, cu CSP strict |
 | `backend/seed/` | Familia de demo, listele scutului, scenariile de apel și mesaj, alertele DNSC parafrazate |
-| `backend/scripts/` | `fake_call.py` (apel simulat), `stream_wav.py` (un fișier de sunet prin transcrierea reală), `laptop_listener.py` (rezerva cu microfonul laptopului), `check_message.py`, `haiku_smoke.py` |
-| `backend/eval/` | `run_scenarios.py`: măsurile de mai jos |
+| `backend/scripts/` | `fake_call.py` (apel simulat), `stream_wav.py` (un fișier de sunet prin transcrierea reală), `laptop_listener.py` (rezerva cu microfonul laptopului), `check_message.py`, `haiku_smoke.py`, `metrics.py` (măsurile citite din bază) |
+| `backend/eval/` | `run_scenarios.py`: măsurile pe scenarii (mai jos) |
 | `infra/` | Docker Compose, Dockerfile, nginx, `DEPLOY.md` |
 | `docs/` | Specificația, planurile pe pachete de lucru, interfețele, cercetarea |
 
@@ -74,10 +76,14 @@ curl -s localhost:8000/v1/health     # {"status":"ok"}
 docker compose exec api python -m seed.seed --reset      # familia Pop, codurile MARIA1 / ANDREI1 / IOANA1
 docker compose exec api python -m seed.gate_probe        # poarta respinge semnalele greșite
 docker compose exec api python -m eval.run_scenarios     # măsurile pe scenariile de demo
+docker compose exec api python -m scripts.metrics        # timpul de răspuns al omului de sprijin, contestațiile
+docker compose exec worker python -m app.shield.onjn_sync --once   # lista ONJN acum (altfel la 24 h)
 docker compose exec api python -m scripts.fake_call --url ws://localhost:8000/v1/companion/call --token <token Maria> --scenario bank_fraud
 ```
 
 **Pagina web pentru omul de sprijin** (de exemplu Ioana, de pe laptop): `http://localhost:8000/v1/web/`, pe server `https://cluj.solemtrix.ro/v1/web/`. Intră cu codul de invitație, ca pe telefon (`IOANA1` sau `ANDREI1` local); arată cererile și starea scutului, cu „Preiau cererea” și „E în siguranță”. Numărul de telefon stă doar pe telefoane, deci apelul pleacă de pe telefon. Fără notificări în browser; lista se reîmprospătează la 5 s doar cât fila e vizibilă.
+
+**Pagina recenzentului de contestații** (pentru echipă, nu pentru familie): `http://localhost:8000/v1/review/`, cu `REVIEW_TOKEN` din `infra/.env` (gol = pagina nu există). Arată domeniile contestate, fără cine a întrebat, cu verdictul curent și lista din care vine; „Deblochează” sau „Rămâne blocat”, plus statisticile.
 
 Pe serverul public (`cluj.solemtrix.ro`) seed-ul se rulează cu `--codes random`, care generează coduri de invitație greu de ghicit; pașii compleți sunt în [`infra/DEPLOY.md`](infra/DEPLOY.md).
 
@@ -96,22 +102,25 @@ adb reverse tcp:8000 tcp:8000 && ./gradlew installDebug
 
 - **Transcrierea apelului:** în modul `STT_PROVIDER=fake`, serverul redă un scenariu scris (`backend/seed/scenarios/calls/`) cu timpii reali. Transcrierea reală locală, fără cheie (`STT_PROVIDER=whisper_local`, faster-whisper), a rulat pe scenariile citite de o voce sintetizată: frauda bancară e prinsă la ~2 s după „cont sigur”, apelul legitim nu dă nimic. Speechmatics și AssemblyAI (în flux) sunt scrise în spatele aceleiași interfețe, dar fără cheie n-au rulat. Pe un apel adevărat, pus pe difuzor, nimic n-a rulat încă.
 - **Datele de demo:** familia Pop, alertele DNSC (parafrazate, marcate ca atare) și numerele raportate (`+40 700 000 1xx`, fictive) sunt în `backend/seed/`.
-- **Lista pentru adulți** e o listă scurtă de test; lista de jocuri de noroc e o copie a listei ONJN.
+- **Lista pentru adulți** e o listă scurtă de test; lista de jocuri de noroc e lista ONJN oficială (copia din repo, extrasă pe 12.12.2026, e și în aplicație; pe server o ține la zi worker-ul).
 - **Pagina `casino-test.solemtrix.ro`** e o pagină de test, marcată ca atare, pentru clasificarea unui domeniu necunoscut.
 - **Fără teste automate:** verificarea se face de mână, pe lista de 12 puncte din specificație ([`docs/DEMO.md`](docs/DEMO.md)).
 
 ## Măsuri
 
-Rulate cu `python -m eval.run_scenarios`, pe calea fără model (`LLM_ENABLED=false`, doar regulile de rezervă), pe scenariile din `backend/seed/scenarios/`:
+Măsurile din specificație, pe datele de demo, cu `LLM_ENABLED=false` (doar regulile de rezervă). Primele vin din `python -m eval.run_scenarios` (scenariile din `backend/seed/scenarios/`), ultimele două din `python -m scripts.metrics`, care citește baza, agregat și fără nume:
 
-| Măsură | Rezultat |
-| --- | --- |
-| Fraude prinse (mesaje) | 9 din 9 |
-| Alarme false (mesaje legitime) | 0 din 8 |
-| Risc exact (mesaje) | 17 din 17 |
-| Timp până la verdict (mesaj, reguli) | sub 5 ms (ținta: sub 5 s) |
-| Apel `bank_fraud` | avertizare medie la 0 s, fermă la 19 s (replica „cont sigur”), cerere către Andrei |
-| Apel `bank_legit` | nicio avertizare |
-| Apel `relative_in_trouble` | avertizare fermă la 8 s |
+| Măsură | Cum se calculează | Rezultat |
+| --- | --- | --- |
+| Fraude prinse (mesaje) | scenarii de fraudă cu avertizare / toate scenariile de fraudă | 9 din 9 |
+| Alarme false (mesaje legitime) | scenarii legitime cu avertizare / toate scenariile legitime | 0 din 8 |
+| Risc exact (mesaje) | nivelul de risc așteptat, pe toate scenariile | 17 din 17 |
+| Timp până la avertizare (mesaj, reguli) | de la trimiterea textului la verdict | sub 10 ms (ținta: sub 5 s) |
+| Timp până la avertizare (apel) | de la replica-cheie la avertizare, apelul simulat replică cu replică | `bank_fraud`: medie la 0 s, fermă la 19 s (chiar la replica „cont sigur”), cerere către Andrei; `relative_in_trouble`: fermă la 8 s; `bank_legit`: nicio avertizare |
+| Cost pe eveniment | tokeni de intrare și de ieșire × prețul de listă | 0 pe calea de rezervă; cu modelul, de măsurat după prima rulare cu cheia (`llm.py` scrie tokenii fiecărui apel în log) |
+| Timp de răspuns al omului de sprijin | de la crearea livrării către omul care a preluat, la `accept`; mediana și p90 | 5,9 s și 12,1 s (5 cereri) |
+| Contestații acceptate | blocări anulate de recenzent / toate contestațiile minorilor | 1 din 2 (50%) |
 
-Cu modelul pornit, aceleași scenarii se rulează cu `python -m eval.run_scenarios --verbose`; latența și costul pe eveniment se completează după prima rulare cu cheia.
+Ultimele două rânduri vin dintr-o rulare locală: după `seed --reset`, 5 cereri de ajutor (2 „Ajutor acum”, 3 cereri cu situație, una escaladată la Ioana) create cu `curl` și preluate după 2–12 s, plus 2 contestații ale lui Andrei, rezolvate prin rutele `/v1/review/` (una deblocată, una lăsată blocată). Întârzierile le-am ales noi, deci numerele arată că măsura se calculează corect, nu cât de repede răspunde un om; după demo-ul cu telefoanele se citesc la fel, cu `python -m scripts.metrics` (`--json` pentru JSON). Verificările automate (avertizările agentului Conținut puse în coadă) se numără separat de contestații.
+
+Cu modelul pornit, scenariile se rulează cu `python -m eval.run_scenarios --verbose`; latența și costul pe eveniment se completează după prima rulare cu cheia.

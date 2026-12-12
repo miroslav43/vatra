@@ -16,7 +16,10 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import ENUM_LENGTH, ID_LENGTH, Base, _member_fk, utcnow
-from app.db_kids import TARGET_LENGTH, TITLE_LENGTH
+
+# Nu din db_kids: modulele de tabele se importă unul pe altul doar prin app/db.py, altfel ordinea importului contează.
+TARGET_LENGTH = 253
+REASON_LENGTH = 300
 
 
 def _by() -> Any:
@@ -76,7 +79,7 @@ class KidAgentAction(Base):
     target: Mapped[str | None] = mapped_column(String(TARGET_LENGTH))
     old: Mapped[dict[str, Any] | None] = mapped_column(JSONB)              # ex. {"minutes": 60}; None = nu era nimic
     new: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
-    reason: Mapped[str | None] = mapped_column(String(TITLE_LENGTH))       # pentru părinte; se golește după 30 de zile
+    reason: Mapped[str | None] = mapped_column(String(REASON_LENGTH))      # pentru părinte; se golește după 30 de zile
     state: Mapped[str] = mapped_column(String(ENUM_LENGTH))                # `AgentActionState` sau SUPERSEDED
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     closed_at: Mapped[datetime | None]

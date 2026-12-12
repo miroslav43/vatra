@@ -35,7 +35,8 @@ FACT_SITES = "sites"
 FACT_BLOCKED = "blocked"
 FACT_DAYS = "days"
 FACT_CHANNELS = "channels"
-FACT_LIMIT = "limit"
+FACT_LIMIT = "limit"         # doar când există o limită de minute
+FACT_SPREAD = "spread"
 FACT_ASKS = "asks"
 MIN_TRAIT_DAYS = 7           # zile cu activitate din ultimele 14; sub atât nicio trăsătură nu primește un nivel
 
@@ -191,15 +192,16 @@ def habit_facts(db: Session, settings: KidSettings, zone: ZoneInfo, now: datetim
     days = daily_minutes(db, kid_id, zone, since, now)
     if days:
         spread = f"YouTube, pe zi: între {min(days.values())} și {minutes_ro(max(days.values()))}"
+        facts.append(ProfileFact(id=FACT_SPREAD, text=spread))
         if settings.daily_minutes is not None:
             over = sum(1 for minutes in days.values() if minutes > settings.daily_minutes + LIMIT_TOLERANCE)
-            spread += f"; limita e de {minutes_ro(settings.daily_minutes)}, depășită în {count_ro(over, 'o zi', 'zile')}"
-        facts.append(ProfileFact(id=FACT_LIMIT, text=spread))
+            text = f"Limita e de {minutes_ro(settings.daily_minutes)} pe zi; a trecut de ea în {over} din {len(days)} zile"
+            facts.append(ProfileFact(id=FACT_LIMIT, text=text))
     asked = db.scalar(
         select(func.count()).select_from(KidRequest).where(KidRequest.kid_id == kid_id, KidRequest.created_at > since)
     )
     if asked:
-        facts.append(ProfileFact(id=FACT_ASKS, text=f"A cerut voie, în ultimele 14 zile: {count_ro(asked, 'o dată', 'ori')}"))
+        facts.append(ProfileFact(id=FACT_ASKS, text=f"A cerut voie pentru video-uri, canale sau site-uri noi, în ultimele 14 zile: {count_ro(asked, 'o dată', 'ori')}"))
     return facts, active
 
 

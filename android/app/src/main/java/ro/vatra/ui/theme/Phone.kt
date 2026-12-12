@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import kotlinx.coroutines.launch
 import ro.vatra.core.Session
+import ro.vatra.sensors.share.RomanianNames
 
 /*
  * Apelurile se fac doar cu ACTION_DIAL: se deschide formarea numărului, omul apasă singur „Sună”.
@@ -68,7 +69,7 @@ fun PhoneDialog(
     var error by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Numărul lui $personName") },
+        title = { Text("Numărul ${RomanianNames.genitive(personName)}") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(VatraDimens.Gap)) {
                 Text(

@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import ro.vatra.core.model.InboxItem
 import ro.vatra.core.model.IncidentState
 import ro.vatra.core.model.Urgency
+import ro.vatra.sensors.share.RomanianNames
 import ro.vatra.ui.theme.BigButton
 import ro.vatra.ui.theme.InfoCard
 import ro.vatra.ui.theme.VatraColors
@@ -59,7 +60,7 @@ fun ShieldStatusCard(item: InboxItem) {
         null -> "necunoscut"
     }
     InfoCard {
-        Text("Scutul lui ${item.subjectName}: $status", style = MaterialTheme.typography.titleMedium)
+        Text("Scutul ${RomanianNames.genitive(item.subjectName)}: $status", style = MaterialTheme.typography.titleMedium)
         Text(formatLocalTime(item.createdAt), style = MaterialTheme.typography.bodyMedium)
     }
 }

@@ -32,6 +32,8 @@ from app.api import (
     routes_plans,
     routes_review,
     routes_shield,
+    routes_signals,
+    routes_suggestion,
     routes_web,
 )
 from app.config import settings
@@ -114,6 +116,8 @@ for _module in (
     routes_journal_export,
     routes_companion,
     routes_shield,
+    routes_signals,     # coloana „Țintă”: ALL_GOOD de pe telefon, cardurile PROPOSAL / ALL_GOOD
+    routes_suggestion,  # coloana „Țintă”: agentul Legătură (doar /me/)
     routes_web,
     routes_plans,
     routes_dns_token,

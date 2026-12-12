@@ -319,3 +319,46 @@ Reparat pe drum (commit-uri separate `fix: …`, ambele reverificate pe emulator
 Notă: `uiautomator dump` deconectează pentru o clipă serviciul de accesibilitate; la reconectare, overlay-ul revine singur. Cât e overlay-ul pe ecran, s-a lucrat doar cu capturi și `input tap`.
 
 **Nu se poate pe emulator; rămâne pentru telefoane:** corecția apăsată în timpul unui apel adevărat, cu ecranul de apel în prim-plan; codul de invitație trimis prin WhatsApp sau SMS și scris pe alt telefon fizic; „Sună-l acum” și numerele salvate, cu un apel real; sunetul real pe difuzor (dacă `VOICE_RECOGNITION` aude ambele voci) și transcrierea reală; overlay-ul peste ecranul de apel al Samsung/Xiaomi (aici dialer-ul nu a trecut în prim-plan); `app_foreground` cu o aplicație bancară reală; FCM și notificările push la Andrei/Ioana; escaladarea la Ioana (consimțământul ei fusese revocat la punctul 3); partajarea din WhatsApp/Mesaje și OCR pe capturi; pagina `casino-test.solemtrix.ro` în Chrome (punctul 9); un apel de la un coleg care citește `bank_legit.md` (punctul 7).
+
+
+## F. Coloana „Țintă”: propuneri, rezumatul săptămânal, agentul Legătură
+
+### Verificat din terminal
+
+Pe 12 decembrie, cu `curl`, pe o stivă separată:
+- Postgres propriu și API din worktree;
+- `ISOLATION_DAYS=0`, `ESCALATION_SECONDS=20`, `STT_PROVIDER=fake`, fără FCM;
+- modelul simulat pe `ANTHROPIC_BASE_URL`, cu agentul `connection` și alegerea configurabilă.
+
+| Ce | Rezultat |
+| --- | --- |
+| `seed --reset`, `seed.gate_probe` | 11/11 respinse cu motivul așteptat. Cele 6 vechi, cu tipul necunoscut trecut de la `ALL_GOOD` la `LOCATION`, plus cele 5 noi: ALL_GOOD cu câmp text → `EXTRA_FIELD`, fără acord → `NO_CONSENT`, despre Andrei → `MINOR_SUBJECT`, PROPOSAL automat → `MANUAL_ONLY`, PROPOSAL Andrei → Ioana → `NOT_LINKED`. Nicio sondă nu a creat un semnal |
+| Acordul ALL_GOOD | Andrei (minor) → 409 „Rezumatul săptămânal nu se trimite despre copii…”. Maria cu `auto_send=false` → 422. Maria → Ioana → 201. Al doilea acord activ → 409. `PUT auto_send=false` pe ALL_GOOD → 422 |
+| `POST /companion/all-good` | Fără acord → `{"sent":0}`. Cu acord → `{"sent":1}`, iar același `request_id` dă tot 1 semnal. Câmp în plus sau `period_days=40` → 422. În `signal_details` sunt doar numerele. Livrarea e PENDING și **niciun** rând PUSH în outbox |
+| Ioana după rezumat | `/inbox` arată cardul ALL_GOOD cu numerele. `GET /signals/{id}` → 200, Andrei → 404, Maria (titular) → 200. În jurnalul Mariei: ALL_GOOD → Ioana, ALLOW, cu câmpurile `period_days, messages_checked, warnings, help_requests` |
+| Revocarea acordului ALL_GOOD | Rezumatul nevăzut trece pe FAILED. Cel văzut dă 403 la `GET /signals/{id}`, iar inbox-ul e gol. Un acord nou nu redeschide rezumatele vechi (403) |
+| `GET /me/suggestion` (Maria) | Modelul simulat o alege pe Ioana. Al doilea `GET` dă aceeași sugestie, fără alt apel de model. Modelul primește doar `family_local_time` și `{id, display_name, role, days_since_contact}`, iar simulatorul nu raportează nicio problemă |
+| Id din afara listei | Schema îl respinge, se reîncearcă o dată, apoi rezerva: Andrei (prioritatea 1, fără contact). Log: `by=fallback` |
+| `notify` | PROPOSAL CALL_ME `sig_sug_…` → Ioana. Apăsat a doua oară dă același rezultat, fără al doilea semnal. Un rând PUSH `PROPOSAL`, procesat de worker (`DONE`). Ioana vede cardul. Andrei → 404 la `GET /signals/{id}`, Maria la „Am vorbit” → 403 |
+| „Am vorbit” (Ioana) | Livrarea devine ACKNOWLEDGED (a doua oară, tot ACKNOWLEDGED). Apare rândul `family_contacts (mem_ioana, mem_maria)`, iar cardul dispare din inbox |
+| „Am sunat” (`done`) | Sugestia trece în DONE, iar contactul Maria–Andrei se înregistrează |
+| Sugestia altcuiva | Ioana și Andrei pe `done`/`dismiss`/`notify` cu id-ul sugestiei Mariei → 404. Nu există altă rută spre sugestii |
+| `ISOLATION_DAYS=1` | Membri creați acum → nicio sugestie. După 10 zile fără contact (date mutate în bază) → sugestie. „Sar peste” → DISMISSED, nu reapare. `notify`/`done` pe ea → 409. Nimic nou în inboxurile lui Andrei și Ioana. Cu pauza trecută (`closed_at` acum 2 zile), sugestia reapare. Un contact recent cu Ioana → nicio sugestie, fiindcă **toți** cei legați trebuie să fie vechi |
+| `LLM_ENABLED=false` | Decide regula (`by=rules`): Ioana, cu contactul de acum 20 de zile, vine înaintea lui Andrei, cu 10 zile. Simulatorul are 0 apeluri |
+| Legătura scoasă (reparația de securitate) | Cu worker-ul oprit, Maria → Ioana PROPOSAL, apoi Maria o scoate pe Ioana: livrarea FAILED, PUSH CANCELLED, Ioana primește 403 și are inbox gol. Propunerea văzută trece pe FAILED și dă 403; readăugată, tot 403. Propunerea Ioanei → Maria cade fără legătura inversă și rămâne (200) dacă Ioana o are pe Maria om de sprijin. Legătura dezactivată direct în bază, apoi worker-ul pornit: `worker.push_cancelled`, livrarea FAILED |
+| `GET /signals` (ecranele bunicii și minorului) | Cu worker-ul oprit, Maria trimite „Ajutor acum” și o propunere către Andrei. `GET /signals` al lui Andrei întoarce doar propunerea și o marchează DELIVERED; „Ajutor acum” rămâne PENDING până la `GET /inbox` |
+| `eval.run_scenarios` | „toate scenariile trec”: 9/9 fraude, 0/8 alarme false, apelurile ca înainte |
+| Android: `./gradlew assembleDebug lintDebug` | build reușit, lint „No issues found.” |
+| Pagina web | Cardurile PROPOSAL („Bunica Maria ar vrea să vorbiți”, cu „Am vorbit”) și ALL_GOOD („Săptămâna bunicii Maria: 3 mesaje verificate, nicio avertizare, nicio cerere de ajutor”). Textele au fost verificate cu `node` |
+| Logurile | `connection.choice … by=model\|fallback\|rules`, `suggestion.created\|closed`, `all_good.sent sent=N rejected=N`, `proposal.talked`, `worker.push_cancelled`: doar id-uri și numere, fără nume și fără `reason` |
+
+### De verificat pe telefon
+
+1. Ca Maria, în „Oamenii mei de sprijin”, pornește „Trimite-i Ioanei un rezumat săptămânal (doar numere)”. În „Ce se trimite despre mine” apar acordul și explicația câmpurilor.
+2. Partajează două mesaje, din care unul suspect, și apasă „Ajutor acum”. Pornește apoi AllGoodWorker: `adb shell dumpsys jobscheduler | grep -A3 ro.vatra`, apoi `adb shell cmd jobscheduler run -f ro.vatra <id>`. Pe telefonul Ioanei, cardul trebuie să arate „Săptămâna bunicii Maria: 2 mesaje verificate, o avertizare, o cerere de ajutor”, fără nicio notificare.
+3. Cu `ISOLATION_DAYS=0`, pe ecranul Mariei: „N-ați mai vorbit de ceva vreme. Vrei s-o suni pe Ioana?”. Verifică:
+   - „Sun-o acum” deschide formarea numărului (sau cere numărul), apoi sugestia dispare;
+   - „Anunț-o că vrei să vorbiți” trimite Ioanei notificarea „Cineva din familie vrea să vorbiți”, iar în inbox apare „Bunica Maria ar vrea să vorbiți”;
+   - „Am vorbit” face cardul să dispară.
+4. „Sar peste” (testul 11) nu lasă nimic pe telefoanele lui Andrei și Ioanei și nimic în jurnalul Mariei.
+5. Pe telefonul lui Andrei (minor) nu apare comutatorul de rezumat, dar sugestia și cardul PROPOSAL apar.

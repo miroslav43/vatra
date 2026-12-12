@@ -70,6 +70,14 @@ enum class SignalType(val wire: String) {
     @SerialName("HELP_REQUEST") HELP_REQUEST("HELP_REQUEST"),
     @SerialName("HELP_NOW") HELP_NOW("HELP_NOW"),
     @SerialName("SHIELD_STATUS") SHIELD_STATUS("SHIELD_STATUS"),
+    @SerialName("PROPOSAL") PROPOSAL("PROPOSAL"),     // „aș vrea să vorbim”, apăsat de om
+    @SerialName("ALL_GOOD") ALL_GOOD("ALL_GOOD"),     // rezumatul săptămânal, doar numere
+}
+
+/** Catalogul fix al propunerilor (PROPOSAL): nu poate transporta text liber. */
+@Serializable
+enum class ProposalKind(val wire: String) {
+    @SerialName("CALL_ME") CALL_ME("CALL_ME"),
 }
 
 @Serializable
@@ -176,6 +184,11 @@ val SIGNAL_FIELDS: Map<SignalType, Set<String>> = mapOf(
     ),
     SignalType.HELP_NOW to setOf("signal_id", "type", "subject_id", "urgency", "created_at"),
     SignalType.SHIELD_STATUS to setOf("signal_id", "type", "subject_id", "active", "created_at"),
+    SignalType.PROPOSAL to setOf("signal_id", "type", "subject_id", "kind", "created_at"),
+    SignalType.ALL_GOOD to setOf(
+        "signal_id", "type", "subject_id", "period_days", "messages_checked",
+        "warnings", "help_requests", "created_at",
+    ),
 )
 
 /** Categoriile blocate mereu la minori (scutul); restul sunt în afara hackathonului. */

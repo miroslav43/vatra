@@ -3,7 +3,7 @@
 Fără conținut: doar tipul, cine, situația din catalog, urgența, starea. Accesul se
 recalculează la fiecare citire (regula 9, `family.access`): HELP_NOW doar cât destinatarul e
 om de sprijin activ, HELP_REQUEST doar cu acordul sub care a plecat cererea. Citirea marchează
-livrările ca DELIVERED.
+livrările ca DELIVERED. PROPOSAL și ALL_GOOD: `family/inbox_connection.py`.
 """
 
 from __future__ import annotations
@@ -25,6 +25,7 @@ from app.contracts import (
 from app.db import Delivery, Incident, Member, Signal
 from app.family.access import RecipientRights, may_receive, recipient_rights
 from app.family.deliveries import mark_delivered
+from app.family.inbox_connection import connection_items
 
 INBOX_LIMIT = 50
 # O cerere închisă mai rămâne o zi în inbox, ca omul de sprijin să vadă că s-a rezolvat.
@@ -35,8 +36,9 @@ _HELP_TYPES = (SignalType.HELP_REQUEST.value, SignalType.HELP_NOW.value)
 def build_inbox(db: Session, member: Member, now: datetime) -> list[InboxItem]:
     help_items, help_ids = _help_items(db, member, now)
     shield_items, shield_ids = _shield_items(db, member) if member.role == Role.ADULT.value else ([], [])
-    mark_delivered(db, [*help_ids, *shield_ids], now)
-    return sorted([*help_items, *shield_items], key=lambda item: item.created_at, reverse=True)
+    family_items, family_ids = connection_items(db, member, now)  # PROPOSAL, ALL_GOOD
+    mark_delivered(db, [*help_ids, *shield_ids, *family_ids], now)
+    return sorted([*help_items, *shield_items, *family_items], key=lambda item: item.created_at, reverse=True)
 
 
 def _help_items(db: Session, member: Member, now: datetime) -> tuple[list[InboxItem], list[str]]:

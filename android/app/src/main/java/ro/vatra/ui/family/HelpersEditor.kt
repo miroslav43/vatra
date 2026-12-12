@@ -98,6 +98,20 @@ fun HelpersEditor(onOpenConsents: (() -> Unit)? = null, onDone: (() -> Unit)? = 
         }
     }
 
+    val changeSummary: (PersonRef, Boolean) -> Unit = { person, on ->
+        scope.launch {
+            busyFor = person.id
+            when (val result = setSummary(activeSummaryGrant(consents, person.id), person.id, on)) {
+                is UiResult.Ok -> {
+                    result.value?.let { updated -> consents = withConsent(consents, updated) }
+                    error = null
+                }
+                is UiResult.Error -> error = result.message
+            }
+            busyFor = null
+        }
+    }
+
     val currentFamily = family
     if (currentFamily == null) {
         val loadError = error
@@ -132,8 +146,11 @@ fun HelpersEditor(onOpenConsents: (() -> Unit)? = null, onDone: (() -> Unit)? = 
                 onAutoSend = { value -> changeConsent(person, value) },
                 onAllowManual = { changeConsent(person, false) },
                 onPhone = { askPhone = person },
+                // principiul 6: despre un minor nu pleacă rezumate
+                onSummary = if (me?.isMinor == true) null else { on -> changeSummary(person, on) },
             ),
             timeNote = currentFamily.helperTimes.firstOrNull { it.id == person.id }?.let { helperTimeNote(it) },
+            summary = activeSummaryGrant(consents, person.id),
         )
     }
     CandidateList(currentFamily, myId = me?.id, chosen = chosen, onAdd = { person -> chosen = chosen + person; notice = null })

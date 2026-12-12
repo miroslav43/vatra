@@ -4,6 +4,8 @@
   token) → livrarea SENT, rândul DONE; eroare trecătoare → 3 reîncercări (2, 4, 8 s), apoi
   FAILED, iar livrarea rămâne PENDING (o citește polling-ul).
 - ESCALATE: `gate.escalate()` dacă incidentul e încă HELP_REQUESTED; un singur nivel, rândul DONE.
+- PROPOSAL: înainte de push se reverifică dreptul destinatarului (legătura activă); fără drept,
+  livrarea → FAILED și rândul → CANCELLED.
 """
 
 from __future__ import annotations
@@ -19,6 +21,7 @@ from sqlalchemy.orm import Session
 from app import gate
 from app.contracts import DeliveryStatus, IncidentState, SignalType
 from app.db import Delivery, Device, Incident, Outbox, OutboxKind, OutboxStatus, session_scope, utcnow
+from app.family.connection_signals import push_still_allowed
 from app.worker import fcm
 
 log = logging.getLogger("vatra.worker")
@@ -81,6 +84,14 @@ def _handle_push(db: Session, row: Outbox, payload: dict[str, Any], now: datetim
         # revocată (FAILED), deja citită prin polling sau cererea s-a închis: nu mai trimitem
         row.status = OutboxStatus.DONE.value
         log.info("worker.push_skipped outbox_id=%s", row.id)
+        return
+
+    if not push_still_allowed(db, delivery, now):
+        # PROPOSAL: legătura s-a rupt între timp; Outbox e blocat deja, apoi livrarea (ordinea worker-ului)
+        delivery.status = DeliveryStatus.FAILED.value
+        delivery.updated_at = now
+        row.status = OutboxStatus.CANCELLED.value
+        log.info("worker.push_cancelled outbox_id=%s delivery_id=%s", row.id, delivery.id)
         return
 
     kind = payload.get("kind")

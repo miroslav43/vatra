@@ -17,6 +17,7 @@ import ro.vatra.app.Routes
 import ro.vatra.core.model.ConsentOut
 import ro.vatra.core.model.ConsentUpdate
 import ro.vatra.core.net.Net
+import ro.vatra.ui.theme.InfoCard
 import ro.vatra.ui.theme.LoadingBlock
 import ro.vatra.ui.theme.MessageBox
 import ro.vatra.ui.theme.MessageKind
@@ -70,6 +71,7 @@ fun ConsentsScreen(nav: NavController) {
             "„Ajutor acum” ajunge mereu la toți oamenii tăi de sprijin.",
             style = MaterialTheme.typography.bodyMedium,
         )
+        SignalFieldsExplanation()
         error?.let { MessageBox(it, MessageKind.ERROR) }
         val list = consents
         when {
@@ -105,6 +107,29 @@ fun ConsentsScreen(nav: NavController) {
                 }) { Text("Oprește") }
             },
             dismissButton = { TextButton(onClick = { confirmStop = null }) { Text("Renunț") } },
+        )
+    }
+}
+
+/**
+ * Ce câmpuri are fiecare semnal (SIGNAL_FIELDS): doar valori dintr-o listă fixă și numere,
+ * niciodată conținut. Pe lângă ele, fiecare semnal are un cod, codul tău și ora.
+ */
+@Composable
+private fun SignalFieldsExplanation() {
+    InfoCard {
+        Text("Ce conține fiecare semnal", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "• Cerere de ajutor: situația dintr-o listă (de exemplu „posibilă fraudă bancară”) și urgența.\n" +
+                "• Ajutor acum: doar că ai apăsat butonul.\n" +
+                "• Propunere „hai să vorbim”: doar propunerea, pleacă numai când apeși tu.\n" +
+                "• Rezumat săptămânal: perioada în zile, câte mesaje ai verificat, câte avertizări și " +
+                "câte cereri de ajutor. Doar numere.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Text(
+            "Toate au și un cod, codul tău și ora. Mesajele, numele celor care te sună și conversațiile nu pleacă niciodată.",
+            style = MaterialTheme.typography.bodySmall,
         )
     }
 }

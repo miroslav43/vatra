@@ -71,6 +71,29 @@ fun activeHelpGrant(consents: List<ConsentOut>, helperId: String, now: Instant =
             consent.expiresAt?.let { expires -> parseInstant(expires)?.isAfter(now) ?: false } ?: true
     }
 
+/** Acordul activ pentru rezumatul săptămânal (ALL_GOOD) către acest om, dacă există. */
+fun activeSummaryGrant(consents: List<ConsentOut>, helperId: String, now: Instant = Instant.now()): ConsentOut? =
+    consents.lastOrNull { consent ->
+        consent.recipientId == helperId &&
+            consent.signalType == SignalType.ALL_GOOD &&
+            consent.revokedAt == null &&
+            consent.expiresAt?.let { expires -> parseInstant(expires)?.isAfter(now) ?: false } ?: true
+    }
+
+/**
+ * Comutatorul „Trimite-i lui X un rezumat săptămânal (doar numere)”: pornit → `POST /me/consents`
+ * cu ALL_GOOD și auto_send=true (rezumatul pleacă singur); oprit → revocarea acordului.
+ */
+suspend fun setSummary(active: ConsentOut?, helperId: String, on: Boolean): UiResult<ConsentOut?> = when {
+    on && active == null -> uiCall(TAG, "rezumat nou") {
+        Net.api().createConsent(ConsentCreate(recipientId = helperId, autoSend = true, signalType = SignalType.ALL_GOOD))
+    }
+    !on && active != null -> uiCall(TAG, "oprirea rezumatului") {
+        Net.api().updateConsent(ConsentUpdate(grantId = active.id, revoked = true))
+    }
+    else -> UiResult.Ok(active)
+}
+
 /** Lista nouă cu acordul înlocuit (după id) sau adăugat la final. */
 fun withConsent(consents: List<ConsentOut>, updated: ConsentOut): List<ConsentOut> =
     if (consents.any { it.id == updated.id }) {

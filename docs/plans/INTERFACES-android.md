@@ -296,3 +296,36 @@ Aplicația are `allowBackup="false"` și reguli de extragere a datelor care excl
 ## 5. Ce nu se schimbă fără anunț
 
 `app/build.gradle.kts` (dependențele), `AndroidManifest.xml`, `app/Nav.kt`, fișierele `core/model/Contracts*.kt`, `core/net/Api.kt` și `core/db/VatraDb.kt` (entitățile) sunt fișiere comune ale benzii C (00-MASTER §2). Un agent căruia îi lipsește ceva de aici nu le schimbă singur: notează la „Note de la agent” în WP-ul lui și pune un `TODO`.
+
+
+## 6. Coloana „Țintă”: rezumat, propuneri, Legătura
+
+Toate schimbările de aici sunt aditive. Nu există permisiuni noi și nici modificări în manifest.
+
+| Pachet / fișier | Ce conține |
+| --- | --- |
+| `core/model/Contracts.kt` | `SignalType.PROPOSAL`, `SignalType.ALL_GOOD`, `ProposalKind.CALL_ME`, plus `SIGNAL_FIELDS` pentru ambele |
+| `core/model/ContractsApi.kt` | `ConsentCreate` acceptă `ALL_GOOD`, doar cu `autoSend=true`. `InboxItem` are în plus `signalId`, `proposalKind`, `periodDays`, `messagesChecked`, `warnings`, `helpRequests` |
+| `core/model/ConnectionContracts.kt` | `AllGoodRequest`/`AllGoodResponse`, `TalkedResponse`, `SuggestionState`, `SuggestionOut`, `SuggestionResponse`, `SuggestionActionResponse` |
+| `core/net/Api.kt` | `allGood`, `familySignals()`, `talked(signalId)`, `suggestion()`, `suggestionDone/Notify/Dismiss(id)` |
+| `core/connection/WeeklyCounters.kt` | Contoarele locale, ca `ShieldStats`, într-o singură cheie ShieldMeta (`family_weekly_counts` = `aaaa-ll-zz\|verificate\|avertizări\|cereri`). `record(context, Counter)` nu blochează apelantul; mai sunt `snapshot`, `clear(sent)` (scade ce s-a trimis) și `periodDays()` (între 1 și 31). Nu țin conținut sau ore exacte |
+| `core/connection/AllGoodWorker.kt` | Periodic, la 7 zile, doar cu rețea, `KEEP`, programat din `MainActivity.resumeSessionWork()`. Dacă există un acord ALL_GOOD activ, trimite `POST /companion/all-good` cu `request_id = "allgood-" + ziua de început`; dacă nu, nu trimite nimic. În ambele cazuri contoarele pornesc din nou. Un minor nu trimite niciodată |
+| `ui/connection/SuggestionCard.kt` | `ConnectionSuggestion()`: „N-ați mai vorbit de ceva vreme. Vrei să-l suni pe Andrei?”, cu „Sună-l acum” (ACTION_DIAL cu numărul local sau `PhoneDialog`, apoi `done`), „Anunță-l că vrei să vorbiți” (`notify`) și „Sar peste” (`dismiss`). Se recitește la `ON_RESUME`; fără rețea nu apare |
+| `ui/connection/FamilySignalCards.kt` | `ProposalCard`: „Maria ar vrea să vorbiți”, cu „Sun-o acum” și „Am vorbit”. `AllGoodCard`: doar citire. Mai sunt `FamilySignalList` și `FamilySignalsSection()`, pentru ecranele bunicii și ale minorului (citesc `GET /signals` la 15 s cât ecranul e vizibil; nu `/inbox`, care ar marca văzute și cererile de ajutor) |
+| `ui/connection/ConnectionTexts.kt` | `suggestionText`, `proposalHeadline`, `allGoodText`, cu numerele în română: „niciun/un/3/20 de …”. Textele sunt aceleași ca pe pagina web |
+| `sensors/share/RomanianNames.kt` | `wantToCall` („Vrei să-l suni pe X?” / „Vrei s-o suni pe X?”), `letKnowYouWantToTalk`, `notifiedWantToTalk` |
+
+**Unde apar.**
+- `ConnectionSuggestion` stă pe ecranul principal al fiecărui rol: `ElderHome`, `MinorHome` și `HelperInbox`.
+- Cardurile PROPOSAL/ALL_GOOD apar în inbox-ul omului de sprijin și pe ecranele bunicii și ale minorului, fiindcă oricine poate primi o propunere.
+- Comutatorul „Trimite-i lui X un rezumat săptămânal (doar numere)” stă pe `HelperCard`. La minori lipsește.
+- „Ce se trimite despre mine” explică ce câmpuri are fiecare semnal.
+- Jurnalul are etichete pentru câmpurile și motivele noi.
+- Notificarea PROPOSAL spune doar „Cineva din familie vrea să vorbiți”.
+
+**Contoarele.**
+- `ShareViewModel`: +1 mesaj verificat la fiecare verificare, de pe server sau doar locală, și +1 avertizare dacă riscul nu e `none`.
+- `CallAlerts`: +1 avertizare pe apel, la primul `warning` cu risc, și +1 cerere de ajutor la `help_sent`.
+- `HelpQueue.enqueue`: +1 cerere de ajutor, doar pentru o cerere nouă în coadă.
+
+**Pe telefon**, rezumatul se poate porni fără să aștepți 7 zile. Caută jobul cu `adb shell dumpsys jobscheduler | grep -A3 ro.vatra`, apoi rulează `adb shell cmd jobscheduler run -f ro.vatra <id>`.

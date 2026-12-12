@@ -2,7 +2,7 @@
 
 import {
   isPlanAnswer, parseAccept, parseAvailability, parseInbox, parseIncident, parseOk, parsePlan, parsePlans,
-  parseState,
+  parseState, parseTalked,
 } from './model.js';
 
 const API = '/v1';
@@ -153,4 +153,9 @@ export async function getAvailability(token) {
 
 export async function putAvailability(token, setting) {
   return parsed(parseAvailability, await send('PUT', '/me/availability', token, setting));
+}
+
+/** „Am vorbit” pe o propunere PROPOSAL: livrarea devine ACKNOWLEDGED, iar propunerea dispare. */
+export async function confirmTalked(token, signalId) {
+  return parsed(parseTalked, await send('POST', `/signals/${encodeURIComponent(signalId)}/talked`, token));
 }

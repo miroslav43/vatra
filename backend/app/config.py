@@ -32,6 +32,13 @@ def _int(name: str, default: int) -> int:
         raise ConfigError(f"{name} trebuie să fie un număr întreg, nu {raw!r}") from exc
 
 
+def _non_negative_int(name: str, default: int) -> int:
+    value = _int(name, default)
+    if value < 0:
+        raise ConfigError(f"{name} trebuie să fie 0 sau mai mare, nu {value}")
+    return value
+
+
 def _float(name: str, default: float) -> float:
     raw = os.environ.get(name)
     if raw is None or raw == "":
@@ -63,6 +70,8 @@ class Settings:
     escalation_seconds: int
     demo_call_scenario: str
     coordinator_timeout_s: float  # Vatra Coordonator: timpul maxim al modelului, apoi regula
+    connection_timeout_s: float   # agentul Legătură: timpul maxim al modelului, apoi regula
+    isolation_days: int           # Legătură: după câte zile fără contact apare sugestia (0 în demo)
 
     def require_api(self) -> None:
         """Pornirea API-ului și a worker-ului: oprește procesul cu un mesaj clar."""
@@ -99,6 +108,8 @@ def load_settings() -> Settings:
         escalation_seconds=_int("ESCALATION_SECONDS", 60),
         demo_call_scenario=_str("DEMO_CALL_SCENARIO", "bank_fraud") or "bank_fraud",
         coordinator_timeout_s=_float("COORDINATOR_TIMEOUT_S", 3.0),
+        connection_timeout_s=_float("CONNECTION_TIMEOUT_S", 3.0),
+        isolation_days=_non_negative_int("ISOLATION_DAYS", 7),
     )
 
 

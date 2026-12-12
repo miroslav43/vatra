@@ -25,6 +25,7 @@ from app.contracts import (
 from app.db import Incident, Member, Outbox, OutboxKind, OutboxStatus, Signal, new_id
 from app.family import errors
 from app.family.access import Access, live_delivery, signal_access
+from app.family.contacts import touch_contact
 from app.family.coordinator import choose_helper
 from app.family.deliveries import add_deliveries, insert_signal, live_recipients, signal_delivery_status
 from app.family.helpers import order_by_priority
@@ -165,6 +166,7 @@ def accept_incident(db: Session, incident_id: str, member: Member, now: datetime
         incident.accepted_at = now
         incident.assigned_helper_id = member.id
         cancel_escalations(db, incident.id)
+        touch_contact(db, member.id, signal.subject_id, now)  # agentul Legătură: au interacționat
         log.info("incident.accepted incident_id=%s helper_id=%s", incident.id, member.id)
     return IncidentState(incident.state)
 

@@ -36,6 +36,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import ro.vatra.ui.connection.ConnectionSuggestion
+import ro.vatra.ui.connection.FamilySignalsSection
 import ro.vatra.app.Routes
 import ro.vatra.core.Session
 import ro.vatra.core.model.APPEAL_REASON_MAX_LENGTH
@@ -124,6 +126,8 @@ fun MinorHomeScreen(nav: NavController) {
         )
         Text(ShieldTexts.blockedToday(blockedToday), style = MaterialTheme.typography.titleMedium)
         BigButton("Ajutor acum", onClick = { HelpNowLauncher.open(nav) })
+        ConnectionSuggestion()  // agentul Legătură: doar pentru omul de pe acest telefon
+        FamilySignalsSection()  // propunerile „ar vrea să vorbiți” și rezumatele primite
         if (helpsSomeone) BigOutlinedButton("Cererile de ajutor", onClick = { nav.navigate(Routes.helperInbox) })
         PlansHomeCard(nav)
         BigOutlinedButton("Scutul și pe laptop", onClick = { nav.navigate(Routes.familyDns) })

@@ -11,6 +11,11 @@ deschide (`/incidents/{id}` → 403):
   creat înainte de momentul în care poarta i-a trimis cererea (intrarea ALLOW din jurnal). Un acord
   nou, făcut după o revocare, nu redeschide cererile trimise sub cel vechi.
 - `SHIELD_STATUS` ajunge doar la adulții familiei (regula 5).
+- `PROPOSAL` (coloana „Țintă”): doar cât legătura dintre titular și destinatar e activă, în oricare
+  sens, în aceeași familie.
+- `ALL_GOOD` (coloana „Țintă”): doar cât acordul ALL_GOOD sub care a plecat e valid: un acord al
+  titularului către destinatar, valid acum și creat înainte de intrarea ALLOW din jurnal. Revocat,
+  rezumatul nu se mai vede; un acord nou nu redeschide rezumatele vechi.
 """
 
 from __future__ import annotations
@@ -25,6 +30,10 @@ from sqlalchemy.orm import Session
 
 from app.contracts import DeliveryStatus, GateDecision, Role, SignalType
 from app.db import ConsentGrant, Delivery, JournalEntry, Member, Signal, SupportLink
+
+
+# Semnalele citite sub un acord: momentul ALLOW din jurnal decide care acord contează.
+_DECIDED_BY_JOURNAL: tuple[str, ...] = (SignalType.HELP_REQUEST.value, SignalType.ALL_GOOD.value)
 
 
 class Access(StrEnum):
@@ -48,6 +57,8 @@ class RecipientRights:
     linked_subjects: frozenset[str] = frozenset()       # cei care îl au om de sprijin activ
     grants: tuple[GrantRef, ...] = ()                   # acordurile HELP_REQUEST valide acum către el
     decided_at: Mapping[str, datetime] = field(default_factory=dict)  # signal_id → primul ALLOW pentru el
+    own_helpers: frozenset[str] = frozenset()           # oamenii lui de sprijin activi (PROPOSAL, celălalt sens)
+    all_good_grants: tuple[GrantRef, ...] = ()          # acordurile ALL_GOOD valide acum către el
 
     def help_request_allowed(self, signal: Signal) -> bool:
         owned = tuple(grant for grant in self.grants if grant.owner_id == signal.subject_id)
@@ -55,6 +66,25 @@ class RecipientRights:
             return True
         decided = self.decided_at.get(signal.signal_id)
         return decided is not None and any(grant.created_at <= decided for grant in owned)
+
+    def proposal_allowed(self, signal: Signal) -> bool:
+        """O legătură `support_links` ACTIVĂ ACUM între titular și destinatar, în oricare sens.
+
+        `linked_subjects`: titularul îl are acum pe destinatar om de sprijin activ; `own_helpers`:
+        destinatarul îl are acum pe titular om de sprijin activ. Ambele se recitesc la fiecare
+        citire, deci o legătură scoasă oprește citirea imediat. Familia o verifică `may_receive`;
+        o livrare FAILED (legătura scoasă, `cancel_on_unlink`) oprește citirea chiar dacă
+        legătura e refăcută (`signal_access` cere o livrare ne-eșuată).
+        """
+        subject_id = signal.subject_id
+        return subject_id in self.linked_subjects or subject_id in self.own_helpers
+
+    def all_good_allowed(self, signal: Signal) -> bool:
+        """Un acord ALL_GOOD valid acum, creat înainte ca poarta să-i fi trimis rezumatul."""
+        decided = self.decided_at.get(signal.signal_id)
+        return decided is not None and any(
+            grant.owner_id == signal.subject_id and grant.created_at <= decided for grant in self.all_good_grants
+        )
 
 
 def grant_is_valid(grant: ConsentGrant, now: datetime) -> bool:
@@ -80,7 +110,7 @@ def valid_grant(
 
 def recipient_rights(db: Session, recipient_id: str, signals: Iterable[Signal], now: datetime) -> RecipientRights:
     """Legăturile active, acordurile valide și momentele ALLOW din jurnal, pentru aceste semnale."""
-    help_requests = tuple(signal for signal in signals if signal.type == SignalType.HELP_REQUEST.value)
+    with_grants = tuple(signal for signal in signals if signal.type in _DECIDED_BY_JOURNAL)
     linked = frozenset(
         db.scalars(
             select(SupportLink.supported_id).where(
@@ -88,30 +118,51 @@ def recipient_rights(db: Session, recipient_id: str, signals: Iterable[Signal], 
             )
         )
     )
-    grants = tuple(
-        GrantRef(id=grant.id, owner_id=grant.owner_id, created_at=grant.created_at)
+    own_helpers = frozenset(
+        db.scalars(
+            select(SupportLink.helper_id).where(
+                SupportLink.supported_id == recipient_id, SupportLink.active.is_(True)
+            )
+        )
+    )
+    valid = tuple(
+        grant
         for grant in db.scalars(
             select(ConsentGrant).where(
                 ConsentGrant.recipient_id == recipient_id,
-                ConsentGrant.signal_type == SignalType.HELP_REQUEST.value,
+                ConsentGrant.signal_type.in_(_DECIDED_BY_JOURNAL),
             )
         )
         if grant_is_valid(grant, now)
     )
     decided: dict[str, datetime] = {}
-    if help_requests:
+    if with_grants:
         rows = db.execute(
             select(JournalEntry.signal_id, func.min(JournalEntry.created_at))
             .where(
-                JournalEntry.owner_id.in_({signal.subject_id for signal in help_requests}),
-                JournalEntry.signal_id.in_([signal.signal_id for signal in help_requests]),
+                JournalEntry.owner_id.in_({signal.subject_id for signal in with_grants}),
+                JournalEntry.signal_id.in_([signal.signal_id for signal in with_grants]),
                 JournalEntry.recipient_id == recipient_id,
                 JournalEntry.decision == GateDecision.ALLOW.value,
             )
             .group_by(JournalEntry.signal_id)
         )
         decided = {signal_id: when for signal_id, when in rows}
-    return RecipientRights(linked_subjects=linked, grants=grants, decided_at=decided)
+    return RecipientRights(
+        linked_subjects=linked,
+        grants=_refs(valid, SignalType.HELP_REQUEST),
+        decided_at=decided,
+        own_helpers=own_helpers,
+        all_good_grants=_refs(valid, SignalType.ALL_GOOD),
+    )
+
+
+def _refs(grants: tuple[ConsentGrant, ...], signal_type: SignalType) -> tuple[GrantRef, ...]:
+    return tuple(
+        GrantRef(id=grant.id, owner_id=grant.owner_id, created_at=grant.created_at)
+        for grant in grants
+        if grant.signal_type == signal_type.value
+    )
 
 
 def may_receive(signal: Signal, subject: Member | None, recipient: Member, rights: RecipientRights) -> bool:
@@ -124,6 +175,10 @@ def may_receive(signal: Signal, subject: Member | None, recipient: Member, right
         return rights.help_request_allowed(signal)
     if signal.type == SignalType.SHIELD_STATUS.value:
         return recipient.role == Role.ADULT.value and recipient.family_id == subject.family_id
+    if signal.type == SignalType.PROPOSAL.value:
+        return recipient.family_id == subject.family_id and rights.proposal_allowed(signal)
+    if signal.type == SignalType.ALL_GOOD.value:
+        return rights.all_good_allowed(signal)
     return False
 
 

@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import ro.vatra.core.connection.AllGoodWorker
 import ro.vatra.BuildConfig
 import ro.vatra.core.Session
 import ro.vatra.core.push.PushRegistration
@@ -95,6 +96,7 @@ class MainActivity : ComponentActivity() {
             Log.e(TAG, "Coada locală nu poate fi citită (${e.javaClass.simpleName})")
         }
         PushRegistration.registerInBackground(applicationContext)
+        AllGoodWorker.schedule(applicationContext)  // rezumatul săptămânal (pleacă doar cu acord ALL_GOOD)
     }
 
     companion object {

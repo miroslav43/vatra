@@ -1,10 +1,14 @@
-// Lista din `GET /inbox`: cererile de ajutor (cine, situația, urgența, ora, starea) și starea
-// scutului fiecărui minor. Fără conținut, fără contoare.
+// Lista din `GET /inbox`: cererile de ajutor (cine, situația, urgența, ora, starea), starea
+// scutului fiecărui minor, propunerile „ar vrea să vorbiți” (PROPOSAL, cu „Am vorbit”) și
+// rezumatele săptămânale (ALL_GOOD, doar numere, fără butoane). Fără conținut.
 
 import { button, el } from './dom.js';
 import {
-  formatLocalTime, helpHeadline, incidentStateText, shieldText, urgencyText,
+  allGoodText, callFromPhone, formatLocalTime, helpHeadline, incidentStateText, proposalHeadline,
+  shieldText, urgencyText,
 } from './texts.js';
+
+const FAMILY_KINDS = new Set(['PROPOSAL', 'ALL_GOOD']);
 
 const EMPTY_TITLE = 'Nicio cerere acum.';
 const EMPTY_DETAIL = 'Cererile noi apar aici singure cât pagina e deschisă. Notificarea vine doar pe telefon.';
@@ -36,6 +40,26 @@ function shieldCard(item) {
   ]);
 }
 
+function proposalCard(item, onTalked) {
+  const call = callFromPhone(item.subjectName);
+  return el('article', { className: 'card attention' }, [
+    el('h2', { className: 'card-title', text: proposalHeadline(item.subjectName) }),
+    el('p', { className: 'card-meta', text: formatLocalTime(item.createdAt) }),
+    el('p', { className: 'card-note', text: `${call.title}. ${call.detail}` }),
+    button('Am vorbit', 'primary', (event) => {
+      event.currentTarget.disabled = true;
+      onTalked(item.signalId);
+    }),
+  ]);
+}
+
+function allGoodCard(item) {
+  return el('article', { className: 'card shield' }, [
+    el('h3', { className: 'card-title small', text: allGoodText(item.subjectName, item) }),
+    el('p', { className: 'card-meta', text: formatLocalTime(item.createdAt) }),
+  ]);
+}
+
 function emptyState() {
   return el('div', { className: 'empty' }, [
     el('p', { className: 'empty-title', text: EMPTY_TITLE }),
@@ -43,14 +67,21 @@ function emptyState() {
   ]);
 }
 
-export function renderInbox(container, items, onOpen) {
-  const requests = items.filter((item) => item.kind !== 'SHIELD_STATUS');
+export function renderInbox(container, items, onOpen, onTalked) {
+  const requests = items.filter((item) => item.kind !== 'SHIELD_STATUS' && !FAMILY_KINDS.has(item.kind));
   const shields = items.filter((item) => item.kind === 'SHIELD_STATUS');
-  const requestNodes = requests.length ? requests.map((item) => requestCard(item, onOpen)) : [emptyState()];
+  const proposals = items.filter((item) => item.kind === 'PROPOSAL');
+  const summaries = items.filter((item) => item.kind === 'ALL_GOOD');
+  const requestNodes = requests.length || proposals.length
+    ? [...proposals.map((item) => proposalCard(item, onTalked)), ...requests.map((item) => requestCard(item, onOpen))]
+    : [emptyState()];
+  const summaryNodes = summaries.length
+    ? [el('h2', { className: 'section-title', text: 'Rezumate săptămânale' }), ...summaries.map(allGoodCard)]
+    : [];
   const shieldNodes = shields.length
     ? [el('h2', { className: 'section-title', text: 'Protecții' }), ...shields.map(shieldCard)]
     : [];
-  container.replaceChildren(...requestNodes, ...shieldNodes);
+  container.replaceChildren(...requestNodes, ...summaryNodes, ...shieldNodes);
 }
 
 export function renderInboxLoading(container) {

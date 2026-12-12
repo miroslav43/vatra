@@ -10,6 +10,8 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 import retrofit2.http.Streaming
 import ro.vatra.core.model.AcceptResponse
+import ro.vatra.core.model.AllGoodRequest
+import ro.vatra.core.model.AllGoodResponse
 import ro.vatra.core.model.AppealRequest
 import ro.vatra.core.model.AppealResponse
 import ro.vatra.core.model.AvailabilityOut
@@ -45,6 +47,9 @@ import ro.vatra.core.model.PushTokenRequest
 import ro.vatra.core.model.ShieldListsResponse
 import ro.vatra.core.model.ShieldStatusRequest
 import ro.vatra.core.model.StateResponse
+import ro.vatra.core.model.SuggestionActionResponse
+import ro.vatra.core.model.SuggestionResponse
+import ro.vatra.core.model.TalkedResponse
 
 /**
  * Toate rutele REST din 00-MASTER §3. Căile sunt RELATIVE, fără prefixul /v1: baseUrl-ul Retrofit este
@@ -188,4 +193,38 @@ interface VatraApi {
     /** Idempotentă: oprește adresa mea, dacă există. */
     @DELETE("shield/dns-token")
     suspend fun deleteDnsToken(): DnsTokenStatus
+
+    // ------------------------------------- coloana „Țintă”: rezumat, propuneri, Legătura
+
+    @POST("companion/all-good")
+    suspend fun allGood(@Body body: AllGoodRequest): AllGoodResponse
+
+    /** Doar propunerile și rezumatele primite (fără cererile de ajutor), pentru bunica și minor. */
+    @GET("signals")
+    suspend fun familySignals(): List<InboxItem>
+
+    @POST("signals/{id}/talked")
+    suspend fun talked(@Path("id") signalId: String, @Body body: EmptyRequest = EmptyRequest()): TalkedResponse
+
+    /** Doar sugestia mea (principiul 5): nicio rută nu arată sugestia altcuiva. */
+    @GET("me/suggestion")
+    suspend fun suggestion(): SuggestionResponse
+
+    @POST("me/suggestion/{id}/done")
+    suspend fun suggestionDone(
+        @Path("id") suggestionId: String,
+        @Body body: EmptyRequest = EmptyRequest(),
+    ): SuggestionActionResponse
+
+    @POST("me/suggestion/{id}/notify")
+    suspend fun suggestionNotify(
+        @Path("id") suggestionId: String,
+        @Body body: EmptyRequest = EmptyRequest(),
+    ): SuggestionActionResponse
+
+    @POST("me/suggestion/{id}/dismiss")
+    suspend fun suggestionDismiss(
+        @Path("id") suggestionId: String,
+        @Body body: EmptyRequest = EmptyRequest(),
+    ): SuggestionActionResponse
 }

@@ -17,6 +17,7 @@ import ro.vatra.core.model.WsHelpOffer
 import ro.vatra.core.model.WsHelpSent
 import ro.vatra.core.model.WsServerMessage
 import ro.vatra.core.model.WsWarning
+import ro.vatra.core.connection.WeeklyCounters
 import ro.vatra.core.net.NetErrors
 import ro.vatra.core.queue.HelpQueue
 import ro.vatra.sensors.share.HelperActions
@@ -72,11 +73,16 @@ object CallAlerts {
         val alert = when (message) {
             is WsWarning -> {
                 if (message.risk == Risk.NONE) return
+                // rezumatul săptămânal: o avertizare pe apel (doar numărul)
+                if (lastWarning == null) WeeklyCounters.record(context, WeeklyCounters.Counter.WARNINGS)
                 lastWarning = message
                 warningAlert(message)
             }
             is WsHelpOffer -> helpOfferAlert(message, requestId)
-            is WsHelpSent -> helpSentAlert(message)
+            is WsHelpSent -> {
+                WeeklyCounters.record(context, WeeklyCounters.Counter.HELP_REQUESTS)  // trimisă automat
+                helpSentAlert(message)
+            }
         }
         show(context, alert)
     }

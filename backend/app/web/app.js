@@ -201,7 +201,7 @@ async function refreshInbox() {
     const signature = new Date().toDateString() + JSON.stringify(items);
     if (signature !== inboxSignature) {
       inboxSignature = signature;
-      renderInbox($('inbox-list'), items, (id) => goTo(`#/cerere/${encodeURIComponent(id)}`));
+      renderInbox($('inbox-list'), items, (id) => goTo(`#/cerere/${encodeURIComponent(id)}`), onTalked);
     }
   } catch (error) {
     if (session?.token !== token) return;
@@ -265,6 +265,25 @@ async function runPlanAction(action, notice) {
     updatePlans({ busy: false, error: error.message });
   }
   await loadPlans();
+}
+
+/** „Am vorbit” pe o propunere: serverul înregistrează contactul, iar propunerea dispare din listă. */
+async function onTalked(signalId) {
+  const token = session?.token;
+  if (!token || !isValidId(signalId)) return;
+  try {
+    await api.confirmTalked(token, signalId);
+    if (session?.token !== token) return;
+    inboxSignature = null;
+    await refreshInbox();
+  } catch (error) {
+    if (session?.token !== token) return;
+    if (error.status === 401) signOut(SIGNED_OUT);
+    else {
+      showMessage($('inbox-error'), error.message);
+      inboxSignature = null;  // butonul dezactivat revine la următoarea reîmprospătare
+    }
+  }
 }
 
 // ------------------------------------------------------------------ o cerere

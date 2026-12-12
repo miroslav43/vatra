@@ -192,6 +192,7 @@ label.check input { width: 1.4rem; height: 1.4rem; }
 
 .card-meta { margin: 0.2rem 0; color: var(--ink-soft); }
 .card-meta.strong { color: var(--ink); font-weight: 700; }
+.card-note { margin: 0.4rem 0 0.6rem; color: var(--ink-soft); font-size: 0.95rem; }
 
 .card .note { margin-top: 0.75rem; }
 

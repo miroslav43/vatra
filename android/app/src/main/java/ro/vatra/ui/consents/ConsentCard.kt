@@ -48,6 +48,13 @@ fun ConsentCard(
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
+        if (consent.signalType == SignalType.ALL_GOOD) {
+            Text(
+                "O dată pe săptămână pleacă singur un rezumat cu numere: câte mesaje ai verificat, " +
+                    "câte avertizări ai primit și câte cereri de ajutor ai trimis. Fără mesaje, nume sau ore.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
         consent.expiresAt?.let { Text("Valabil până: ${formatLocalTime(it)}", style = MaterialTheme.typography.bodySmall) }
         SecondaryButton(text = "Oprește", onClick = onStop, enabled = !busy)
     }

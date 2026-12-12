@@ -37,6 +37,7 @@ log = logging.getLogger("vatra.shield.api")
 SHIELD_SIGNAL_PREFIX = "sig_shield_"
 _ONLY_MINOR = "Doar telefonul unui minor, cu scutul pornit, trimite starea scutului."
 _LISTS_ONLY_MINOR = "Lista scutului se descarcă doar pe telefonul cu scutul (al unui minor)."
+_SHIELD_ONLY_MINOR = "Scutul rulează doar pe telefonul unui minor."
 
 
 def _require_minor(member: Member, detail: str) -> None:
@@ -61,6 +62,7 @@ async def classify_domain(
     member: Member = Depends(current_member),
     db: Session = Depends(get_db),
 ) -> ClassifyResponse:
+    _require_minor(member, _SHIELD_ONLY_MINOR)
     # Sesiunea cererii a servit doar autentificării: o închidem, ca să nu țină o conexiune
     # din pool cât durează fetch-ul și modelul (până la ~9 s). classify își deschide singur
     # sesiuni scurte. Membrul nu ajunge în classify.
@@ -74,6 +76,7 @@ def create_appeal(
     member: Member = Depends(current_member),
     db: Session = Depends(get_db),
 ) -> AppealResponse:
+    _require_minor(member, _SHIELD_ONLY_MINOR)
     appeal_id = insert_appeal(db, verdict_key(body.domain), body.reason)
     db.commit()
     log.info("shield.appeal created appeal_id=%s", appeal_id)

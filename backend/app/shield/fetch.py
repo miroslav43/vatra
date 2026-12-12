@@ -160,9 +160,13 @@ async def _page_text(response: httpx.Response) -> PageText:
     return plain_text(body, response.charset_encoding)
 
 
-async def _follow(client: httpx.AsyncClient, start: httpx.URL) -> tuple[_Hop, list[str], PageText]:
+async def _follow(
+    client: httpx.AsyncClient, start: httpx.URL, chain: list[str]
+) -> tuple[_Hop, PageText]:
+    """Urmează redirecționările. `chain` primește fiecare țintă imediat ce e citită din Location,
+    înainte de orice verificare sau cerere: dacă pasul următor eșuează, lanțul rămâne cunoscut
+    (o redirecționare spre un domeniu blocat dă verdictul lui chiar dacă ținta nu răspunde)."""
     hop = await _prepare(start)
-    chain: list[str] = []
     for _ in range(MAX_REDIRECTS + 1):
         response = await client.send(_pinned_request(client, hop), stream=True)
         try:
@@ -174,20 +178,21 @@ async def _follow(client: httpx.AsyncClient, start: httpx.URL) -> tuple[_Hop, li
                     target = hop.url.join(location)
                 except httpx.InvalidURL as exc:
                     raise FetchRefused("bad_redirect") from exc
+                if target.host:
+                    chain.append(target.host.lower())
             elif 200 <= response.status_code < 300:
-                return hop, chain, await _page_text(response)
+                return hop, await _page_text(response)
             else:
                 raise FetchRefused(f"http_{response.status_code // 100}xx")
         finally:
             await response.aclose()
-        if len(chain) >= MAX_REDIRECTS:
+        if len(chain) > MAX_REDIRECTS:
             raise FetchRefused("too_many_redirects")
         hop = await _prepare(target)  # verificarea completă, la fiecare redirecționare
-        chain.append(hop.host)
     raise FetchRefused("too_many_redirects")
 
 
-async def _fetch(domain: str) -> PageSnapshot:
+async def _fetch(domain: str, chain: list[str]) -> PageSnapshot:
     timeout = httpx.Timeout(TOTAL_TIMEOUT_S)
     async with httpx.AsyncClient(
         follow_redirects=False, trust_env=False, timeout=timeout, http2=False
@@ -195,7 +200,7 @@ async def _fetch(domain: str) -> PageSnapshot:
         last_error: FetchRefused | None = None
         for scheme in ("https", "http"):
             try:
-                hop, chain, page = await _follow(client, httpx.URL(f"{scheme}://{domain}/"))
+                hop, page = await _follow(client, httpx.URL(f"{scheme}://{domain}/"), chain)
             except httpx.HTTPError as exc:
                 # TLS sau conexiune eșuată pe https: încercăm o dată pe http.
                 last_error = FetchRefused(f"{type(exc).__name__}")
@@ -203,7 +208,7 @@ async def _fetch(domain: str) -> PageSnapshot:
             return PageSnapshot(
                 domain=domain,
                 final_domain=hop.host,
-                redirects=tuple(chain),
+                redirects=_unique(chain),
                 title=page.title,
                 description=page.description,
                 text=page.text,
@@ -211,22 +216,41 @@ async def _fetch(domain: str) -> PageSnapshot:
         raise last_error or FetchRefused("unreachable")
 
 
+def _unique(chain: list[str]) -> tuple[str, ...]:
+    return tuple(dict.fromkeys(chain))
+
+
+def _chain_only(domain: str, chain: list[str]) -> PageSnapshot | None:
+    """La eșec: fără text, dar cu redirecționările văzute până atunci (sau None dacă n-au fost)."""
+    if not chain:
+        return None
+    redirects = _unique(chain)
+    return PageSnapshot(
+        domain=domain, final_domain=redirects[-1], redirects=redirects,
+        title="", description="", text="",
+    )
+
+
 async def fetch_page(domain: str) -> PageSnapshot | None:
-    """Pagina publică a domeniului sau None (refuzată, inaccesibilă, prea lentă, nu e text)."""
+    """Pagina publică a domeniului; la eșec doar lanțul de redirecționări, fără text, sau None
+    (refuzată, inaccesibilă, prea lentă, nu e text, fără nicio redirecționare)."""
     number = next(_counter)
     started = time.perf_counter()
     outcome = "ok"
     snapshot: PageSnapshot | None = None
+    chain: list[str] = []
     try:
         if not is_valid_domain(domain):
             raise FetchRefused("bad_domain")
-        snapshot = await asyncio.wait_for(_fetch(domain), timeout=TOTAL_TIMEOUT_S)
+        snapshot = await asyncio.wait_for(_fetch(domain, chain), timeout=TOTAL_TIMEOUT_S)
     except FetchRefused as exc:
         outcome = exc.reason
     except asyncio.TimeoutError:
         outcome = "timeout"
     except Exception as exc:  # noqa: BLE001 - orice eroare de rețea înseamnă „fără pagină”
         outcome = f"error_{type(exc).__name__}"
+    if snapshot is None:
+        snapshot = _chain_only(domain, chain)
     log.info(
         "shield.fetch n=%d dom=%s outcome=%s hops=%d text_chars=%d ms=%d",
         number,

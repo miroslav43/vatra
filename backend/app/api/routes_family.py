@@ -144,6 +144,20 @@ def register_push_token(
     return OkResponse()
 
 
+@router.post("/devices/logout", response_model=OkResponse)
+def logout_device(
+    body: EmptyRequest | None = None,
+    device: Device = Depends(current_device),
+    db: Session = Depends(get_db),
+) -> OkResponse:
+    """„Ieși”: revocă doar dispozitivul din spatele tokenului; după asta tokenul primește 401."""
+    device.revoked_at = utcnow()
+    device.push_token = None
+    db.commit()
+    log.info("device.logged_out device_id=%s", device.id)
+    return OkResponse()
+
+
 # ----------------------------------------------------------------- ajutoare
 
 

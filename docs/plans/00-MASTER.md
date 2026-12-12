@@ -158,6 +158,7 @@ Toate rutele stau sub `/v1`, cer `Authorization: Bearer <token>` (în afară de 
 | --- | --- | --- |
 | `POST /invites/{code}/accept` | `{}` | `{device_token, member{id,display_name,role,is_minor}, family{id,name}, helpers[{id,display_name}], supported[{id,display_name}]}` |
 | `POST /devices/push-token` | `{push_token}` | `{ok}` |
+| `POST /devices/logout` | `{}` | `{ok}` |
 | `GET /me/consents` | — | `[{id, recipient_id, recipient_name, signal_type, auto_send, version, expires_at, revoked_at}]` |
 | `PUT /me/consents` | `{grant_id, auto_send?, revoked?}` | consimțământul actualizat |
 | `GET /me/journal` | — | `[{id, signal_type, recipient_name, fields[], grant_version, decision, reason, created_at}]` |
@@ -173,6 +174,8 @@ Toate rutele stau sub `/v1`, cer `Authorization: Bearer <token>` (în afară de 
 | `GET /health` | — | `{status:"ok"}` |
 
 Rutele `POST /families` și `POST /families/{id}/invites` există, dar în demo familia vine din seed.
+
+`POST /devices/logout` revocă doar dispozitivul din spatele tokenului (`revoked_at` = acum, `push_token` gol); după asta același token primește 401 peste tot. O folosește pagina web a omului de sprijin (`/v1/web/`) la „Ieși”.
 
 ### WebSocket `/v1/companion/call`
 

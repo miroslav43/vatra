@@ -17,6 +17,7 @@ consimțământul, apoi Outbox și Delivery, deci nu apare un blocaj reciproc.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
@@ -32,6 +33,7 @@ from app.gate.context import GateContext, GrantInfo, load_context
 from app.gate.evaluate import Evaluation, evaluate
 
 SignalFor = Callable[[GrantInfo], Mapping[str, Any]]
+log = logging.getLogger("vatra.gate")
 
 
 @dataclass(frozen=True)
@@ -93,10 +95,13 @@ def confirm_choice(
         ctx = load_context(db, subject_id)
         candidate = _evaluate_one(ctx, helper_id, signal_for, now, auto)
         if candidate is not None:
+            if helper_id != chosen:
+                log.info("gate.coordinator_recheck chosen=%s now=%s by=rules", chosen, helper_id)
             return Confirmed(helper_id=helper_id, candidate=candidate, now=now)
         tried.add(helper_id)
         allowed = allowed_candidates(ctx, signal_for, now, auto=auto, exclude=frozenset(tried))
         if not allowed:
+            log.info("gate.coordinator_recheck chosen=%s now=none", chosen)
             return None
         helper_id = choose_helper(tuple(allowed))  # fără model: regula, primul după prioritate
 

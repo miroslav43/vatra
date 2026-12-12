@@ -53,7 +53,7 @@ def candidate_profiles(
             select(SupportLink.helper_id, SupportLink.priority).where(
                 SupportLink.supported_id == subject_id, SupportLink.helper_id.in_(ids)
             )
-        ).tuples()
+        ).tuples().all()
     )
     devices = {
         row.member_id: row
@@ -72,7 +72,7 @@ def candidate_profiles(
             select(Incident.assigned_helper_id, func.count())
             .where(Incident.assigned_helper_id.in_(ids), Incident.state != IncidentState.CLOSED.value)
             .group_by(Incident.assigned_helper_id)
-        ).tuples()
+        ).tuples().all()
     )
     return tuple(
         CandidateProfile(

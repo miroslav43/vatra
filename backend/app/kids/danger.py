@@ -62,6 +62,7 @@ _HELP_SITES = frozenset({
 # sigură e să nu rămână nicio urmă: nici „un site” fără nume, care ar stârni întrebări. Contează numele
 # domeniului, iar la .ro și subdomeniile (dgaspc.primaria-….ro); altfel `dgaspc.oricine.com` ar ascunde orice.
 # Adresele cu „suicid” nu sunt aici: unele îndeamnă la el, iar tutorele trebuie să le vadă.
+_SECOND_LEVEL = frozenset({"co", "com", "org", "net", "gov", "edu", "ac", "or", "go"})
 _HELP_NAME = re.compile(
     r"dgaspc|protectia-?copi(?:lului|ilor)|telefonul-?copilului|violenta-?(?:domestica|in-?familie)|abuz-?copii|"
     r"child-?(?:abuse|protection|line|help)|domestic-?violence"
@@ -120,7 +121,9 @@ def normalize(query: str) -> str:
 def is_help_site(domain: str) -> bool:
     if any(domain == site or domain.endswith("." + site) for site in _HELP_SITES):
         return True
-    own_name = domain if domain.endswith(".ro") else ".".join(domain.split(".")[-2:])
+    labels = domain.split(".")
+    size = 3 if len(labels[-1]) == 2 and labels[-2:-1] and labels[-2] in _SECOND_LEVEL else 2   # `org.uk`, `com.au`
+    own_name = domain if labels[-1] == "ro" else ".".join(labels[-size:])
     return _HELP_NAME.search(own_name) is not None
 
 

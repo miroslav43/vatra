@@ -106,8 +106,10 @@ def decide(
     if kind is TargetKind.CHANNEL and decision is Decision.DENY:
         channels.close_videos(db, kid_id, target, now)
     old = before.new if before is not None else None
+    # Canalul rămâne în jurnal: cache-ul YouTube se golește la 30 de zile, decizia omului nu.
+    new = {"decision": decision.value, "channel_id": judged.channel_id}
     ledger.record(
-        db, kid_id, action, judged.reason, now, target=(kind, target), old=old, new={"decision": decision.value}
+        db, kid_id, action, judged.reason, now, target=(kind, target), old=old, new=new
     )
     return True
 

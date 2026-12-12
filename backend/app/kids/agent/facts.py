@@ -129,14 +129,15 @@ def _channel(db: Session, channel_id: str, now: datetime, watched: list[str]) ->
 
 
 def _uploads(channel_id: str) -> tuple[list[str], bool]:
-    """Ultimele titluri, și ale celor care nu pot porni în aplicație, și dacă vreunul e doar de la 18 ani."""
+    """Ultimele titluri, și ale celor care nu pot porni în aplicație, și dacă vreunul e (sau ar putea fi) de la 18 ani."""
     if not api.has_key():
         _, videos = api.feed(channel_id)
-        return [video.title for video in videos][:_MAX_UPLOADS], False
+        return [video.title for video in videos][:_MAX_UPLOADS], True      # feed-ul nu spune vârsta
     ids = api.api_uploads(channel_id)[:_MAX_UPLOADS]
     found = api.api_videos(ids)
     videos = [found[video_id] for video_id in ids if video_id in found]
-    return [video.title for video in videos], any(video.age_limited for video in videos)
+    unsure = len(videos) < len(ids) or any(video.age_limited for video in videos)
+    return [video.title for video in videos], unsure
 
 
 def _site(domain: str) -> TargetFacts:

@@ -99,5 +99,7 @@ async function ask(button, problem) {
 
 const tryRefresh = (source) => refresh(source).catch((error) =>
   render(el("div", { class: "sheet" }, el("h1", {}, "Pagina e oprită"), el("p", {}, error.message))));
+// Altă pagină oprită, deschisă chiar de aici, schimbă doar ce e după #: fără reîncărcare s-ar cere voie pentru cea veche.
+addEventListener("hashchange", () => location.reload());
 tryRefresh().then(() => tryRefresh("fresh"));     // întâi ce știm, apoi ce spune serverul
 setInterval(() => { if (!document.hidden) tryRefresh(); }, CHECK_MS);

@@ -54,6 +54,7 @@ def ask(db: Session, access: KidAccess, body: KidRequestCreate, now: datetime) -
         return Asked(waiting)
     judged = act.consider(db, access, kind, target, now)
     if judged is not None and judged.verdict is Verdict.HELP:
+        db.execute(select(KidSettings.kid_id).where(KidSettings.kid_id == kid_id).with_for_update())
         help_targets.remember(db, kid_id, kind, target, now.date())
         db.commit()
         raise errors.invalid(_HELP)
@@ -61,7 +62,9 @@ def ask(db: Session, access: KidAccess, body: KidRequestCreate, now: datetime) -
         raise errors.conflict(_CLOSED)
     # Cererile aceluiași copil intră pe rând: numărul celor deschise și „doar una pe țintă” rămân exacte.
     db.execute(select(KidSettings.kid_id).where(KidSettings.kid_id == kid_id).with_for_update())
-    if help_targets.known(db, kid_id, [(kind, target)]):
+    owner = judged.channel_id if judged is not None else None
+    keys = {(kind, target)} | ({(TargetKind.CHANNEL, owner)} if owner else set())
+    if help_targets.known(db, kid_id, keys):
         raise errors.invalid(_HELP)      # aceeași cerere, trimisă de două ori: cealaltă a fost recunoscută
     if (waiting := _waiting(db, kid_id, kind, target)) is not None:
         return Asked(waiting)

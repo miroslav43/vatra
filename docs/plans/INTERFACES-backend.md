@@ -193,6 +193,10 @@ Toate sub `/v1`, cu `Authorization: Bearer` în afară de `health` și `accept`.
 | `POST /shield/classify` | `ClassifyResponse` | gata | WP-A3 |
 | `POST /shield/appeals` | `AppealResponse` | gata | WP-A3 |
 | `POST /shield/status` | `DecisionResponse` | gata (doar `is_minor`) | WP-A3 |
+| `POST /shield/dns-token` | `DnsTokenCreated` (201) | gata (orice rol, pentru sine) | DNS de familie |
+| `GET /shield/dns-token` | `DnsTokenStatus` | gata | DNS de familie |
+| `DELETE /shield/dns-token` | `DnsTokenStatus` (`active: false`) | gata | DNS de familie |
+| `GET\|POST /dns/{token}/dns-query` | `application/dns-message`, fără Bearer (tokenul e în cale) | gata | DNS de familie |
 
 Stub-urile au deja dependențele (`current_member`, `get_db`) și corpul validat cu modelul din contract: o cerere fără token primește 401, una cu corp greșit 422, abia apoi 501.
 
@@ -311,4 +315,63 @@ def list_changes(db, since: int) -> ShieldListsResponse
 - `POST /v1/invites/{code}/accept`: 10 coduri greșite (404/410) în 15 minute pe adresă → 429 cu mesaj românesc, până iese fereastra.
 - `POST /v1/families`: 5 familii noi pe oră pe adresă → 429.
 - Adresa: `X-Real-IP`, suprascris de nginx (portul API e legat la 127.0.0.1, deci doar nginx ajunge la el); fără antet, adresa conexiunii. IPv6 → rețeaua /64 și, separat, /48 (30 de coduri greșite / 15 min, 15 familii / oră). Fără blocare globală; peste 50 de familii noi pe oră, în total, doar un avertisment în log. Limitele stau în memoria procesului (un singur proces uvicorn) și nu apar în loguri.
+- `GET|POST /v1/dns/{token}/dns-query` (DNS de familie): 10 tokenuri greșite (404) în 15 minute pe adresă → 429 la tokenurile greșite (30 pe /48). Un token valid nu e oprit de eșecurile altora (un browser uitat cu o adresă revocată nu blochează celelalte dispozitive din aceeași rețea); are propria limită de volum, 1200 de cereri pe minut, apoi 429.
 
+## DNS-ul de familie (DoH, RFC 8484; coloana „Țintă”)
+
+Aceleași reguli ca scutul de pe telefon, în browserul de pe laptop sau tabletă (Chrome, Edge, Firefox → DNS securizat, personalizat). Browserele nu trimit antete de autentificare către un server DoH, deci tokenul stă în URL: `https://<PUBLIC_BASE_URL>/v1/dns/<token>/dns-query`.
+
+```python
+# app/config_dns.py: din mediu, separat de config.py
+dns_settings.public_base_url   # PUBLIC_BASE_URL, implicit https://cluj.solemtrix.ro (fără "/" final; http doar local)
+dns_settings.upstream          # DNS_UPSTREAM, o adresă IP, implicit 9.9.9.9; altfel ConfigError la pornire
+
+# app/db_dns.py: tabel nou, importat la finalul app/db.py
+class DnsToken: id ("dnt_…"), member_id (FK members, CASCADE), token_hash (HMAC, unic), created_at, revoked_at?
+#   index unic parțial (member_id) WHERE revoked_at IS NULL: un singur token activ pe om, apărat de bază
+
+# app/contracts_dns.py
+class DnsTokenCreated(Model): url: str; created_at: datetime
+class DnsTokenStatus(Model): active: bool; created_at: datetime | None = None
+
+# app/api/dns_tokens.py
+def issue(db, member_id) -> tuple[str, DnsToken]    # lock consultativ pe om, revocă tot ce e activ, emite token_urlsafe(32)
+def active_token(db, member_id) -> DnsToken | None
+def revoke(db, member_id) -> int
+def token_key(token: str) -> str | None             # id-ul rândului activ (doar pentru limita de volum), fără membru
+def doh_url(token: str) -> str
+
+# app/shield/dns_message.py: cititorul strict (fără dnspython; motivele în docstring)
+def parse_query(message: bytes) -> DnsQuery         # DnsFormatError → 400
+def nxdomain(query) / servfail(query) -> bytes       # același ID, întrebarea copiată, QR + RD/CD din cerere + RA
+def clamp_ttl(message, max_ttl) -> bytes             # ca DnsPacket.clampTtl
+
+# app/shield/dns_decide.py: primește doar etichetele numelui
+def decide(labels: tuple[str, ...]) -> DnsAction    # BLOCK | REFUSE | CLASSIFY | ALLOW
+
+# app/shield/dns_upstream.py
+async def resolve(message: bytes) -> bytes          # UpstreamError → SERVFAIL
+
+# app/shield/dns_background.py
+def schedule(domain: str) -> bool                    # classify.classify în fundal, 4 deodată, 64 în coadă
+```
+
+- **Rutele cu tokenul de dispozitiv** (`api/routes_dns_token.py`), orice rol, fiecare doar pentru sine (principiul 8):
+  - `POST /shield/dns-token` (corp `{}` sau gol) → 201 `{url, created_at}`. Tokenul vechi se revocă în aceeași tranzacție; URL-ul complet se arată doar acum (serverul păstrează HMAC-ul, cu `DEVICE_TOKEN_SECRET`, ca la dispozitive). Zece cereri simultane lasă exact un token activ.
+  - `GET /shield/dns-token` → `{active, created_at}`.
+  - `DELETE /shield/dns-token` → `{active: false}`, idempotentă. După revocare, tokenul primește 404.
+- **Endpoint-ul DoH** (`api/routes_doh.py`), fără Bearer:
+  - `GET ?dns=<base64url fără completare>` (se acceptă și `=` la final) sau `POST` cu `Content-Type: application/dns-message` (altfel 415), corp de cel mult 4096 de octeți (citirea se oprește la depășire). Răspunsul: `application/dns-message`, `Cache-Control: no-store`.
+  - Ordinea: tokenul (404/429), apoi cererea (400), apoi decizia. Tokenul se verifică separat (`token_key`) și nu ajunge în decizie.
+  - 400 pentru: mesaj scurt sau stricat, QR=1, opcode ≠ QUERY, QDCOUNT ≠ 1, ANCOUNT/NSCOUNT ≠ 0, pointer de compresie sau etichetă extinsă în întrebare, etichetă trunchiată, nume de peste 255 de octeți, lipsa QTYPE/QCLASS, `dns=` lipsă/gol/în afara alfabetului base64url/prea lung, corp prea mare. Nicio excepție în log.
+- **Decizia** (`dns_decide.decide`), aceeași ordine ca `verdicts.find_verdict`:
+  - cheia = etichetele de nume de gazdă de la final (`[a-z0-9-_]`, ca pe telefon), fără `www.`; un verdict care blochează pe nume sau pe un părinte (LIST, AI ≥ 0,85, REVIEW cu categorie) → **NXDOMAIN** construit de noi (fără SOA, deci fără cache negativ: o ridicare se vede imediat);
+  - nume care nu e nume de gazdă (octeți ciudați, „.” într-o etichetă, spațiu) și nu e blocat → NXDOMAIN, fără upstream (ca tunelul de pe telefon);
+  - fără niciun verdict, nume suspect (`names.suspicious_category`, forma `DOMAIN_PATTERN`, fără `.arpa/.local/.lan/.home/.internal`) → trece acum, cu TTL tăiat la 5 s (`clamp_ttl`), iar `classify.classify(domain)` pornește în fundal; același domeniu nu se pune iar în coadă 10 minute (rezerva fără model nu se salvează în bază);
+  - altfel → cererea brută (cu un ID aleator pe drum, pus la loc în răspuns) la `DNS_UPSTREAM`, UDP 53, timeout 2 s (o retrimitere după 0,7 s în aceeași fereastră), apoi TCP 53 dacă răspunsul are TC; eroare → **SERVFAIL**. O eroare de bază la decizie → SERVFAIL (nu trece neverificat).
+- **Confidențialitatea:** nimic despre cereri nu se scrie în bază; upstream-ul vede adresa serverului, nu pe a omului. Logul are doar `dns.stats s=… blocked= refused= forwarded= pending= servfail= bad_request= token_invalid= client_limited= token_limited= classify_queued= classify_skipped= avg_ms= max_ms=`, cel mult o dată pe minut, plus `dns.token_created` / `dns.token_revoked n=` (fără membru). Logul de acces uvicorn scrie `/v1/dns/***/dns-query` (fără token și fără `?dns=`); nginx la fel, iar în `location /v1/dns/` `error_log` e pe `crit`, ca o eroare de upstream să nu scrie linia cererii.
+- **Abateri și limite:**
+  - rutele de token sunt deschise oricărui rol (minorul pentru laptopul lui, adultul pentru al lui); `/shield/classify` rămâne doar pentru minori, dar DoH pornește aceeași clasificare și pentru un adult. Un om cu token poate afla dacă un domeniu are deja un verdict (blocat la prima întrebare), adică dacă cineva l-a încercat înainte; același lucru îl poate face un minor cu `/shield/classify`;
+  - pe laptop, familia nu primește `SHIELD_STATUS`: oprirea DoH din browser nu se vede;
+  - `curl --doh-url` cere https (curl 8.5 refuză http), deci s-a verificat prin nginx cu un certificat de test;
+  - pe VM: certbot adaugă TLS; HTTP/2 nu e pornit în config; curl a mers pe HTTP/1.1, iar Chrome, Edge și Firefox reale rămân de verificat.

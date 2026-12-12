@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import ro.vatra.core.connection.AllGoodWorker
 import ro.vatra.core.push.PushRegistration
 import ro.vatra.ui.family.HelpersEditor
 import ro.vatra.ui.family.InviteSection
@@ -51,7 +52,12 @@ fun OnboardingScreen(onDone: () -> Unit) {
         accepted = true
     }
 
-    LaunchedEffect(accepted) { if (accepted) plan = OnboardingPlan.load() }
+    LaunchedEffect(accepted) {
+        if (accepted) {
+            AllGoodWorker.schedule(context)  // rezumatul săptămânal, fără să aștepte repornirea aplicației
+            plan = OnboardingPlan.load()
+        }
+    }
 
     if (!accepted) {
         val onJoined: () -> Unit = {

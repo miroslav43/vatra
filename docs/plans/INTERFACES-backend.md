@@ -138,12 +138,13 @@ Nu importă nimic din `app.companions` și nici din `app.gate`. Erorile sunt `fa
 | `records.py` | `SignalRecord` (forma curată a semnalului permis), `DeliveredSignal(signal_id, created, recipients, incident_id)`, `signal_id_for(request_id)`, `request_id_of(signal_id)` |
 | `helpers.py` | `active_helpers(db, supported_id) -> tuple[HelperRef(id, display_name, priority)]`, `member_names`, `names_in_order`, `order_by_priority` |
 | `incidents.py` | `open_incident(db, record, *, recipients, request_id, now) -> DeliveredSignal`, într-o singură tranzacție: `signals` cu `ON CONFLICT DO NOTHING`; `incidents` în `HELP_REQUESTED`, atribuit lui `choose_helper(recipients)`; `deliveries` `PENDING`; în `outbox`, un `PUSH` pe livrare și, pentru `HELP_REQUEST`, un `ESCALATE` la `now + ESCALATION_SECONDS`. Tot aici: `accept_incident`, `close_incident`, `incident_view`, `incident_summary`, `cancel_escalations` |
-| `deliveries.py` | `insert_signal`, `add_deliveries(..., push)`, `record_status_signal` (`SHIELD_STATUS`), `most_advanced(statuses)` (`FAILED < PENDING < SENT < DELIVERED < ACKNOWLEDGED`), `signal_delivery_status`, `mark_delivered` |
-| `access.py` | Regula 9: `signal_access(db, signal, member, now) -> Access` (`OWNER`, `RECIPIENT`, `LOST`, `NONE`), `may_receive`, `valid_grant`, `owners_granting`, `grant_is_valid` |
+| `deliveries.py` | `insert_signal`, `add_deliveries(..., push)`, `record_status_signal` (`SHIELD_STATUS`), `most_advanced(statuses)` (`FAILED < PENDING < SENT < DELIVERED < ACKNOWLEDGED`), `signal_delivery_status`, `mark_delivered`, `cancel_unseen(db, *, subject_id, signal_type, recipient_ids, now)` (livrările PENDING/SENT → FAILED, PUSH PENDING → CANCELLED; întâi Outbox, apoi Delivery) |
+| `access.py` | Regula 9: `signal_access(db, signal, member, now) -> Access` (`OWNER`, `RECIPIENT`, `LOST`, `NONE`), `recipient_rights(db, recipient_id, signals, now) -> RecipientRights`, `may_receive(signal, subject, recipient, rights)`, `valid_grant`, `grant_is_valid`. `HELP_NOW` se citește doar cât destinatarul e om de sprijin activ al titularului; `HELP_REQUEST` doar cu acordul sub care a plecat (`Signal.grant_id`, încă valid) sau, la escaladare, cu un acord valid creat înainte de intrarea ALLOW din jurnal pentru acel destinatar |
 | `inbox.py` | `build_inbox(db, member, now) -> list[InboxItem]` |
-| `consents.py` | `list_consents`, `update_consent`: orice schimbare crește `version`; revocarea trece livrările `PENDING`/`SENT` pe `FAILED` și `PUSH` pe `CANCELLED`; un consimțământ revocat nu se mai poate schimba |
+| `consents.py` | `list_consents`, `create_consent` (titular = eu, doar către un om de sprijin activ al meu, 409 dacă există deja unul activ pentru pereche și tip), `update_consent`: orice schimbare crește `version`; revocarea trece livrările `PENDING`/`SENT` pe `FAILED` și `PUSH` pe `CANCELLED` (`cancel_unseen`); un consimțământ revocat nu se mai poate schimba (se face altul nou). `revoke_grants_to(db, owner_id, recipient_ids, now)` |
+| `support.py` | `my_family(db, member) -> MyFamilyResponse`, `set_helpers(db, member, helper_ids, now) -> list[PersonRef]`: scrie doar legăturile cu `supported_id = eu` (activează, dezactivează, reordonează, fără ștergeri); cine iese din listă își pierde acordurile active și livrările `HELP_NOW` încă nevăzute. Blocări: Member (FOR NO KEY UPDATE) → SupportLink → ConsentGrant → Outbox → Delivery |
 | `journal.py` | `add_entries(...)`, `list_entries(db, owner_id) -> list[JournalEntryOut]` (cele mai noi primele, cel mult 200) |
-| `membership.py` | `create_family(db, body, token_hash, now)`, `create_invite(db, family_id, member, body, now) -> InviteOut` |
+| `membership.py` | `create_family(db, body, token_hash, now) -> CreatedFamily`, `create_invite(db, family_id, member, body, now) -> InviteOut` |
 | `coordinator.py` | Vatra Coordonator, varianta pe reguli: `choose_helper(candidates) -> str` (primul după prioritate); `validate_choice(candidates, chosen)` pentru o variantă viitoare cu model |
 
 ## `app/worker` (WP-A1)
@@ -182,6 +183,9 @@ Toate sub `/v1`, cu `Authorization: Bearer` în afară de `health` și `accept`.
 | `POST /incidents/{incident_id}/close` | `StateResponse` | gata | WP-A1 |
 | `GET /me/consents` | `list[ConsentOut]` | gata | WP-A2 |
 | `PUT /me/consents` | `ConsentOut` | gata | WP-A2 |
+| `POST /me/consents` | `ConsentOut` (201) | gata | configurarea familiei |
+| `GET /me/family` | `MyFamilyResponse` | gata | configurarea familiei |
+| `PUT /me/helpers` | `list[PersonRef]` | gata | configurarea familiei |
 | `GET /me/journal` | `list[JournalEntryOut]` | gata | WP-A2 |
 | `GET /shield/lists?since=N` | `ShieldListsResponse` | gata (doar `is_minor`) | WP-A3 |
 | `POST /shield/classify` | `ClassifyResponse` | gata | WP-A3 |
@@ -193,7 +197,10 @@ Stub-urile au deja dependențele (`current_member`, `get_db`) și corpul validat
 **Comportamentul rutelor din WP-A1 și WP-A2** (codurile HTTP; mesajele sunt în română):
 
 - `POST /families`: 422 dacă fusul orar e greșit.
-- `POST /families/{id}/invites`: 403 dacă cel care cere nu e `ADULT` în acea familie. Codul are 10 caractere, merge o singură dată și e valabil 7 zile. Membrul se creează la `accept`, fără legături de sprijin și fără consimțăminte.
+- `POST /families/{id}/invites`: 403 dacă cel care cere nu e `ADULT` în acea familie. Codul are 10 caractere, merge o singură dată și e valabil 7 zile. Membrul se creează la `accept`, fără legături de sprijin și fără consimțăminte; și le alege singur, după aceea, cu rutele de mai jos.
+- `GET /me/family`: doar familia celui care cere; `helpers`/`supported` ca la `accept` (legăturile lui active).
+- `PUT /me/helpers` (`HelpersUpdate`, `extra="forbid"`, cel mult 5): 422 pentru duplicat sau „eu însumi”, 404 pentru un id din altă familie sau inexistent (același mesaj). Scrie doar legăturile cu `supported_id` = cel care cere; cine iese din listă își pierde acordurile active (revocare ca la `PUT /me/consents`) și livrările `HELP_NOW` încă nevăzute.
+- `POST /me/consents` (`ConsentCreate`: `recipient_id`, `signal_type` doar `HELP_REQUEST`, `auto_send`): 201 cu acordul (versiunea 1); 409 dacă destinatarul nu e om de sprijin activ al celui care cere (inclusiv alt membru al familiei sau altă familie) sau dacă există deja un acord activ pentru pereche și tip. Nu scrie în jurnal (jurnalul e doar pentru semnale).
 - `POST /companion/help`:
   - `HELP_NOW` cu `situation` → 422; `HELP_REQUEST` fără `situation` → 422.
   - La `REJECT`, respingerea rămâne în jurnal, iar răspunsul este 403 pentru `NO_CONSENT`/`REVOKED`/`EXPIRED`/`NOT_AUTO_SEND`, 409 pentru `NO_RECIPIENT`/`DUPLICATE_SIGNAL` și 422 în rest.
@@ -209,6 +216,7 @@ Stub-urile au deja dependențele (`current_member`, `get_db`) și corpul validat
 - `accept`: doar destinatarii cu acces (titularul primește 403). Trece cererea în `ACCEPTED` și anulează `ESCALATE`; pe o cerere deja `ACCEPTED` întoarce tot `ACCEPTED`, pe una `CLOSED` dă 409.
 - `close`: titularul sau un destinatar cu acces; repetat, întoarce tot `CLOSED`.
 - `PUT /me/consents`: 422 dacă nu cere nicio schimbare, 404 pentru consimțământul altcuiva, 409 pentru o schimbare pe un consimțământ revocat.
+- Citirea (`/inbox`, `/incidents/{id}`, `accept`, `close`) după `family.access`: un om scos din listă pierde și cererile `HELP_NOW` deja văzute (403); o cerere `HELP_REQUEST` trimisă sub un acord revocat rămâne 403 chiar dacă titularul face apoi un acord nou.
 
 **`accept`**: codul se normalizează la majuscule; 404 dacă nu există, 410 dacă a expirat sau și-a atins `max_uses`. Dacă invitația are `member_id`, dispozitivul nou se leagă de acel membru (invitațiile din seed sunt reutilizabile, deci fiecare accept creează încă un dispozitiv, fără să le revoce pe cele vechi); altfel se creează un membru nou din invitație. `helpers` și `supported` vin din `support_links` active, ordonate după `priority`.
 

@@ -160,6 +160,9 @@ Toate rutele stau sub `/v1`, cer `Authorization: Bearer <token>` (în afară de 
 | `POST /devices/push-token` | `{push_token}` | `{ok}` |
 | `GET /me/consents` | — | `[{id, recipient_id, recipient_name, signal_type, auto_send, version, expires_at, revoked_at}]` |
 | `PUT /me/consents` | `{grant_id, auto_send?, revoked?}` | consimțământul actualizat |
+| `POST /me/consents` | `{recipient_id, signal_type: "HELP_REQUEST", auto_send}` | consimțământul creat (201); 409 dacă destinatarul nu e om de sprijin activ al meu sau dacă există deja unul activ pentru aceeași pereche |
+| `GET /me/family` | — | `{family{id,name,time_zone}, members[{id,display_name,role,is_minor}], helpers[{id,display_name}], supported[{id,display_name}]}` (doar familia mea) |
+| `PUT /me/helpers` | `{helper_ids[]}` (ordinea = prioritatea, cel mult 5, fără duplicate, fără mine, doar din familia mea) | `[{id,display_name}]`, oamenii mei de sprijin activi |
 | `GET /me/journal` | — | `[{id, signal_type, recipient_name, fields[], grant_version, decision, reason, created_at}]` |
 | `POST /companion/check` | `{text, sender?, source: "share_text"\|"share_image"}` | `{check_id, risk, patterns[], headline, detail, button_label}` |
 | `POST /companion/help` | `{request_id, kind: "HELP_NOW"\|"HELP_REQUEST", situation?}` | `{incident_id, state, delivery_status, decision}` |
@@ -172,7 +175,7 @@ Toate rutele stau sub `/v1`, cer `Authorization: Bearer <token>` (în afară de 
 | `POST /shield/status` | `{active}` | `{decision}` |
 | `GET /health` | — | `{status:"ok"}` |
 
-Rutele `POST /families` și `POST /families/{id}/invites` există, dar în demo familia vine din seed.
+Rutele `POST /families` (fără Bearer; răspunsul are forma de la `accept`) și `POST /families/{id}/invites` (`{role, display_name}` → `{code, role, display_name}`) creează o familie nouă, fără seed. Fiecare om își alege singur oamenii de sprijin (`PUT /me/helpers`) și acordurile (`POST`/`PUT /me/consents`); nicio rută nu scrie legături sau acorduri în numele altcuiva (principiul 5). Scos din listă, un om de sprijin își pierde acordurile active și cererile încă nevăzute (FAILED). La citire, `HELP_NOW` cere legătura activă, iar `HELP_REQUEST` acordul sub care a plecat cererea (un acord nou, făcut după o revocare, nu redeschide cererile vechi). Familia de demo vine în continuare din seed.
 
 ### WebSocket `/v1/companion/call`
 

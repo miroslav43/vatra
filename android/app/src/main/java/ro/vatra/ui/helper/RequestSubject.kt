@@ -12,14 +12,16 @@ private const val TAG = "VatraRequest"
 /**
  * Persoana sprijinită dintr-un incident, ca să-i găsim numărul salvat local.
  *
- * `IncidentOut` nu are `subject_id` (doar `subject_name`), deci:
- *  1. potrivire unică după nume printre Session.supported();
+ *  0. `subject_id` din IncidentOut, când serverul îl trimite;
+ *  1. altfel, potrivire unică după nume printre Session.supported();
  *  2. altfel, `subject_id` din `GET /inbox`, pentru acest incident;
  *  3. altfel, dacă omul sprijină o singură persoană, aceea.
- * TODO(contract): `subject_id` în IncidentOut ar face pasul 2 inutil (notat în WP-C1).
  */
-suspend fun resolveSubject(incidentId: String, subjectName: String): PersonRef? {
+suspend fun resolveSubject(incidentId: String, subjectName: String, subjectId: String? = null): PersonRef? {
     val supported = Session.supported()
+    if (subjectId != null) {
+        return supported.firstOrNull { it.id == subjectId } ?: PersonRef(id = subjectId, displayName = subjectName)
+    }
     supported.singleOrNull { it.displayName == subjectName }?.let { return it }
 
     val fromInbox = when (val result = uiCall(TAG, "inbox pentru subiect") { Net.api().inbox() }) {

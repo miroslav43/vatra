@@ -71,7 +71,9 @@ fun RequestScreen(nav: NavController, incidentId: String) {
     }
     val subjectName = incident?.subjectName
     LaunchedEffect(subjectName) {
-        if (subjectName != null && subject == null) subject = resolveSubject(incidentId, subjectName)
+        if (subjectName != null && subject == null) {
+            subject = resolveSubject(incidentId, subjectName, incident?.subjectId)
+        }
     }
 
     val dial: (String) -> Unit = { phone -> actionError = if (openDialer(context, phone)) null else NO_DIALER_MESSAGE }
@@ -94,7 +96,7 @@ fun RequestScreen(nav: NavController, incidentId: String) {
                 acceptInBackground(scope, current) { result -> incident = result.first; actionError = result.second }
             }
             scope.launch {
-                val person = subject ?: resolveSubject(incidentId, current.subjectName).also { subject = it }
+                val person = subject ?: resolveSubject(incidentId, current.subjectName, current.subjectId).also { subject = it }
                 val phone = person?.let { Session.phone(it.id) }
                 when {
                     phone != null -> dial(phone)

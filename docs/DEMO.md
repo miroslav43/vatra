@@ -51,7 +51,7 @@ Prima pornire descarcă modelul (~0,5 GB) înainte ca serverul să răspundă la
 
 **nginx:** `nginx -t` trece pentru `cluj.solemtrix.ro.conf` și `casino-test.conf`. Cu un certificat de test, ca după certbot, `GET /v1/health` merge prin HTTPS, iar WebSocket-ul se deschide prin WSS (`101`): avertizările și `help_sent` sosesc la fel ca direct. Jurnalul de acces nginx scrie `/v1/invites/***/accept`, fără cod. Neverificat: DNS-ul și certificatul real pe VM.
 
-**Configurarea unei familii noi pe telefon (neverificată pe dispozitiv, doar build și lint):** „Creez o familie nouă” → „Invită-ți familia” (codul mare, Trimite / Copiază) → pe al doilea telefon „Am un cod de invitație” → „Oamenii tăi de sprijin” (alegere, Mai sus / Mai jos, Salvează, comutatorul acordului, numărul local) → „Ajutor acum” și „Cere părerea” ajung la omul ales; „Cererile de ajutor” apare la minor după ce bunica îl alege.
+**Configurarea unei familii noi pe telefon (verificată pe emulator, vezi E, „Ecranele noi”):** „Creez o familie nouă” → „Invită-ți familia” (codul mare, Trimite / Copiază) → pe al doilea telefon „Am un cod de invitație” → „Oamenii tăi de sprijin” (alegere, Mai sus / Mai jos, Salvează, comutatorul acordului, numărul local) → „Ajutor acum” și „Cere părerea” ajung la omul ales; „Cererile de ajutor” apare la minor după ce bunica îl alege.
 
 Neverificat încă, fiindcă lipsesc cheile sau accesul: apelul real la `claude-haiku-5-5`, Speechmatics/AssemblyAI, FCM real, deploy-ul pe VM, sunetul unui apel adevărat pe difuzor.
 
@@ -88,7 +88,7 @@ Neverificat încă, fiindcă lipsesc cheile sau accesul: apelul real la `claude-
 | Android: `./gradlew assembleDebug lintDebug` (cu butonul „Îl cunosc, nu e fraudă”) | build reușit, lint: „No issues found” |
 | Logurile | `coordinator.choice`, `gate.coordinator_recheck`, `call.correction call=… findings_removed=N`, `agent=content evidence=unverified`: fără citat, fără domeniu, fără motivul modelului |
 
-Neverificat: butonul de corecție apăsat pe un telefon în timpul unui apel (doar build și lint).
+Butonul de corecție a fost apăsat pe emulator, în overlay și pe ecranul de rezervă (vezi E, „Ecranele noi”). Neverificat: apăsat pe un telefon, în timpul unui apel adevărat.
 
 ## B. De verificat cu telefoanele
 
@@ -197,4 +197,23 @@ Pe 12 decembrie, pe un emulator Pixel 6 (`android-36`, `google_apis`, arm64, fă
 
 Nu a apărut niciun bug în fluxul de partajare. După test: emulatorul oprit, AVD-ul șters, `seed --reset` (0 incidente).
 
-**Nu se poate pe emulator; rămâne pentru telefoane:** sunetul real pe difuzor (dacă `VOICE_RECOGNITION` aude ambele voci) și transcrierea reală; overlay-ul peste ecranul de apel al Samsung/Xiaomi (aici dialer-ul nu a trecut în prim-plan); `app_foreground` cu o aplicație bancară reală; FCM și notificările push la Andrei/Ioana; escaladarea la Ioana (consimțământul ei fusese revocat la punctul 3); partajarea din WhatsApp/Mesaje și OCR pe capturi; pagina `casino-test.solemtrix.ro` în Chrome (punctul 9); un apel de la un coleg care citește `bank_legit.md` (punctul 7).
+**Ecranele noi (familie, oameni de sprijin, corecție)** (12 decembrie, 07:08–07:26, un emulator nou de același tip, APK de debug din `main` la `22edc93`, apoi cu reparațiile de mai jos; aceeași stivă Docker, `adb reverse`, `pm grant` doar pentru notificări). Familia Test s-a creat lângă familia Pop din seed; la final, `seed --reset`.
+
+| Nr. | Ce s-a verificat | Rezultat |
+| --- | --- | --- |
+| 1 | Familie nouă: `pm clear` → „Creez o familie nouă” → „Familia Test” + „Elena” → „Invită-ți familia”: „Bunicul Ion” (bunic) și „Dan” (adult) → „Mai departe” | Merge. Codul mare, în grupuri („8CVV8 C2ELL”), cu „pe telefonul bunicului Ion” / „lui Dan”. „Copiază codul” → „Am copiat codul.”; previzualizarea sistemului arată ••••••, iar codul lipit apoi la „Am un cod de invitație” e cel bun. „Trimite codul” deschide lista de partajare cu textul invitației; după Back, codul e tot pe ecran. Apoi „Cereri de ajutor”. Pe server: `Familia Test`, Elena `ADULT`, două invitații (`ELDER`, `ADULT`, `uses=0`, 7 zile) |
+| 2 | Dan acceptă cu `curl`. `pm clear`, codul lui Ion, „Mai târziu” la protecție → „Oamenii tăi de sprijin”: + Dan, + Elena, „Mai sus” / „Mai jos” / „Mai sus” (Elena prima), „Salvează”; comutatorul și numerele `0700000201/202` la amândoi | Merge. La Elena, „Familia mea” îl arată singur pe Dan după accept (reîmprospătare la 5 s). Sub comutator: „…îi cere singură ajutorul Elenei / lui Dan”. Pe server: `support_links` Elena 1, Dan 2, ambele active; două `consent_grants` `HELP_REQUEST`, `auto_send=true`, versiunea 1 |
+| 3 | „Ajutor acum” din ecranul bunicului | „Sună pe Elena”, „Sună pe Dan” (în ordinea aleasă); starea „Trimisă” → „Primită”. `GET /v1/inbox` la Dan și la Elena: același `HELP_NOW` de la „Bunicul Ion”, fără conținut. Pe telefonul Elenei: „Bunicul Ion a apăsat Ajutor acum”, dialogul „Numărul bunicului Ion” |
+| 4 | „Familia mea” | La Elena (adult): membrii și „Invită pe cineva”. La Ion (bunic): Elena, Dan, „Bunicul Ion (tu)”, fără „Invită pe cineva” |
+| 5 | „Scoate din listă” la Dan, apoi „Salvează” | Confirmarea „Scoți din listă? Dan nu mai primește cererile tale de ajutor și nici „Ajutor acum”.”, apoi „Am salvat.” Pe server: legătura cu Dan `active=false`, acordul lui revocat (versiunea 2); Dan primește 403 pe cererea de la punctul 3 și inbox gol; Elena, tot 200 |
+| 6 | `seed --reset`, Maria (`MARIA1`), microfonul, accesibilitatea și filtrarea apelurilor din dialogurile sistemului, apoi „Ascultă apelul” | Overlay-ul avertizării medii (0 s) are „Îl cunosc, nu e fraudă”. Apăsat la ~16 s: overlay-ul dispare, logcat „Am trimis correction”, serverul `call.correction … findings_removed=1`. La 19 s, replica nouă („cont sigur”) avertizează din nou și cererea pleacă la Andrei, cum e făcut serverul |
+| 6 | Rezerva: accesibilitatea oprită, aceeași ascultare | Notificarea cu prioritate mare → ecranul de rezervă, cu „Îl cunosc, nu e fraudă”. Apăsat: ecranul și notificarea se închid, iar serverul scrie `call.correction … findings_removed=1` |
+
+Reparat pe drum (commit-uri separate `fix: …`, ambele reverificate pe emulator; după ele, `./gradlew assembleDebug lintDebug`: „No issues found”):
+
+- Ecranul bunicului avea titlul fix „Ești protejată”, iar omul de sprijin vedea „Sun-o acum” și pentru „Bunicul Ion”. Acum forma vine din nume (`RomanianNames`), ca pe pagina web: „Ești protejat”, „Sună-l acum”. Maria rămâne la feminin.
+- Lista lui „Trimite codul” oferea și „Verifică cu Vatra”. Ales din greșeală, textul invitației, cu cod cu tot, pleca la verificarea mesajelor. Vatra nu mai apare în listă.
+
+Notă: `uiautomator dump` deconectează pentru o clipă serviciul de accesibilitate; la reconectare, overlay-ul revine singur. Cât e overlay-ul pe ecran, s-a lucrat doar cu capturi și `input tap`.
+
+**Nu se poate pe emulator; rămâne pentru telefoane:** corecția apăsată în timpul unui apel adevărat, cu ecranul de apel în prim-plan; codul de invitație trimis prin WhatsApp sau SMS și scris pe alt telefon fizic; „Sună-l acum” și numerele salvate, cu un apel real; sunetul real pe difuzor (dacă `VOICE_RECOGNITION` aude ambele voci) și transcrierea reală; overlay-ul peste ecranul de apel al Samsung/Xiaomi (aici dialer-ul nu a trecut în prim-plan); `app_foreground` cu o aplicație bancară reală; FCM și notificările push la Andrei/Ioana; escaladarea la Ioana (consimțământul ei fusese revocat la punctul 3); partajarea din WhatsApp/Mesaje și OCR pe capturi; pagina `casino-test.solemtrix.ro` în Chrome (punctul 9); un apel de la un coleg care citește `bank_legit.md` (punctul 7).

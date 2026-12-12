@@ -1,14 +1,19 @@
 """Scutul dinamic: liste, clasificare, contestații, starea scutului (WP-A3).
 
-`classify` și `appeals` nu salvează și nu loghează identitatea membrului lângă domeniu.
+`classify` și `appeals` nu salvează și nu loghează identitatea membrului lângă domeniu:
+membrul servește doar la autentificare. `status` pleacă spre familie numai prin poartă.
 """
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query
+import logging
+from uuid import uuid4
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
-from app.api import not_implemented
+from app import gate
 from app.api.auth import current_member
 from app.contracts import (
     AppealRequest,
@@ -18,28 +23,41 @@ from app.contracts import (
     DecisionResponse,
     ShieldListsResponse,
     ShieldStatusRequest,
+    SignalType,
 )
-from app.db import Member, get_db
+from app.db import Member, get_db, utcnow
+from app.shield.appeals import create_appeal as insert_appeal
+from app.shield.classify import classify
+from app.shield.lists import MAX_SINCE, list_changes
+from app.shield.names import verdict_key
 
 router = APIRouter(tags=["shield"])
+log = logging.getLogger("vatra.shield.api")
+
+SHIELD_SIGNAL_PREFIX = "sig_shield_"
+_ONLY_MINOR = "Doar telefonul unui minor, cu scutul pornit, trimite starea scutului."
 
 
 @router.get("/shield/lists", response_model=ShieldListsResponse)
 def get_lists(
-    since: int = Query(default=0, ge=0),
+    since: int = Query(default=0, ge=0, le=MAX_SINCE),
     member: Member = Depends(current_member),
     db: Session = Depends(get_db),
 ) -> ShieldListsResponse:
-    raise not_implemented("WP-A3")
+    return list_changes(db, since)
 
 
 @router.post("/shield/classify", response_model=ClassifyResponse)
-def classify_domain(
+async def classify_domain(
     body: ClassifyRequest,
     member: Member = Depends(current_member),
     db: Session = Depends(get_db),
 ) -> ClassifyResponse:
-    raise not_implemented("WP-A3")
+    # Sesiunea cererii a servit doar autentificării: o închidem, ca să nu țină o conexiune
+    # din pool cât durează fetch-ul și modelul (până la ~9 s). classify își deschide singur
+    # sesiuni scurte. Membrul nu ajunge în classify.
+    await run_in_threadpool(db.close)
+    return await classify(body.domain)
 
 
 @router.post("/shield/appeals", response_model=AppealResponse)
@@ -48,7 +66,10 @@ def create_appeal(
     member: Member = Depends(current_member),
     db: Session = Depends(get_db),
 ) -> AppealResponse:
-    raise not_implemented("WP-A3")
+    appeal_id = insert_appeal(db, verdict_key(body.domain), body.reason)
+    db.commit()
+    log.info("shield.appeal created appeal_id=%s", appeal_id)
+    return AppealResponse(appeal_id=appeal_id)
 
 
 @router.post("/shield/status", response_model=DecisionResponse)
@@ -57,4 +78,15 @@ def report_shield_status(
     member: Member = Depends(current_member),
     db: Session = Depends(get_db),
 ) -> DecisionResponse:
-    raise not_implemented("WP-A3")
+    if not member.is_minor:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=_ONLY_MINOR)
+    signal = {
+        "signal_id": SHIELD_SIGNAL_PREFIX + uuid4().hex,
+        "type": SignalType.SHIELD_STATUS.value,
+        "subject_id": member.id,
+        "active": body.active,
+        "created_at": utcnow().isoformat(),
+    }
+    result = gate.submit(db, signal, auto=False)
+    db.commit()
+    return DecisionResponse(decision=result.decision)

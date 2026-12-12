@@ -381,8 +381,9 @@ def member_time_zone(db, member_id) -> str
   fără destinatar), `Câmpurile trimise` (etichetele românești ale numelor, niciodată valori), `Versiunea
   acordului`, `Decizia` („Trimis”/„Respins”), `Motivul` (pe înțeles, doar la respingere).
 - Injecția de formule: fiecare celulă stă între ghilimele (`csv.QUOTE_ALL`); caracterele de control devin
-  spații, iar un `= + - @` de la începutul celulei sau de după orice `,`, `;` ori spațiu din ea primește un
-  `'` în față (`safe_cell`). Un program care deschide fișierul cu alt separator nu găsește nicio bucată care
+  spații, ghilimelele drepte din conținut devin `”` (conținutul nu poate închide ghilimelele celulei), iar
+  un `= + - @` de la începutul celulei sau de după orice `,`, `;`, spațiu, `"`, `'`, `”`, `“` din ea primește
+  un `'` în față (`safe_cell`, granița `(^|[,;\s\u00a0"'”“])` cu `re.ASCII`, identică în Kotlin). Un program care deschide fișierul cu alt separator nu găsește nicio bucată care
   să înceapă cu o formulă. Aceeași regulă pe telefon (`JournalCsv.safe`).
 - Numele (`family_name`, `display_name` la familie nouă și la invitație) cu caractere de control (tab, rând
   nou, …) primesc 422: „Numele nu poate conține tab, rând nou sau alte caractere ascunse. Scrie-l din nou.”

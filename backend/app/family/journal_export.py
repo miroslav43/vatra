@@ -6,9 +6,10 @@ numele câmpurilor trimise (niciodată valori), versiunea acordului, decizia și
 
 - UTF-8 cu BOM și separatorul „;”, ca Excel-ul în română să deschidă direct coloanele și diacriticele.
 - Injecția de formule: fiecare celulă stă între ghilimele; caracterele de control (tab, CR, LF…) devin
-  spații, iar un = + - @ de la începutul celulei sau de după orice „,”, „;” ori spațiu din ea
-  primește un apostrof în față. Așa nici un program care taie rândul după alt separator (virgulă,
-  tab, spațiu) nu găsește o bucată care să înceapă cu o formulă.
+  spații, ghilimelele drepte din conținut devin ” (deci conținutul nu poate închide ghilimelele puse
+  de CSV), iar un = + - @ de la începutul celulei sau de după orice „,”, „;”, spațiu, ghilimele ori
+  apostrof din ea primește un apostrof în față. Așa nici un program care taie rândul după alt
+  separator (virgulă, tab, spațiu) nu găsește o bucată care să înceapă cu o formulă.
 - Aceleași coloane și etichete ca exportul din copia locală de pe telefon (`ui/journal/JournalCsv.kt`).
 """
 
@@ -33,7 +34,10 @@ BOM = "\ufeff"
 DELIMITER = ";"
 LINE_END = "\r\n"
 CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
-FORMULA_START = re.compile(r"(^|[,; \u00a0])([=+\-@])")
+# re.ASCII: \s înseamnă aceleași caractere ca în Kotlin/Java (JournalCsv.kt), plus \u00a0 explicit.
+FORMULA_START = re.compile(r"(^|[,;\s\u00a0\"'”“])([=+\-@])", re.ASCII)
+STRAIGHT_QUOTE = '"'
+TYPOGRAPHIC_QUOTE = "”"
 DATE_FORMAT = "%Y-%m-%d %H:%M"
 FILE_NAME = "jurnal-vatra-{day}.csv"
 NO_RECIPIENT = "nimeni"
@@ -90,12 +94,15 @@ def header(time_zone: str) -> tuple[str, ...]:
 
 
 def safe_cell(value: str) -> str:
-    """Neutralizează formulele la începutul celulei și al oricărei bucăți de după „,”, „;” sau spațiu.
+    """Neutralizează formulele la începutul celulei și al oricărei bucăți de după „,”, „;”, spațiu,
+    ghilimele sau apostrof.
 
     Excel/LibreOffice nu execută o celulă care începe cu apostrof; caracterele de control devin
-    spații, ca să nu poată despărți celula în rânduri sau coloane noi.
+    spații, ca să nu poată despărți celula în rânduri sau coloane noi, iar ghilimelele drepte devin
+    ”, ca să nu poată închide ghilimelele celulei.
     """
-    return FORMULA_START.sub(r"\1'\2", CONTROL_CHARS.sub(" ", value))
+    flat = CONTROL_CHARS.sub(" ", value).replace(STRAIGHT_QUOTE, TYPOGRAPHIC_QUOTE)
+    return FORMULA_START.sub(r"\1'\2", flat)
 
 
 def fields_text(fields: Iterable[str]) -> str:

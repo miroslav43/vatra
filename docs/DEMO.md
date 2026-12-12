@@ -107,7 +107,7 @@ Verificat pe o stivă separată (Postgres, API, worker, mock-ul agenților), cu 
 | Coordonatorul cu mock (`LLM_ENABLED=true`) | candidații au în plus doar `available` și `local_time`; ordinea e disponibilii, apoi ceilalți; un răspuns din afara listei → rezerva ia primul din noua ordine |
 | `GET /me/family` | fiecare om de sprijin are `local_time` și `quiet_now` |
 | `GET /me/journal/export` | `text/csv`, `attachment; filename="jurnal-vatra-AAAA-LL-ZZ.csv"`, BOM `efbbbf`, coloanele în română, ora în fusul omului; fără token: 401 |
-| Numele „Ana,=1+1” și „Dan<tab>=2+2” (scrise prin SQL), CSV-ul de pe server și cel construit de `JournalCsv` (codul din aplicație, rulat pe JVM) | fiecare celulă e între ghilimele; citit cu `;`, `,`, tab sau spațiu, nicio celulă nu începe cu `= + - @` |
+| Numele „Ana,=1+1”, „Dan<tab>=2+2”, `Ana,"=1+1`, `Ana"=1+1`, `Ana;'=1` (scrise prin SQL), CSV-ul de pe server și cel construit de `JournalCsv` (codul din aplicație, rulat pe JVM) | fiecare celulă e între ghilimele, fără ghilimele drepte în conținut; citit cu `;`, `,`, tab sau spațiu, cu și fără ghilimele, nicio celulă nu începe cu `= + - @` |
 | Nume cu tab, rând nou sau alt caracter de control la familie nouă sau invitație | 422 cu mesaj în română |
 | Pagina web, „Când pot fi anunțat” (Ioana: Londra, liniște 07:00–09:00) | „Am salvat.”, „Acum la tine e 07:44: ești în orele de liniște.”, nicio eroare în consolă; Maria vede la Ioana `quiet_now=true` |
 | `seed --reset`, `seed.gate_probe`, `eval.run_scenarios` | 6/6 respinse cu motivul corect; „toate scenariile trec” |

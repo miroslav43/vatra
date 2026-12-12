@@ -13,8 +13,9 @@ import java.time.format.DateTimeParseException
  * Jurnalul ca CSV, din copia de pe telefon (Room), când serverul nu se poate întreba. Aceleași
  * coloane, etichete și reguli ca `GET /me/journal/export` (backend/app/family/journal_export.py):
  * UTF-8 cu BOM, separator „;”, rânduri CRLF, cele mai vechi primele. Fiecare celulă stă între
- * ghilimele; caracterele de control devin spații, iar un = + - @ de la începutul celulei sau de după
- * orice „,”, „;” ori spațiu din ea primește un apostrof în față, ca nicio bucată să nu devină formulă.
+ * ghilimele; caracterele de control devin spații, ghilimelele drepte din conținut devin ”, iar un
+ * = + - @ de la începutul celulei sau de după orice „,”, „;”, spațiu, ghilimele ori apostrof din ea
+ * primește un apostrof în față, ca nicio bucată să nu devină formulă.
  */
 object JournalCsv {
     private const val BOM = "\uFEFF"
@@ -22,7 +23,9 @@ object JournalCsv {
     private const val LINE_END = "\r\n"
     private const val NO_RECIPIENT = "nimeni"
     private val CONTROL_CHARS = Regex("[\\u0000-\\u001F\\u007F]")
-    private val FORMULA_START = Regex("(^|[,; \\u00A0])([=+\\-@])")
+    private val FORMULA_START = Regex("(^|[,;\\s\\u00A0\"'”“])([=+\\-@])")
+    private const val STRAIGHT_QUOTE = "\""
+    private const val TYPOGRAPHIC_QUOTE = "”"
     private val DATE_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 
     fun build(entries: List<JournalEntryEntity>, zone: ZoneId = ZoneId.systemDefault()): ByteArray {
@@ -53,7 +56,9 @@ object JournalCsv {
     private fun line(cells: List<String>): String = cells.joinToString(DELIMITER) { quote(safe(it)) }
 
     /** Ca `safe_cell` pe server: apostroful din fața formulei face din bucată text simplu. */
-    fun safe(value: String): String = value.replace(CONTROL_CHARS, " ").replace(FORMULA_START, "\$1'\$2")
+    fun safe(value: String): String = value.replace(CONTROL_CHARS, " ")
+        .replace(STRAIGHT_QUOTE, TYPOGRAPHIC_QUOTE)
+        .replace(FORMULA_START, "\$1'\$2")
 
     /** Mereu între ghilimele, cu ghilimelele din interior dublate (`csv.QUOTE_ALL` pe server). */
     private fun quote(value: String): String = "\"" + value.replace("\"", "\"\"") + "\""

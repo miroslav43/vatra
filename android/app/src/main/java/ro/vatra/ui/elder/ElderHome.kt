@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,6 +23,7 @@ import androidx.navigation.NavController
 import ro.vatra.app.Routes
 import ro.vatra.app.onboarding.ProtectionSetup
 import ro.vatra.app.onboarding.isCallProtectionReady
+import ro.vatra.core.Session
 import ro.vatra.sensors.call.CallListenService
 import ro.vatra.ui.theme.BigButton
 import ro.vatra.ui.theme.HelpNowButton
@@ -48,10 +50,13 @@ fun ElderHomeScreen(nav: NavController) {
     val listening by CallListenService.running.collectAsState()
     var micDenied by remember { mutableStateOf(false) }
 
+    var hasHelpers by remember { mutableStateOf(true) }
+
     LifecycleResumeEffect(Unit) {
         protectionReady = isCallProtectionReady(context)
         onPauseOrDispose { }
     }
+    LaunchedEffect(Unit) { hasHelpers = Session.helpers().isNotEmpty() }
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) CallListenService.start(context)
         micDenied = !granted
@@ -67,6 +72,10 @@ fun ElderHomeScreen(nav: NavController) {
         Text("Ești protejată", style = MaterialTheme.typography.displaySmall)
         Text("Dacă ceva nu e în regulă, apasă butonul roșu.", style = MaterialTheme.typography.bodyLarge)
         HelpNowButton(onClick = { HelpNowLauncher.open(nav) })
+        if (!hasHelpers) {
+            MessageBox("Nu ai ales încă oamenii tăi de sprijin. Fără ei, cererea de ajutor nu are cui să plece.", MessageKind.INFO)
+            BigButton(text = "Alege oamenii de sprijin", color = VatraColors.Calm, onClick = { nav.navigate(Routes.helpers) })
+        }
 
         if (listening) {
             SecondaryButton(text = "Oprește ascultarea", onClick = { CallListenService.stop(context) })
@@ -86,6 +95,8 @@ fun ElderHomeScreen(nav: NavController) {
         }
 
         if (!protectionReady) SmallLink("Pornește protecția la apeluri", onClick = { showProtection = true })
+        SmallLink("Oamenii mei de sprijin", onClick = { nav.navigate(Routes.helpers) })
+        SmallLink("Familia mea", onClick = { nav.navigate(Routes.family) })
         SmallLink("Ce se trimite despre mine", onClick = { nav.navigate(Routes.consents) })
         SmallLink("Jurnal", onClick = { nav.navigate(Routes.journal) })
     }

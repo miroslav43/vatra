@@ -74,7 +74,10 @@ fun ConsentsScreen(nav: NavController) {
         val list = consents
         when {
             list == null -> if (error == null) LoadingBlock()
-            list.isEmpty() -> Text("Nu pleacă niciun alt semnal despre tine.", style = MaterialTheme.typography.bodyLarge)
+            list.isEmpty() -> Text(
+                "Nu pleacă niciun alt semnal despre tine. Cererile de ajutor le permiți din „Oamenii mei de sprijin”.",
+                style = MaterialTheme.typography.bodyLarge,
+            )
             else -> list.forEach { consent ->
                 ConsentCard(
                     consent = consent,
@@ -84,6 +87,7 @@ fun ConsentsScreen(nav: NavController) {
                 )
             }
         }
+        SmallLink("Oamenii mei de sprijin", onClick = { nav.navigate(Routes.helpers) })
         SmallLink("Jurnal: ce a plecat despre mine", onClick = { nav.navigate(Routes.journal) })
     }
 

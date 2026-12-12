@@ -114,7 +114,22 @@ def cancel_escalations(db: Session, incident_id: str) -> None:
 # ------------------------------------------------------- preluarea și închiderea
 
 
+def _lock_escalations(db: Session, incident_id: str) -> None:
+    """Blochează întâi rândurile ESCALATE ale incidentului, apoi incidentul: aceeași ordine ca
+    worker-ul (Outbox, apoi Incident), ca să nu apară un blocaj reciproc între cele două."""
+    db.execute(
+        select(Outbox.id)
+        .where(
+            Outbox.kind == OutboxKind.ESCALATE.value,
+            Outbox.status == OutboxStatus.PENDING.value,
+            Outbox.payload["incident_id"].astext == incident_id,
+        )
+        .with_for_update()
+    )
+
+
 def _locked(db: Session, incident_id: str) -> tuple[Incident, Signal]:
+    _lock_escalations(db, incident_id)
     row = db.execute(
         select(Incident, Signal)
         .join(Signal, Signal.signal_id == Incident.signal_id)

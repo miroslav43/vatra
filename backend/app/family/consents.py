@@ -78,14 +78,32 @@ def _cancel_pending(db: Session, grant: ConsentGrant, now: datetime) -> None:
     signal_ids = select(Signal.signal_id).where(
         Signal.subject_id == grant.owner_id, Signal.type == grant.signal_type
     )
-    failed = list(
+    candidates = list(
         db.scalars(
-            update(Delivery)
-            .where(
+            select(Delivery.id).where(
                 Delivery.recipient_id == grant.recipient_id,
                 Delivery.status.in_(NOT_YET_SEEN),
                 Delivery.signal_id.in_(signal_ids),
             )
+        )
+    )
+    if not candidates:
+        log.info("consent.revoked grant_id=%s deliveries_failed=0", grant.id)
+        return
+    # Ordinea blocărilor ca la worker: întâi rândurile Outbox, apoi livrările (fără blocaj reciproc).
+    db.execute(
+        select(Outbox.id)
+        .where(
+            Outbox.kind == OutboxKind.PUSH.value,
+            Outbox.status == OutboxStatus.PENDING.value,
+            Outbox.payload["delivery_id"].astext.in_(candidates),
+        )
+        .with_for_update()
+    )
+    failed = list(
+        db.scalars(
+            update(Delivery)
+            .where(Delivery.id.in_(candidates), Delivery.status.in_(NOT_YET_SEEN))
             .values(status=DeliveryStatus.FAILED.value, updated_at=now)
             .returning(Delivery.id)
         )

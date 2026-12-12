@@ -453,3 +453,30 @@ def confirm_choice(db, subject_id, chosen, signal_for, *, auto, exclude=frozense
    WARN dintr-un răspuns invalid sau refuzat pe un nume suspect se salvează ca orice verdict AI
    (30 de zile) și intră în coadă.
 6. `contracts.py` are 439 de linii (433 înainte, deci peste limita de 400 dinainte de această lucrare).
+
+
+## Agentul Legătură (`family/connection.py`, `family/suggestions.py`)
+
+```python
+@dataclass(frozen=True)
+class ConnectionCandidate: id; display_name; role; priority; days_since_contact; last_at  # last_at nu ajunge la model
+def order_candidates(candidates) -> tuple[ConnectionCandidate, ...]   # regula: contactul cel mai vechi, apoi prioritatea, apoi id
+def output_model(candidate_ids) -> type[BaseModel]                    # member_id: Literal[candidați], reason ≤ 300
+def pick_candidate(db, member_id, candidates, now) -> ConnectionCandidate
+```
+
+- **Candidații** sunt cei legați de om prin `support_links` activ, în oricare sens, din aceeași familie.
+  - Prioritatea: oamenii lui de sprijin cu `priority` din legătură, apoi cei pe care îi sprijină, cu `100 + priority`.
+  - `days_since_contact` vine din `family_contacts`. Fără contact, se numără de la `max(created_at)` al celor doi.
+- **Intrarea modelului** conține doar metadate: `{"family_local_time", "candidates": [{id, display_name, role, days_since_contact}]}`, în `<date_externe>`. Nu conține telefoane, conținut sau istoric de mesaje.
+- **Ieșirea modelului**: `member_id` (enum strict, exact candidații) și `reason`. `reason` nu se loghează, nu se salvează și nu se arată.
+- **Textul de pe ecran** e un șablon fix din aplicație: „N-ați mai vorbit de ceva vreme. Vrei să-l suni pe Andrei?”.
+- **Rezerva** e `order_candidates(...)[0]`. Se folosește când:
+  - modelul e oprit, iar `LLM_ENABLED=false` înseamnă 0 apeluri;
+  - există un singur candidat;
+  - modelul depășește timpul (`CONNECTION_TIMEOUT_S`, implicit 3 s);
+  - apare o eroare;
+  - răspunsul e invalid sau are un id din afara listei (schema îl respinge, se reîncearcă o dată, apoi rezerva).
+- **Rulare**: prin `run_agent_sync`, ca în `family/coordinator.py`, și doar din `GET /me/suggestion`, când trebuie creată o sugestie nouă. O sugestie `OPEN` încă valabilă se refolosește fără model.
+- **Log**: `connection.choice candidates=N chosen=<id> rank=R by=single|rules|model|fallback|invalid latency_ms=…`, apoi `suggestion.created|closed suggestion_id=… state=…`. Fără nume și fără `reason`.
+- **Principiul 5**: sugestia o vede doar omul însuși (vezi INTERFACES-backend, „Coloana Țintă”). „Sar peste” nu are nicio urmare vizibilă altcuiva. Pentru sugestii nu există notificare.

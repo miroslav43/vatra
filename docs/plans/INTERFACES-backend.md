@@ -312,3 +312,94 @@ def list_changes(db, since: int) -> ShieldListsResponse
 - `POST /v1/families`: 5 familii noi pe oră pe adresă → 429.
 - Adresa: `X-Real-IP`, suprascris de nginx (portul API e legat la 127.0.0.1, deci doar nginx ajunge la el); fără antet, adresa conexiunii. IPv6 → rețeaua /64 și, separat, /48 (30 de coduri greșite / 15 min, 15 familii / oră). Fără blocare globală; peste 50 de familii noi pe oră, în total, doar un avertisment în log. Limitele stau în memoria procesului (un singur proces uvicorn) și nu apar în loguri.
 
+
+
+## Coloana „Țintă”: PROPOSAL, ALL_GOOD și agentul Legătură
+
+Totul e aditiv: valori noi în `contracts.py`, modele noi în `contracts_signals.py` și `contracts_connection.py`, tabele noi în `db_connection.py` (importat la finalul `db.py`), rute noi în `api/routes_signals.py` și `api/routes_suggestion.py`.
+
+**Contracte.**
+- `SignalType` are în plus `PROPOSAL` și `ALL_GOOD`. `ProposalKind` are o singură valoare, `CALL_ME` („aș vrea să vorbim”).
+- `SIGNAL_FIELDS`:
+  - `PROPOSAL`: `signal_id, type, subject_id, kind, created_at`;
+  - `ALL_GOOD`: `signal_id, type, subject_id, period_days, messages_checked, warnings, help_requests, created_at`.
+- În ALL_GOOD sunt doar numere întregi: `period_days` între 1 și 31, restul între 0 și 10000.
+- `ConsentCreate.signal_type` acceptă `HELP_REQUEST` sau `ALL_GOOD`.
+- `InboxItem` are câmpuri noi, opționale: `signal_id`, `proposal_kind`, `period_days`, `messages_checked`, `warnings`, `help_requests`.
+
+**Tabele noi.**
+- `signal_details(signal_id PK→signals, kind, period_days, messages_checked, warnings, help_requests)`: câmpurile semnalelor noi. `signals` nu se poate extinde, fiindcă `create_all` nu adaugă coloane.
+- `family_contacts(member_a, member_b, last_at)`: perechea e în ordine canonică (`member_a < member_b`, cu CHECK) și ține doar ora ultimei interacțiuni.
+- `suggestions(id, member_id, candidate_id, state OPEN|DONE|DISMISSED, created_at, closed_at)`: cel mult una `OPEN` pe om (index unic parțial).
+
+**Poarta.**
+- Semnături noi: `submit(db, signal, *, auto=False, to=None)` și `evaluate(..., auto=False, to=None)`.
+- **Abatere de la specificație:** destinatarul semnalelor PROPOSAL și ALL_GOOD nu e câmp al semnalului, fiindcă listele închise nu au destinatar. Îl dă apelantul (`to`), iar poarta îl verifică. În jurnal, la REJECT apare destinatarul vizat, dacă e din familia titularului.
+- `Reason` are trei valori noi:
+  - `MANUAL_ONLY`: PROPOSAL pornit automat;
+  - `NOT_LINKED`: PROPOSAL către cineva fără `support_links` activ cu titularul, în niciun sens;
+  - `MINOR_SUBJECT`: ALL_GOOD despre un minor (principiul 6).
+- `GateContext` are în plus `supported` (pe cine sprijină titularul), `family` și metoda `linked(member_id)`.
+- **Regulile PROPOSAL**, în ordine:
+  - `kind` din catalog, altfel `BAD_VALUE`;
+  - `to` lipsă, altfel `NO_RECIPIENT`;
+  - `to` legat de titular prin `support_links` activ, în oricare sens, din aceeași familie, altfel `NOT_LINKED`;
+  - semnal pornit de om, `auto=True` dă `MANUAL_ONLY`.
+
+  **PROPOSAL nu cere consimțământ**, ca HELP_NOW: e o acțiune explicită a titularului, de fiecare dată, iar apăsarea butonului e chiar regula aleasă de el (principiile 5 și 7). Tocmai de aceea un PROPOSAL automat se respinge.
+- **Regulile ALL_GOOD**, în ordine:
+  - titularul e minor → `MINOR_SUBJECT`, verificat înaintea acordului;
+  - acord ALL_GOOD titular → `to` valid → altfel `NO_CONSENT` / `REVOKED` / `EXPIRED`;
+  - acordul are `auto_send` → altfel `NOT_AUTO_SEND`;
+  - lista închisă și limitele → `EXTRA_FIELD` / `MISSING_FIELD` / `BAD_VALUE`;
+  - `to` e om de sprijin activ → altfel `NO_RECIPIENT`.
+- `FIELD_ORDER` (jurnalul) are în plus `kind, period_days, messages_checked, warnings, help_requests`, înainte de `created_at`.
+- `gate/connection.py`:
+  - `propose_call(db, subject_id, to, *, signal_id, kind=CALL_ME)` trimite cu `auto=False`;
+  - `send_all_good(db, subject_id, request_id, AllGoodCounts) -> AllGoodOutcome(sent, rejected)` trimite câte un semnal, cu `auto=True`, pentru fiecare destinatar cu acord ALL_GOOD valid. `signal_id = "sig_ag_" + sha256(titular:request_id:destinatar)[:32]`, deci o retrimitere întoarce rezultatul inițial.
+
+**Zona familiei.** Nu importă din `gate/` sau `companions/`.
+
+| Modul | Ce oferă |
+| --- | --- |
+| `connection_signals.py` | `record_connection_signal`: `signals` + `signal_details` + livrări PENDING. Doar PROPOSAL are notificare; ALL_GOOD nu are deloc (principiul 9). Tot aici: `signal_card`, `confirm_talked` („Am vorbit” → ACKNOWLEDGED + `touch_contact`), `cancel_on_unlink`, `push_still_allowed` |
+| `inbox_connection.py` | Cardurile PROPOSAL din `/inbox`: nici FAILED, nici ACKNOWLEDGED, din ultimele 7 zile, cel mai recent pe titular. Cardurile ALL_GOOD: cel mai recent pe titular, din ultimele 31 de zile |
+| `access.py` | PROPOSAL se citește doar cât există o legătură activă **acum**, în oricare sens, în aceeași familie. ALL_GOOD se citește doar cu un acord ALL_GOOD valid acum, creat înainte de intrarea ALLOW din jurnal; un acord nou nu redeschide rezumatele vechi |
+| `consents.py` | ALL_GOOD: un minor primește 409 („Rezumatul săptămânal nu se trimite despre copii…”). `auto_send=false` dă 422, atât la `POST`, cât și la `PUT`. Revocarea anulează livrările nevăzute prin `cancel_unseen` (funcția comună) |
+| `support.py` | Cine iese din listă pierde și livrările PROPOSAL/ALL_GOOD ale titularului către el, inclusiv cele văzute (`cancel_on_unlink`, `include_seen=True`). Propunerile lui către titular cad doar dacă nu mai rămâne nicio legătură în celălalt sens. Readăugat, nu redeschide nimic |
+| `contacts.py` | `touch_contact(db, a, b, now)` (upsert, nu coboară ora), `last_contacts(db, member_id, others)` |
+| `connection.py` | Agentul Legătură, detaliat în INTERFACES-agents |
+| `suggestions.py` | `current_suggestion`, `own_suggestion`, `mark_done`, `dismiss`, `close`, `linked_candidates` |
+| `incidents.py` | `accept_incident` cheamă `touch_contact(helper, titular)` la trecerea în ACCEPTED |
+
+**Worker.**
+- `fcm.BODIES[PROPOSAL] = "Cineva din familie vrea să vorbiți"`, fără nume, cu `data.kind = "PROPOSAL"`. ALL_GOOD nu are corp, fiindcă nu are push.
+- Înainte de push-ul unei propuneri, `push_still_allowed` reverifică dreptul. Fără drept, livrarea trece pe FAILED, iar rândul pe CANCELLED. Ordinea blocărilor rămâne Outbox, apoi Delivery.
+
+**Rute noi.**
+
+| Rută | Răspuns | Note |
+| --- | --- | --- |
+| `POST /companion/all-good` | `AllGoodResponse{sent, rejected}` | `AllGoodRequest{request_id, period_days, messages_checked, warnings, help_requests}`, doar numere. Fără acord ALL_GOOD: 200 cu `sent=0`. Idempotent pe `request_id`. Câmp în plus sau valoare în afara limitelor: 422 |
+| `GET /signals/{signal_id}` | `SignalCardOut` | Doar PROPOSAL/ALL_GOOD. Titularul sau un destinatar cu acces. 403 dacă accesul s-a pierdut, 404 pentru cine nu l-a primit |
+| `POST /signals/{signal_id}/talked` | `TalkedResponse{delivery_status}` | „Am vorbit”, doar pentru destinatarul unei propuneri (titularul: 403; ALL_GOOD: 422). Repetat, întoarce tot ACKNOWLEDGED |
+| `GET /me/suggestion` | `SuggestionResponse{suggestion: null \| SuggestionOut}` | Doar pentru cel care întreabă |
+| `POST /me/suggestion/{id}/done` | `SuggestionActionResponse{state}` | „Am sunat”: DONE + contactul. O sugestie sărită dă 409 |
+| `POST /me/suggestion/{id}/notify` | `SuggestionActionResponse{state, decision}` | PROPOSAL CALL_ME prin poartă, `signal_id = "sig_" + id`, idempotent. 409 dacă poarta respinge (de exemplu legătura scoasă) sau dacă sugestia a fost sărită |
+| `POST /me/suggestion/{id}/dismiss` | `SuggestionActionResponse{state}` | „Sar peste”: DISMISSED și atât |
+
+**Principiul 5 pentru sugestie.** Sugestia o vede doar omul însuși:
+- toate rutele sunt sub `/me/` și caută sugestia după `id` **și** `member_id = cel care cere`; pentru oricine altcineva dau 404, același răspuns ca pentru o sugestie inexistentă;
+- nicio altă rută nu citește tabelul `suggestions`;
+- nu există notificare pentru sugestii;
+- „Sar peste” nu lasă nimic vizibil altcuiva: nu scrie semnal, livrare, jurnal sau contact, doar starea sugestiei și un log cu id-uri.
+
+**Config.**
+- `ISOLATION_DAYS`: întreg ≥ 0, implicit 7, iar în demo 0. Sugestia apare când ultimul contact cu **toți** cei legați e mai vechi de atâtea zile. Fără contact înregistrat, se numără de la `max(created_at)` al celor doi membri, fiindcă legătura nu are dată. Tot `ISOLATION_DAYS` e și pauza după o sugestie închisă.
+- `CONNECTION_TIMEOUT_S`: implicit 3,0.
+- Ambele sunt în `infra/.env.example`.
+
+**`seed/gate_probe.py`.**
+- Are acum 11 sonde. Cele 5 noi: ALL_GOOD cu câmp text → `EXTRA_FIELD`; ALL_GOOD fără acord → `NO_CONSENT`; ALL_GOOD despre Andrei → `MINOR_SUBJECT`; PROPOSAL automat → `MANUAL_ONLY`; PROPOSAL Andrei → Ioana → `NOT_LINKED`.
+- **Abatere:** sonda „tip necunoscut” folosea `ALL_GOOD`, iar acum folosește `LOCATION`, fiindcă ALL_GOOD a devenit tip cunoscut.
+- Acordul de test și ștergerea lui stau doar într-un savepoint anulat.

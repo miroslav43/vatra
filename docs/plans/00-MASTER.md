@@ -186,7 +186,7 @@ Autentificarea se face prin antetul `Authorization`.
 
 - **De la telefon la server:**
   - cadre binare: PCM s16le, 16 kHz, mono;
-  - cadre text: `{"type":"call_started","unknown_number":true}`, `{"type":"app_foreground","category":"banking"}`, `{"type":"call_ended"}`, `{"type":"listen"}` (conexiunea doar primește);
+  - cadre text: `{"type":"call_started","unknown_number":true}`, `{"type":"app_foreground","category":"banking"}`, `{"type":"call_ended"}`, `{"type":"listen"}` (conexiunea doar primește), `{"type":"correction"}` („Îl cunosc, nu e fraudă”: constatările din replicile de până atunci se anulează; o cerere de ajutor deja trimisă rămâne);
   - doar cu `STT_PROVIDER=fake`: `{"type":"segment","speaker":"other","text":"…"}`.
 - **De la server la telefon:** `{"type":"warning","risk","headline","detail","button_label"}`, `{"type":"help_offer","situation"}`, `{"type":"help_sent","incident_id","helper_name"}`.
 
@@ -194,7 +194,7 @@ Autentificarea se face prin antetul `Authorization`.
 
 **Notificarea FCM** este generică: `{title:"Vatra", body:"Ai o cerere de ajutor" | "O protecție s-a oprit"}` și `data{kind}`. Nu conține nume, situație sau conținut.
 
-**Variabile de mediu** (`infra/.env`, trecut în `.gitignore`; în repo stă doar `.env.example`): `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL=claude-haiku-5-5`, `LLM_ENABLED=true`, `STT_PROVIDER=fake`, `STT_API_KEY`, `FCM_CREDENTIALS` (calea către JSON-ul contului de serviciu), `DATABASE_URL`, `DEVICE_TOKEN_SECRET`, `ESCALATION_SECONDS=60`, `DEMO_CALL_SCENARIO=bank_fraud`.
+**Variabile de mediu** (`infra/.env`, trecut în `.gitignore`; în repo stă doar `.env.example`): `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL=claude-haiku-5-5`, `LLM_ENABLED=true`, `STT_PROVIDER=fake`, `STT_API_KEY`, `FCM_CREDENTIALS` (calea către JSON-ul contului de serviciu), `DATABASE_URL`, `DEVICE_TOKEN_SECRET`, `ESCALATION_SECONDS=60`, `DEMO_CALL_SCENARIO=bank_fraud`, `COORDINATOR_TIMEOUT_S=3` (Vatra Coordonator, în `app/config.py`).
 
 **Constante** (`companions/thresholds.py`, cu valorile din specificație, suprascrise din env):
 

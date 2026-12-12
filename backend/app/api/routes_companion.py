@@ -4,7 +4,8 @@
   → Judecător → praguri → Explicator), sub 5 s.
 - `WS /companion/call` (autentificare din antetul `Authorization: Bearer <token>`):
   cadre binare = sunet (PCM s16le, 16 kHz, mono) → transcrierea (`app.stt`); cadre text
-  validate cu modelele din `contracts.py`; replicile finale → `CallSession`. Avertizările,
+  validate cu modelele din `contracts.py`; replicile finale → `CallSession`; `correction`
+  („Îl cunosc, nu e fraudă”) anulează constatările de până acum ale apelului. Avertizările,
   oferta de ajutor și `help_sent` ajung la TOATE conexiunile membrului (telefonul în modul
   `listen` + laptopul care trimite sunetul), printr-un registru în proces.
 
@@ -20,8 +21,6 @@ import contextlib
 import json
 import logging
 import time
-import uuid
-from dataclasses import dataclass
 from functools import lru_cache
 
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, status
@@ -29,6 +28,7 @@ from pydantic import BaseModel, ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from app.api.auth import current_member, get_member_from_token
+from app.api.call_connections import ActiveCall, Connection, registry
 from app.companions.call_session import CallSession
 from app.companions.pipeline import check_message
 from app.config import settings
@@ -38,6 +38,7 @@ from app.contracts import (
     WsAppForeground,
     WsCallEnded,
     WsCallStarted,
+    WsCorrection,
     WsListen,
     WsSegment,
 )
@@ -60,6 +61,7 @@ _FRAMES: dict[str, type[BaseModel]] = {
     "call_ended": WsCallEnded,
     "listen": WsListen,
     "segment": WsSegment,
+    "correction": WsCorrection,
 }
 
 
@@ -79,72 +81,6 @@ async def companion_check(
         logger.error("check.failed member=%s error=%s", member_id, type(exc).__name__)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                             detail=_CHECK_UNAVAILABLE) from exc
-
-
-# ------------------------------------------------------- registrul de conexiuni
-
-
-@dataclass(frozen=True)
-class _ActiveCall:
-    session: CallSession
-    stt: SttSession
-    pump: asyncio.Task[None]
-    started: float
-
-
-class _Connection:
-    """O conexiune WebSocket a unui membru; trimiterile sunt serializate."""
-
-    def __init__(self, websocket: WebSocket, member_id: str, token: str) -> None:
-        self.ws = websocket
-        self.member_id = member_id
-        self.token = token  # doar în memorie, ca tokenul să poată fi reverificat (revocare)
-        self.conn_id = uuid.uuid4().hex[:12]
-        self.alive = True
-        self.listen_only = False
-        self.call: _ActiveCall | None = None
-        self.audio_bytes = 0
-        self.ignored_frames = 0
-        self._send_lock = asyncio.Lock()
-
-    async def send(self, payload: dict[str, object]) -> None:
-        if not self.alive:
-            return
-        async with self._send_lock:
-            await self.ws.send_json(payload)
-
-
-class ConnectionRegistry:
-    """Conexiunile vii, pe membru (copy-on-write: trimiterea nu vede o listă pe jumătate)."""
-
-    def __init__(self) -> None:
-        self._by_member: dict[str, frozenset[_Connection]] = {}
-
-    def connections(self, member_id: str) -> frozenset[_Connection]:
-        return self._by_member.get(member_id, frozenset())
-
-    def add(self, conn: _Connection) -> int:
-        updated = self.connections(conn.member_id) | {conn}
-        self._by_member = {**self._by_member, conn.member_id: updated}
-        return len(updated)
-
-    def remove(self, conn: _Connection) -> int:
-        remaining = self.connections(conn.member_id) - {conn}
-        others = {k: v for k, v in self._by_member.items() if k != conn.member_id}
-        self._by_member = {**others, conn.member_id: remaining} if remaining else others
-        return len(remaining)
-
-    async def broadcast(self, member_id: str, message: BaseModel) -> int:
-        payload = message.model_dump(mode="json")
-        targets = list(self.connections(member_id))
-        results = await asyncio.gather(*(c.send(payload) for c in targets), return_exceptions=True)
-        delivered = sum(not isinstance(r, BaseException) for r in results)
-        logger.info("call_ws.broadcast member=%s kind=%s connections=%d delivered=%d",
-                    member_id, payload.get("type"), len(targets), delivered)
-        return delivered
-
-
-registry = ConnectionRegistry()
 
 
 @lru_cache(maxsize=1)
@@ -174,11 +110,11 @@ REVALIDATE_EVERY_S = 60
 MAX_CONNECTION_S = 4 * 3600
 
 
-async def _token_still_valid(conn: _Connection) -> bool:
+async def _token_still_valid(conn: Connection) -> bool:
     return await run_in_threadpool(_member_id_for, conn.token) == conn.member_id
 
 
-async def _watch(conn: _Connection) -> None:
+async def _watch(conn: Connection) -> None:
     started = time.monotonic()
     while conn.alive:
         await asyncio.sleep(REVALIDATE_EVERY_S)
@@ -199,13 +135,13 @@ async def _watch(conn: _Connection) -> None:
 # ------------------------------------------------------------- apelul (F1)
 
 
-async def _close(conn: _Connection, code: int) -> None:
+async def _close(conn: Connection, code: int) -> None:
     conn.alive = False
     with contextlib.suppress(Exception):
         await conn.ws.close(code=code)
 
 
-async def _end_call(conn: _Connection, reason: str) -> None:
+async def _end_call(conn: Connection, reason: str) -> None:
     call, conn.call = conn.call, None
     if call is None:
         return
@@ -224,7 +160,7 @@ async def _end_call(conn: _Connection, reason: str) -> None:
                 int((time.monotonic() - call.started) * 1000), conn.audio_bytes)
 
 
-async def _pump(conn: _Connection, stt: SttSession, session: CallSession) -> None:
+async def _pump(conn: Connection, stt: SttSession, session: CallSession) -> None:
     """Replicile finale de la transcriere → lanțul. O eroare a furnizorului închide cu 4503."""
     try:
         async for segment in stt.segments():
@@ -235,7 +171,7 @@ async def _pump(conn: _Connection, stt: SttSession, session: CallSession) -> Non
         await _close(conn, CLOSE_STT_UNAVAILABLE)  # bucla de citire se oprește și curăță
 
 
-async def _start_call(conn: _Connection, frame: WsCallStarted, scenario: str | None) -> bool:
+async def _start_call(conn: Connection, frame: WsCallStarted, scenario: str | None) -> bool:
     if not await _token_still_valid(conn):
         logger.info("call_ws.revoked member=%s conn=%s reason=token", conn.member_id, conn.conn_id)
         await _close(conn, CLOSE_UNAUTHORIZED)
@@ -258,7 +194,7 @@ async def _start_call(conn: _Connection, frame: WsCallStarted, scenario: str | N
     session = CallSession(member_id, send, unknown_number=frame.unknown_number)
     pump = asyncio.create_task(_pump(conn, stt, session), name=f"stt-{session.session_id[:8]}")
     conn.audio_bytes = 0
-    conn.call = _ActiveCall(session=session, stt=stt, pump=pump, started=time.monotonic())
+    conn.call = ActiveCall(session=session, stt=stt, pump=pump, started=time.monotonic())
     logger.info("call_ws.call_started member=%s conn=%s call=%s provider=%s unknown_number=%s "
                 "scripted_lines=%d", member_id, conn.conn_id, session.session_id,
                 settings.stt_provider, frame.unknown_number,
@@ -266,7 +202,7 @@ async def _start_call(conn: _Connection, frame: WsCallStarted, scenario: str | N
     return True
 
 
-def _call_owners(conn: _Connection) -> list[_Connection]:
+def _call_owners(conn: Connection) -> list[Connection]:
     """Apelul acestei conexiuni; altfel apelurile celorlalte conexiuni ale membrului
     (telefonul în `listen` poate trimite `app_foreground`/`call_ended` pentru apelul
     ascultat de laptop)."""
@@ -275,7 +211,7 @@ def _call_owners(conn: _Connection) -> list[_Connection]:
     return [c for c in registry.connections(conn.member_id) if c.call is not None]
 
 
-def _ignored(conn: _Connection, reason: str) -> None:
+def _ignored(conn: Connection, reason: str) -> None:
     conn.ignored_frames += 1
     logger.info("call_ws.frame_ignored conn=%s reason=%s", conn.conn_id, reason)
 
@@ -290,7 +226,7 @@ def _load_json(raw: str) -> dict[str, object] | None:
     return data if isinstance(data, dict) else None
 
 
-def _parse_frame(conn: _Connection, raw: str) -> tuple[BaseModel, str | None] | None:
+def _parse_frame(conn: Connection, raw: str) -> tuple[BaseModel, str | None] | None:
     """Cadrul validat și, doar la `call_started`, scenariul cerut.
 
     `scenario` nu e în contract (WsCallStarted interzice câmpuri în plus): se scoate înainte
@@ -317,7 +253,7 @@ def _parse_frame(conn: _Connection, raw: str) -> tuple[BaseModel, str | None] | 
         return None
 
 
-async def _on_text(conn: _Connection, raw: str) -> bool:
+async def _on_text(conn: Connection, raw: str) -> bool:
     parsed = _parse_frame(conn, raw)
     if parsed is None:
         return True
@@ -331,6 +267,13 @@ async def _on_text(conn: _Connection, raw: str) -> bool:
     elif isinstance(frame, WsCallEnded):
         for owner in _call_owners(conn):
             await _end_call(owner, "call_ended")
+    elif isinstance(frame, WsCorrection):
+        owners = [owner for owner in _call_owners(conn) if owner.call is not None]
+        if not owners:
+            _ignored(conn, "correction_without_call")
+        for owner in owners:
+            if owner.call is not None:
+                await owner.call.session.on_correction()
     elif isinstance(frame, WsListen):
         conn.listen_only = True
         logger.info("call_ws.listen member=%s conn=%s", conn.member_id, conn.conn_id)
@@ -344,7 +287,7 @@ async def _on_text(conn: _Connection, raw: str) -> bool:
     return True
 
 
-async def _on_audio(conn: _Connection, data: bytes) -> bool:
+async def _on_audio(conn: Connection, data: bytes) -> bool:
     call = conn.call
     if call is None or len(data) > MAX_AUDIO_FRAME_BYTES:
         conn.ignored_frames += 1
@@ -360,7 +303,7 @@ async def _on_audio(conn: _Connection, data: bytes) -> bool:
     return True
 
 
-async def _receive_loop(conn: _Connection) -> None:
+async def _receive_loop(conn: Connection) -> None:
     while True:
         message = await conn.ws.receive()
         if message.get("type") == "websocket.disconnect":
@@ -390,7 +333,7 @@ async def companion_call(websocket: WebSocket) -> None:
         logger.info("call_ws.rejected reason=unauthorized")
         await websocket.close(code=CLOSE_UNAUTHORIZED)
         return
-    conn = _Connection(websocket, member_id, token or "")
+    conn = Connection(websocket, member_id, token or "")
     logger.info("call_ws.connected member=%s conn=%s connections=%d", member_id, conn.conn_id,
                 registry.add(conn))
     watchdog = asyncio.create_task(_watch(conn), name=f"ws-watch-{conn.conn_id}")

@@ -3,18 +3,26 @@
 `request_help` o folosesc ruta `POST /companion/help` (auto=False) și WebSocket-ul apelului
 la risc mare (auto=True, banda B). Ambele trec prin `submit()`, deci prin aceleași reguli.
 Idempotente pe `request_id`: signal_id = "sig_" + request_id.
+
+HELP_REQUEST: candidații sunt oamenii de sprijin pentru care poarta ar spune ALLOW (fiecare cu
+consimțământul lui); dacă sunt mai mulți, Vatra Coordonator alege unul (`family.coordinator`),
+iar semnalul pleacă cu consimțământul celui ales. HELP_NOW nu trece prin coordonator: merge la
+toți, fără model (principiul 4).
 """
 
 from __future__ import annotations
 
 import re
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy.orm import Session
 
 from app.contracts import GateDecision, Situation, SignalType, Urgency
-from app.db import utcnow
+from app.db import Signal, utcnow
+from app.family.coordinator import SignalBrief, coordinate
 from app.family.records import signal_id_for
+from app.gate.candidates import allowed_candidates, confirm_choice
 from app.gate.context import GateContext, GrantInfo, load_context
 from app.gate.result import GateResult, Reason
 from app.gate.submit import submit
@@ -42,30 +50,48 @@ def help_now(db: Session, subject_id: str, *, request_id: str) -> GateResult:
 def request_help(
     db: Session, subject_id: str, situation: Situation, *, auto: bool, request_id: str
 ) -> GateResult:
-    """HELP_REQUEST către primul om de sprijin (după prioritate) cu consimțământ valid.
+    """HELP_REQUEST către omul de sprijin ales de Vatra Coordonator dintre cei permiși.
 
-    Cu `auto=True` trece doar dacă titularul are `auto_send` pe acel consimțământ (regula 6),
-    altfel REJECT cu NOT_AUTO_SEND. Al doilea apel cu același `request_id` întoarce același incident.
+    Cu `auto=True` trece doar dacă titularul are `auto_send` pe consimțământul ales (regula 6).
+    Dacă regula veche (primul om de sprijin cu consimțământ valid) ar fi respinsă, semnalul pleacă
+    tot cu acel consimțământ, ca poarta să spună de ce (NOT_AUTO_SEND, REVOKED…), fără coordonator.
+    Al doilea apel cu același `request_id` întoarce același incident, fără să cheme modelul.
     """
     if not _REQUEST_ID.fullmatch(request_id):
         return GateResult(decision=GateDecision.REJECT, reason=Reason.BAD_VALUE.value, signal_id="")
     now = utcnow()
-    grant = _grant_for_request(load_context(db, subject_id), now)
-    signal = {
-        "signal_id": signal_id_for(request_id),
-        "type": SignalType.HELP_REQUEST.value,
-        "subject_id": subject_id,
-        "situation": situation.value if isinstance(situation, Situation) else situation,
-        "urgency": Urgency.HIGH.value,
-        "grant_id": grant.id if grant else NO_GRANT_ID,
-        "grant_version": grant.version if grant else 0,
-        "created_at": now.isoformat(),
-    }
-    return submit(db, signal, auto=auto)
+    ctx = load_context(db, subject_id)
+    signal_id = signal_id_for(request_id)
+    situation_value = situation.value if isinstance(situation, Situation) else situation
+
+    def signal_for(grant: GrantInfo | None) -> dict[str, Any]:
+        return {
+            "signal_id": signal_id,
+            "type": SignalType.HELP_REQUEST.value,
+            "subject_id": subject_id,
+            "situation": situation_value,
+            "urgency": Urgency.HIGH.value,
+            "grant_id": grant.id if grant else NO_GRANT_ID,
+            "grant_version": grant.version if grant else 0,
+            "created_at": now.isoformat(),
+        }
+
+    grant = _grant_for_request(ctx, now)
+    if grant is not None and db.get(Signal, signal_id) is None:  # retrimiterea merge direct la replay
+        allowed = allowed_candidates(ctx, signal_for, now, auto=auto)
+        if grant.recipient_id in allowed:
+            brief = SignalBrief(SignalType.HELP_REQUEST.value, situation_value, Urgency.HIGH.value)
+            chosen = coordinate(db, subject_id, brief, tuple(allowed), now=now)
+            # modelul poate dura: blocăm și reverificăm consimțământul celui ales înainte de submit
+            confirmed = confirm_choice(db, subject_id, chosen, signal_for, auto=auto)
+            grant = confirmed.candidate.grant if confirmed else _grant_for_request(
+                load_context(db, subject_id), utcnow()
+            )
+    return submit(db, signal_for(grant), auto=auto)
 
 
 def _grant_for_request(ctx: GateContext, now: datetime) -> GrantInfo | None:
-    """Consimțământul valid al primului om de sprijin, după prioritate.
+    """Regula: consimțământul valid al primului om de sprijin, după prioritate.
 
     Dacă niciunul nu e valid, consimțământul primului om de sprijin oricum (revocat sau
     expirat), ca poarta să spună de ce (REVOKED / EXPIRED) și să scrie în jurnal.

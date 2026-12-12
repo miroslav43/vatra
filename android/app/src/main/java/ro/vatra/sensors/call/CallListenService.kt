@@ -26,6 +26,7 @@ import ro.vatra.core.model.WsAppForeground
 import ro.vatra.core.model.WsCallEnded
 import ro.vatra.core.model.WsCallStarted
 import ro.vatra.core.model.WsClientMessage
+import ro.vatra.core.model.WsCorrection
 import ro.vatra.core.model.WsListen
 import ro.vatra.core.model.WsServerMessage
 import java.lang.ref.WeakReference
@@ -188,6 +189,14 @@ class CallListenService : Service() {
         return current.bankingReported
     }
 
+    /** Din CallAlerts (firul principal): „Îl cunosc, nu e fraudă”. Merge și în modul doar-primește. */
+    private fun onCorrection(): Boolean {
+        val current = session ?: return false
+        val sent = current.socket.send(WsCorrection())
+        Log.i(TAG, if (sent) "Am trimis correction" else "Corecția nu a putut pleca (conexiune închisă)")
+        return sent
+    }
+
     private fun enterForeground(listenOnly: Boolean): Boolean {
         val notification = CallNotifications.listening(this, listenOnly, stopIntent(this))
         return try {
@@ -286,6 +295,12 @@ class CallListenService : Service() {
          * Trimite `app_foreground` doar dacă e un apel activ cu microfon; numele aplicației nu pleacă.
          */
         internal fun reportBankingAppForeground(): Boolean = active?.get()?.onBankingApp() ?: false
+
+        /**
+         * Din CallAlerts (firul principal): omul a apăsat „Îl cunosc, nu e fraudă”. Trimite `correction`
+         * pe conexiunea ascultării curente; false dacă nu rulează nicio ascultare sau conexiunea e închisă.
+         */
+        internal fun reportCorrection(): Boolean = active?.get()?.onCorrection() ?: false
 
         private fun stopIntent(context: Context) =
             Intent(context, CallListenService::class.java).setAction(ACTION_STOP)

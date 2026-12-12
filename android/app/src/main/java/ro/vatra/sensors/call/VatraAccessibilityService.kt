@@ -79,6 +79,7 @@ class VatraAccessibilityService : AccessibilityService() {
                 alert = alert,
                 onPrimary = { CallAlerts.perform(service, alert) },
                 onSkip = { CallAlerts.dismiss(service) },
+                onCorrect = { CallAlerts.correct(service) },
             )
         }
 

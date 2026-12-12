@@ -25,7 +25,8 @@ import ro.vatra.ui.theme.VatraColors
 /**
  * Avertizarea peste ecranul de apel: o fereastră TYPE_ACCESSIBILITY_OVERLAY (android-facts C4), fără
  * SYSTEM_ALERT_WINDOW, în jumătatea de sus a ecranului, ca să nu acopere butonul de închidere a apelului.
- * Un mesaj mare, un singur buton principal și, de obicei, „Sar peste”. Views simple, fără Compose,
+ * Un mesaj mare, un singur buton principal și, de obicei, „Sar peste”; la avertizări, dedesubt, un buton
+ * text mic „Îl cunosc, nu e fraudă” (corecția). Views simple, fără Compose,
  * ca fereastra să nu aibă nevoie de lifecycle owner. Se folosește doar pe firul principal.
  */
 internal class WarningOverlay(private val service: AccessibilityService) {
@@ -35,10 +36,10 @@ internal class WarningOverlay(private val service: AccessibilityService) {
     private var root: View? = null
 
     /** @return false dacă fereastra nu a putut fi adăugată (atunci se folosește notificarea de rezervă). */
-    fun show(alert: CallAlert, onPrimary: () -> Unit, onSkip: () -> Unit): Boolean {
+    fun show(alert: CallAlert, onPrimary: () -> Unit, onSkip: () -> Unit, onCorrect: () -> Unit): Boolean {
         val wm = windowManager ?: return false
         hide()
-        val view = build(alert, onPrimary, onSkip)
+        val view = build(alert, onPrimary, onSkip, onCorrect)
         return try {
             wm.addView(view, layoutParams())
             root = view
@@ -77,7 +78,7 @@ internal class WarningOverlay(private val service: AccessibilityService) {
         title = "Vatra"
     }
 
-    private fun build(alert: CallAlert, onPrimary: () -> Unit, onSkip: () -> Unit): View {
+    private fun build(alert: CallAlert, onPrimary: () -> Unit, onSkip: () -> Unit, onCorrect: () -> Unit): View {
         val high = alert.risk != Risk.MEDIUM
         val card = LinearLayout(themed).apply {
             orientation = LinearLayout.VERTICAL
@@ -93,6 +94,7 @@ internal class WarningOverlay(private val service: AccessibilityService) {
         if (alert.detail.isNotBlank()) card.addView(text(alert.detail, DETAIL_SP, bold = false, color = VatraColors.Ink.toArgb()))
         card.addView(button(alert.primaryLabel, primary = true, onClick = onPrimary))
         if (alert.showSkip) card.addView(button("Sar peste", primary = false, onClick = onSkip))
+        if (alert.showCorrection) card.addView(textButton(CallAlerts.CORRECTION_LABEL, onCorrect))
 
         val scroll = ScrollView(themed).apply { addView(card) }
         val maxHeight = service.resources.displayMetrics.heightPixels / 2 - dp(TOP_OFFSET_DP)
@@ -129,6 +131,20 @@ internal class WarningOverlay(private val service: AccessibilityService) {
         }
     }
 
+    /** Buton text mic, fără fundal, ca să nu concureze cu butonul mare. */
+    private fun textButton(label: String, onClick: () -> Unit) = Button(themed, null, android.R.attr.borderlessButtonStyle).apply {
+        text = label
+        isAllCaps = false
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, LINK_SP)
+        setTextColor(VatraColors.Ink.toArgb())
+        minHeight = dp(LINK_HEIGHT_DP)
+        stateListAnimator = null
+        setOnClickListener { onClick() }
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(GAP_DP / 2)
+        }
+    }
+
     private fun rounded(fill: Int, stroke: Int) = GradientDrawable().apply {
         cornerRadius = dp(CORNER_DP).toFloat()
         setColor(fill)
@@ -159,5 +175,7 @@ internal class WarningOverlay(private val service: AccessibilityService) {
         const val HEADLINE_SP = 28f
         const val DETAIL_SP = 20f
         const val BUTTON_SP = 22f
+        const val LINK_SP = 17f
+        const val LINK_HEIGHT_DP = 48
     }
 }

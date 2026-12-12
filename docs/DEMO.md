@@ -55,6 +55,41 @@ Prima pornire descarcă modelul (~0,5 GB) înainte ca serverul să răspundă la
 
 Neverificat încă, fiindcă lipsesc cheile sau accesul: apelul real la `claude-haiku-5-5`, Speechmatics/AssemblyAI, FCM real, deploy-ul pe VM, sunetul unui apel adevărat pe difuzor.
 
+**Coordonatorul cu model, corecția în apel, citatul agentului Conținut.** Postgres 16 propriu, API pe 8211 și worker cu `ESCALATION_SECONDS=20`, `STT_PROVIDER=fake`, `seed --reset` înaintea fiecărui grup. Serverul Anthropic simulat a fost extins: alege un candidat după nume, întoarce un id din afara listei, întârzie răspunsul, dă citate în mai multe forme, taie răspunsul la `max_tokens` sau refuză. Nu spune nimic despre calitatea lui Haiku:
+
+| Ce (`LLM_ENABLED=true`, mock) | Rezultat |
+| --- | --- |
+| `HELP_REQUEST`, modelul alege Ioana (prioritatea 2) | incident, livrare și jurnal ALLOW către Ioana; modelul a primit doar tip/situație/urgență, ora familiei și `id, display_name, role, priority, minutes_since_active, has_push_token, open_requests` |
+| Modelul întoarce un id din afara listei | schema îl respinge (o reîncercare), apoi regula: Andrei |
+| Modelul răspunde după 10 s | răspunsul HTTP în 3,05 s, regula: Andrei (`fallback=timeout`) |
+| `HELP_NOW` | livrări către Andrei și Ioana, zero cereri la mock |
+| Revocarea consimțământului Ioanei cât modelul „gândește” (2 s) | modelul alege Ioana; reconfirmarea vede revocarea și trimite la Andrei (`gate.coordinator_recheck chosen=mem_ioana now=mem_andrei`); jurnal ALLOW Andrei, nimic către Ioana |
+| Revocarea ambelor consimțăminte în timpul alegerii | 403, jurnal REJECT `REVOKED` cu versiunea nouă a consimțământului, fără incident |
+| Escaladare cu un al treilea om de sprijin (Dan, adăugat în bază) | prima alegere dintre [Andrei, Ioana, Dan]; după 20 s worker-ul cheamă modelul doar cu [Ioana, Dan] și trimite la Dan; jurnal ALLOW Dan |
+| Cererea automată din apel (`model_pre`) | trece și ea prin Coordonator (`help_sent` către alesul modelului) |
+| Conținut: citat verificat | BLOCK 0,9, salvat AI |
+| Conținut: citat absent din pagină / citat gol | WARN (0,84) și un rând în `domain_appeals` |
+| Conținut: citatul cu ghilimele „”, liniuță lungă, spațiu de lățime zero, cratimă moale, majuscule | se potrivește: BLOCK |
+| Conținut: citat de 260 de caractere | tăiat la 200, verificat pe prefix: BLOCK |
+| Conținut: răspuns tăiat la `max_tokens` sau refuzat, nume suspect (`casino-…`, `pariu-…`) | WARN și coada de verificare; pe un nume obișnuit, permis (regula implicită) |
+| Corecție cu constatări de la model (citatul modelului „cont sigur” doar înainte de corecție) | nicio avertizare nouă; aceeași frază rostită într-o replică nouă avertizează din nou |
+| Forma cererilor | nicio abatere raportată de mock |
+
+| Ce (`LLM_ENABLED=false`) | Rezultat |
+| --- | --- |
+| `HELP_REQUEST`, `HELP_NOW`, escaladarea cu trei oameni de sprijin | Andrei; ambii; escaladarea la Ioana (`by=rules`); zero cereri la mock |
+| `fake_call --scenario bank_fraud` / `bank_legit` / `relative_in_trouble` | medie la 0 s, fermă la 19 s / nimic / fermă la 8 s: neschimbat |
+| `relative_in_trouble --correction-at 20` | fermă la 8 s, corecție (`findings_removed=2`), apoi nicio avertizare din replicile vechi |
+| `relative_in_trouble --correction-at 10` | fermă la 8 s, corecție; la 14 s nimic; la 17 s o replică nouă (bani, închisoare) avertizează din nou |
+| `--lines-file`: după corecție doar replici obișnuite / aceeași frază repetată / alt tipar („cont sigur”) | nimic / avertizare nouă / avertizare nouă |
+| Cererea de ajutor trimisă înainte de corecție | rămâne (incidentul e tot `HELP_REQUESTED`) |
+| `python -m seed.gate_probe` | 6/6 respinse cu motivul corect |
+| `python -m eval.run_scenarios` | toate scenariile trec (9/9 fraude, 0/8 alarme false, apelurile ca mai sus) |
+| Android: `./gradlew assembleDebug lintDebug` (cu butonul „Îl cunosc, nu e fraudă”) | build reușit, lint: „No issues found” |
+| Logurile | `coordinator.choice`, `gate.coordinator_recheck`, `call.correction call=… findings_removed=N`, `agent=content evidence=unverified`: fără citat, fără domeniu, fără motivul modelului |
+
+Neverificat: butonul de corecție apăsat pe un telefon în timpul unui apel (doar build și lint).
+
 ## B. De verificat cu telefoanele
 
 **Pregătire:**

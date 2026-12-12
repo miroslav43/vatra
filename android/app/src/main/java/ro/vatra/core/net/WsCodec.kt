@@ -8,6 +8,7 @@ import ro.vatra.core.model.WsAppForeground
 import ro.vatra.core.model.WsCallEnded
 import ro.vatra.core.model.WsCallStarted
 import ro.vatra.core.model.WsClientMessage
+import ro.vatra.core.model.WsCorrection
 import ro.vatra.core.model.WsHelpOffer
 import ro.vatra.core.model.WsHelpSent
 import ro.vatra.core.model.WsListen
@@ -25,6 +26,7 @@ object WsCodec {
         is WsCallEnded -> Net.json.encodeToString(WsCallEnded.serializer(), message)
         is WsListen -> Net.json.encodeToString(WsListen.serializer(), message)
         is WsSegment -> Net.json.encodeToString(WsSegment.serializer(), message)
+        is WsCorrection -> Net.json.encodeToString(WsCorrection.serializer(), message)
     }
 
     /**

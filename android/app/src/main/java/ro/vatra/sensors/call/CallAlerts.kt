@@ -36,6 +36,8 @@ data class CallAlert(
     /** Pentru ASK_HELP: același id pentru tot apelul, deci două apăsări = o singură cerere. */
     val requestId: String? = null,
     val showSkip: Boolean = true,
+    /** Butonul text mic „Îl cunosc, nu e fraudă” (doar la avertizări, nu la confirmări). */
+    val showCorrection: Boolean = false,
 )
 
 /**
@@ -53,6 +55,7 @@ object CallAlerts {
 
     private const val TAG = "VatraCallAlert"
     private const val FALLBACK_HEADLINE = "Atenție! Poate fi o înșelătorie."
+    const val CORRECTION_LABEL = "Îl cunosc, nu e fraudă"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val _current = MutableStateFlow<CallAlert?>(null)
@@ -92,6 +95,17 @@ object CallAlerts {
         _current.value = null
         VatraAccessibilityService.hideAlert()
         CallNotifications.cancelAlert(context)
+    }
+
+    /**
+     * „Îl cunosc, nu e fraudă”: trimite `correction` (serverul anulează constatările de până acum ale
+     * apelului; o dovadă nouă poate avertiza din nou) și închide avertizarea. O cerere de ajutor deja
+     * trimisă rămâne; se închide din aplicație.
+     */
+    fun correct(context: Context) {
+        if (!CallListenService.reportCorrection()) Log.w(TAG, "Corecția nu a ajuns la server")
+        lastWarning = null
+        dismiss(context)
     }
 
     fun perform(context: Context, alert: CallAlert) {
@@ -137,6 +151,7 @@ object CallAlerts {
         detail = warning.detail,
         primaryLabel = warning.buttonLabel.ifBlank { "Sun pe cineva cunoscut" },
         primaryAction = AlertAction.DIAL_HELPER,
+        showCorrection = true,
     )
 
     private fun helpOfferAlert(offer: WsHelpOffer, requestId: String) = CallAlert(
@@ -147,6 +162,7 @@ object CallAlerts {
         primaryAction = AlertAction.ASK_HELP,
         situation = offer.situation,
         requestId = requestId,
+        showCorrection = true,
     )
 
     private fun helpSentAlert(sent: WsHelpSent) = CallAlert(

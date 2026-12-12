@@ -100,13 +100,18 @@ def _check_url(url: httpx.URL) -> tuple[str, int]:
     port = url.port or DEFAULT_PORTS[url.scheme]
     if port not in ALLOWED_PORTS:
         raise FetchRefused("bad_port")
+    return _ascii_host(url), port
+
+
+def _ascii_host(url: httpx.URL) -> str:
+    """Numele în forma ASCII (IDNA) folosită la conexiune și la cheile din bază."""
     try:
         host = url.raw_host.decode("ascii").strip().rstrip(".").lower()
     except UnicodeDecodeError as exc:
         raise FetchRefused("bad_host") from exc
     if not host:
         raise FetchRefused("bad_host")
-    return host, port
+    return host
 
 
 async def resolve_public(host: str, port: int) -> str:
@@ -178,8 +183,10 @@ async def _follow(
                     target = hop.url.join(location)
                 except httpx.InvalidURL as exc:
                     raise FetchRefused("bad_redirect") from exc
-                if target.host:
-                    chain.append(target.host.lower())
+                redirect_host = _ascii_host(target)
+                if not (is_valid_domain(redirect_host) or is_public_ip(redirect_host)):
+                    raise FetchRefused("bad_redirect")
+                chain.append(redirect_host)
             elif 200 <= response.status_code < 300:
                 return hop, await _page_text(response)
             else:

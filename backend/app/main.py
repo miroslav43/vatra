@@ -25,6 +25,8 @@ from app.api import (
     routes_incidents,
     routes_me,
     routes_shield,
+    routes_signals,
+    routes_suggestion,
     routes_web,
 )
 from app.config import settings
@@ -100,6 +102,8 @@ for _module in (
     routes_me,
     routes_companion,
     routes_shield,
+    routes_signals,     # coloana „Țintă”: ALL_GOOD de pe telefon, cardurile PROPOSAL / ALL_GOOD
+    routes_suggestion,  # coloana „Țintă”: agentul Legătură (doar /me/)
     routes_web,
 ):
     app.include_router(_module.router, prefix=API_PREFIX)

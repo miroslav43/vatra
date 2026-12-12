@@ -90,10 +90,14 @@ async function checkSite(tabId, url, visit = false) {
   await ready;
   if (tabId < 0 || !/^https?:/.test(url)) return;
   refreshIfStale();
-  const { active, policy } = view();
-  if (!active) return;
+  const { active, waiting, policy } = view();
+  if (!active && !waiting) return;
   const domain = VatraRules.normalizeDomain(new URL(url).hostname);
   if (domain === SERVER_HOST || VatraRules.isYouTube(domain) || VatraRules.isConsent(domain)) return;
+  if (waiting) {
+    await chrome.tabs.update(tabId, { url: page("pair") }).catch(() => {});
+    return;
+  }
 
   const shield = await shieldDecide(domain);
   const verdict = VatraRules.decideSite(policy, domain, shield);

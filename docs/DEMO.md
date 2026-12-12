@@ -141,7 +141,19 @@ Pe 12 decembrie, pe un emulator Pixel 6 (`android-36`, `google_apis`, arm64, fă
 **Note:**
 
 1. Cu `adb reverse`, modul avion nu taie `localhost:8000`, fiindcă traficul trece prin adb. Coada de ajutor așteaptă oricum rețeaua (constrângerea WorkManager), dar verificarea mesajului ajunge la server. Pe emulator, „fără internet” se simulează cu `adb reverse --remove tcp:8000`.
-2. ~~Când mesajul e partajat fără internet, `request_id` e ales la întâmplare.~~ Reparat după verificare (`sensors/share/ShareRequestIds.kt`): același mesaj, partajat din nou în 10 minute, cu sau fără rețea, primește același `request_id`, deci o singură cerere. După 10 minute deschide o cerere nouă, nu o reia pe cea veche. Pe server pleacă doar un id aleator, fără amprenta textului. Doar compilat, nerulat pe emulator.
+2. ~~Când mesajul e partajat fără internet, `request_id` e ales la întâmplare.~~ Reparat după verificare (`sensors/share/ShareRequestIds.kt`): același mesaj, partajat din nou în 10 minute, cu sau fără rețea, primește același `request_id`, deci o singură cerere. După 10 minute deschide o cerere nouă, nu o reia pe cea veche. Pe server pleacă doar un id aleator, fără amprenta textului. Verificat pe emulator: vezi „Reverificare după bea4abd” mai jos.
 3. Backend-ul din Docker e comun: în timpul verificării, altcineva a acceptat `MARIA1` și a rulat `fake_call`, de unde un incident `POSSIBLE_BANK_FRAUD` în plus la 03:38.
+
+**Reverificare după bea4abd** (12 decembrie, 03:55–03:59, același tip de emulator, APK de debug din `main` la `bea4abd`, `seed --reset` înainte, Maria cu `MARIA1` și „Mai târziu” la pașii de protecție). Între partajări s-a apăsat Acasă, deci fiecare partajare a deschis un ecran nou, cu verificare nouă. „Fără rețea” înseamnă `adb reverse --remove tcp:8000`. Numărul din coloana „Incidente” e `select count(*) from incidents`, înainte → după.
+
+| Caz | Ce s-a făcut | Incidente | Rezultat |
+| --- | --- | --- | --- |
+| A | Cu rețea: SMS-ul cu numărul schimbat, partajat de 2 ori; „Cere părerea lui Andrei” apăsat de 2 ori la fiecare | 0 → 1 | Merge. A doua partajare dă același `request_id` (logcat: „era deja în coadă”). Același SMS cu spații în plus, partajat încă o dată, a rămas tot la 1 |
+| B | Fără rețea: SMS-ul cu taxa de colet, partajat de 2 ori, „Cere părerea” la fiecare | 1 → 1, apoi 2 | Merge. „Verificare fără internet” și „Pleacă imediat ce e internet”; un singur `request_id`, reîncercat de 3 ori în coadă. După `adb reverse` pleacă o dată, iar ecranul arată „Cererea a plecat spre Andrei.” |
+| C | SMS-ul cu contul blocat: întâi fără rețea + „Cere părerea”, apoi rețeaua înapoi, partajat din nou (verificat de server) + „Cere părerea” | 2 → 3 | Merge. Cererea din coadă a plecat la revenirea rețelei; a doua apăsare a primit același `request_id` și nu a mai trimis nimic |
+| D | Alt SMS (voucherul câștigat), cu rețea, „Cere părerea” | 3 → 4 | Merge: `request_id` nou, incident nou |
+| E | Inbox-ul lui Andrei (`curl` cu tokenul de la `/v1/invites/ANDREI1/accept`, `GET /v1/inbox`) | 4 | 4 cereri `HELP_REQUEST` / `ASKED_FOR_OPINION`, `HELP_REQUESTED`, fără textul mesajelor. În `signals` sunt doar `sig_req_<aleator>`, tipul, situația și urgența. Niciun text partajat în logurile `api`/`worker` sau în logcat |
+
+Nu a apărut niciun bug în fluxul de partajare. După test: emulatorul oprit, AVD-ul șters, `seed --reset` (0 incidente).
 
 **Nu se poate pe emulator; rămâne pentru telefoane:** sunetul real pe difuzor (dacă `VOICE_RECOGNITION` aude ambele voci) și transcrierea reală; overlay-ul peste ecranul de apel al Samsung/Xiaomi (aici dialer-ul nu a trecut în prim-plan); `app_foreground` cu o aplicație bancară reală; FCM și notificările push la Andrei/Ioana; escaladarea la Ioana (consimțământul ei fusese revocat la punctul 3); partajarea din WhatsApp/Mesaje și OCR pe capturi; pagina `casino-test.solemtrix.ro` în Chrome (punctul 9); un apel de la un coleg care citește `bank_legit.md` (punctul 7).

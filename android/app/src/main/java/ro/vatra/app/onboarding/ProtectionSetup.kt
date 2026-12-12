@@ -1,10 +1,12 @@
 package ro.vatra.app.onboarding
 
+import android.Manifest
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.provider.Settings
 import android.util.Log
 import android.view.accessibility.AccessibilityManager
@@ -20,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import ro.vatra.ui.theme.BigButton
 import ro.vatra.ui.theme.MessageBox
@@ -32,7 +35,8 @@ private const val PROTECTION_TITLE = "Pornește protecția la apeluri"
 private const val TOGETHER_HINT = "O pornești împreună cu omul de sprijin."
 
 /**
- * „Pornește protecția la apeluri”, în doi pași, fiecare cu „Mai târziu”:
+ * „Pornește protecția la apeluri”, în trei pași, fiecare cu „Mai târziu”:
+ *  0. microfonul (RECORD_AUDIO), cerut dinainte pentru pornirea din fundal;
  *  1. serviciul de accesibilitate (Settings.ACTION_ACCESSIBILITY_SETTINGS; omul îl pornește singur);
  *  2. rolul de filtrare a apelurilor (RoleManager.ROLE_CALL_SCREENING; dialogul sistemului).
  * Folosit în onboarding-ul bunicii și din ecranul ei principal, dacă a ales „Mai târziu”.
@@ -40,12 +44,47 @@ private const val TOGETHER_HINT = "O pornești împreună cu omul de sprijin."
 @Composable
 fun ProtectionSetup(onFinished: () -> Unit) {
     var page by rememberSaveable { mutableIntStateOf(0) }
-    if (page == 0) {
-        AccessibilityPage(onNext = { page = 1 })
-    } else {
-        CallScreeningPage(onNext = onFinished)
+    when (page) {
+        0 -> MicrophonePage(onNext = { page = 1 })
+        1 -> AccessibilityPage(onNext = { page = 2 })
+        else -> CallScreeningPage(onNext = onFinished)
     }
 }
+
+/**
+ * Microfonul trebuie permis dinainte: când sună un număr necunoscut, CallListenService pornește
+ * din fundal și nu mai poate cere permisiunea atunci.
+ */
+@Composable
+private fun MicrophonePage(onNext: () -> Unit) {
+    val context = LocalContext.current
+    var granted by remember { mutableStateOf(isMicrophoneGranted(context)) }
+    var refused by remember { mutableStateOf(false) }
+    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        granted = ok
+        refused = !ok
+        Log.i(TAG, "Microfonul: ${if (ok) "permis" else "refuzat"}")
+    }
+    VatraScreen(title = PROTECTION_TITLE) {
+        Text("Pasul 1 din 3: microfonul", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "$TOGETHER_HINT Vatra ascultă doar în timpul unui apel de la un număr necunoscut, ca să te " +
+                "avertizeze. Sunetul nu se salvează nicăieri.",
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        if (granted) {
+            MessageBox("Este permis.", MessageKind.SUCCESS)
+            BigButton(text = "Mai departe", onClick = onNext)
+        } else {
+            if (refused) MessageBox("Nu s-a permis. Poți încerca din nou oricând.", MessageKind.ERROR)
+            BigButton(text = "Permite microfonul", onClick = { request.launch(Manifest.permission.RECORD_AUDIO) })
+            SecondaryButton(text = "Mai târziu", onClick = onNext)
+        }
+    }
+}
+
+fun isMicrophoneGranted(context: Context): Boolean =
+    ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
 @Composable
 private fun AccessibilityPage(onNext: () -> Unit) {
@@ -58,7 +97,7 @@ private fun AccessibilityPage(onNext: () -> Unit) {
     }
 
     VatraScreen(title = PROTECTION_TITLE) {
-        Text("Pasul 1 din 2: ajutor în timpul apelului", style = MaterialTheme.typography.titleMedium)
+        Text("Pasul 2 din 3: ajutor în timpul apelului", style = MaterialTheme.typography.titleMedium)
         Text(
             "$TOGETHER_HINT Vatra vede doar ce aplicație e deschisă în timpul unui apel și te avertizează " +
                 "dacă ceva pare a fi o fraudă. Nu citește ecranul și nu apasă nimic în locul tău.",
@@ -93,7 +132,7 @@ private fun CallScreeningPage(onNext: () -> Unit) {
     }
 
     VatraScreen(title = PROTECTION_TITLE) {
-        Text("Pasul 2 din 2: numere necunoscute", style = MaterialTheme.typography.titleMedium)
+        Text("Pasul 3 din 3: numere necunoscute", style = MaterialTheme.typography.titleMedium)
         Text(
             "$TOGETHER_HINT Vatra află doar dacă te sună un număr care nu e în agendă. " +
                 "Apelul trece mereu: Vatra nu blochează niciun apel.",
@@ -152,4 +191,4 @@ private fun openAccessibilitySettings(context: Context): Boolean = try {
 
 /** Protecția la apeluri e pornită complet (ambii pași)? */
 fun isCallProtectionReady(context: Context): Boolean =
-    isAccessibilityEnabled(context) && isCallScreeningHeld(context)
+    isMicrophoneGranted(context) && isAccessibilityEnabled(context) && isCallScreeningHeld(context)

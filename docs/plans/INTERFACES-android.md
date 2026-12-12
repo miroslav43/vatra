@@ -255,6 +255,35 @@ construiește aceleași coloane din copia Room, cu fusul telefonului. Mesaj: „
 
 Ajutoare în plus: `Push.isAvailable(context)` (Firebase inițializat?) și `NetErrors.userMessage(e)`.
 
+### Verificarea mesajelor pe telefon (`sensors/share/ondevice`, coloana „Țintă”)
+
+`LocalRules.kt` (6 reguli simple) a fost înlocuit de un analizor care aplică exact regulile serverului,
+din `assets/rules/rules.json` (generat de `backend/scripts/export_rules.py`, vezi INTERFACES-agents).
+
+| Semnătură | Fișier | Ce face |
+| --- | --- | --- |
+| `object OnDeviceAnalyzer { suspend fun check(context: Context, text: String): CheckResponse }` | `OnDeviceAnalyzer.kt` | Încarcă o dată `rules.json` (strict, `format_version` 1), întoarce forma lui `POST /companion/check` cu `check_id = "chk_local_<aleator>"`. Aruncă `RulesUnavailableException` dacă fișierul lipsește sau e greșit |
+| `object OnDeviceSetting { fun flow(context): Flow<Boolean>; suspend fun enabled(context): Boolean; suspend fun set(context, Boolean) }` | `OnDeviceSetting.kt` | „Verific mesajele doar pe telefon”, DataStore separat (`vatra_check`), implicit `false`. Dacă nu poate fi citit, se ia `true` (nu trimitem textul împotriva alegerii omului) |
+| `RulesFile` / `CompiledRules` / `TextFold` / `LinkRules` + `UrlSplit` / `RuleEngine` | `ondevice/*.kt` | Forma JSON-ului, compilarea cu validare, normalizarea (NFKD + `UCharacter.getCombiningClass`, pe puncte de cod), linkurile (`urlsplit` din Python 3.12 cât îl folosește `rules._split`), apoi `detect` → `risk_from_findings` (inclusiv „două tipare diferite peste WARN_SOFT = risc mare”) → `explainer.fixed`. Pur Kotlin, fără Android, deci se poate compila și pe JVM |
+| `enum class CheckOrigin { SERVER, PHONE_FALLBACK, PHONE_ONLY }`, `object CheckEvents { fun onCheckShown(risk: Risk, origin: CheckOrigin) }` | `sensors/share/CheckEvents.kt` | Punctul de agățare pentru contoarele locale ale rezumatului săptămânal: chemat o dată pe rezultat arătat, din `ShareViewModel.start`. Gol deocamdată; primește doar riscul și drumul |
+| `fun OnDeviceCheckCard()` | `ui/consents/OnDeviceCheckCard.kt` | Comutatorul din „Ce se trimite despre mine”, cu explicația „Textul nu pleacă de pe telefon. Verificarea e mai simplă: fără AI și fără baza de alerte DNSC.” |
+
+**Reguli pentru `ShareViewModel`:**
+
+- Setarea pornită: nu se cheamă deloc `/companion/check`; rezultatul vine de la `OnDeviceAnalyzer`, iar ecranul
+  arată discret „Verificat pe telefon”.
+- Setarea oprită: ca înainte, serverul, iar la timeout, fără rețea, 5xx sau răspuns neînțeles, tot
+  `OnDeviceAnalyzer`, cu „Verificare fără internet”. Un 4xx rămâne eroare.
+- „Cere părerea lui …” trimite doar `HELP_REQUEST` / `ASKED_FOR_OPINION`, cu `request_id` de la `ShareRequestIds`,
+  ales abia la apăsare (înainte se alegea la afișare). Același mesaj cerut din nou în 10 minute primește același
+  id; „Sar peste” nu mai lasă nici măcar intrarea din memorie.
+- `CheckOutcome.offline` a devenit `CheckOutcome.origin`; `requestId` a ieșit din `CheckOutcome`.
+- Ce lipsește față de server (scris și pe ecran): modelul (Mesaje, Judecător, Explicator) și Verificatorul
+  (alertele DNSC, numerele raportate). Exemplu: „Cardul dvs. a fost suspendat. Sunați urgent la 0700 000 101”
+  e risc mare pe server (număr raportat) și mediu pe telefon.
+- Diferențe cunoscute, doar teoretice (ICU față de `re` din Python): `ı`/`İ` turcești în nume de domeniu,
+  diacritice descompuse (NFD) lipite de un link, separatoarele ASCII `\x1c–\x1f` în linkuri.
+
 ## 4. Manifestul și permisiunile
 
 **Permisiunile declarate de noi:** `INTERNET`, `ACCESS_NETWORK_STATE`, `POST_NOTIFICATIONS`, `RECORD_AUDIO`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE` și, pentru VPN, `FOREGROUND_SERVICE_SYSTEM_EXEMPTED`. Nu cerem SMS, jurnal de apeluri, contacte, `READ_PHONE_STATE` sau `CALL_PHONE`: apelurile se fac cu `Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone"))`.

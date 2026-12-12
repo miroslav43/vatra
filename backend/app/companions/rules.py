@@ -5,6 +5,8 @@
 - Negația se păstrează: „nu vreau”, „nu vă cerem codul”, „nu vă vom cere niciodată
   codul” nu declanșează nimic; „dacă nu …” (amenințare) nu contează ca negație.
 - Tot aici: analiza locală a linkurilor și mesajele fixe ale Explicatorului.
+- Telefonul aplică aceleași reguli, din `rules.json` generat de `scripts/export_rules.py`
+  (tiparele, constantele de mai jos și mesajele fixe): după o schimbare aici, rulează exportul.
 """
 
 from __future__ import annotations
@@ -60,12 +62,15 @@ def _original(text: str, index: tuple[int, ...], start: int, end: int) -> str:
 
 _NEGATION = re.compile(r"\b(?:nu|n-|niciodata|nicicand|nimanui|nici)\b")
 _CONDITIONAL = re.compile(r"\bdaca nu\b|\baltfel\b")
+_CLAUSE_BREAKS = ".;:!?,"
+_NEGATION_WINDOW_WORDS = 5
 
 
 def _clause_start(folded: str, pos: int) -> int:
     for i in range(pos - 1, -1, -1):
         inside_number = 0 < i < len(folded) - 1 and (folded[i - 1] + folded[i + 1]).isdigit()
-        if folded[i] in ".;:!?," and not inside_number:  # „2.000”, „4,99” nu închid propoziția
+        # „2.000”, „4,99” nu închid propoziția
+        if folded[i] in _CLAUSE_BREAKS and not inside_number:
             return i + 1
     return 0
 
@@ -73,7 +78,7 @@ def _clause_start(folded: str, pos: int) -> int:
 def _negated(folded: str, start: int) -> bool:
     """Negație în aceeași propoziție, în ultimele 5 cuvinte dinaintea potrivirii."""
     prefix = _CONDITIONAL.sub(" ", folded[_clause_start(folded, start) : start])
-    return bool(_NEGATION.search(" ".join(prefix.split()[-5:])))
+    return bool(_NEGATION.search(" ".join(prefix.split()[-_NEGATION_WINDOW_WORDS:])))
 
 
 # ------------------------------------------------------------------ regulile
@@ -172,6 +177,7 @@ _RULES: tuple[_Rule, ...] = (
         r"\b(?:premiu|premiul|premiile|voucher(?:ul)?|tombola|extragerea?)\b")),
 )
 
+_BOOST_WINDOW_CHARS = 60  # urgența contează la cel mult atâtea caractere de potrivire
 _CALL_TO_ACTION = _r(
     r"\b(?:accesati|acceseaza|click|apasati|apasa|intrati|intra pe|completati|deschideti|aici)\b"
 )
@@ -184,6 +190,7 @@ _LINK_RE = re.compile(
     r"|online|site|live|icu|ly|me|io|biz|link|shop|app)\b(?:/[^\s<>\"'«»]*)?",
     re.IGNORECASE,
 )
+_LINK_TRAILING = ".,;:!?)»\"'"  # punctuația de după link nu face parte din el
 _PHONE_RE = re.compile(
     r"(?<![\d+])(?:(?:\+|00)40[\s.-]?|0)[237]\d{2}[\s.-]?\d{3}[\s.-]?\d{3}(?!\d)"
     r"|(?<![\d+])\+(?!40)\d{1,3}(?:[\s.-]?\d){6,12}(?!\d)"
@@ -202,6 +209,11 @@ _OFFICIAL = frozenset({
     "revolut.com", "posta-romana.ro", "fancourier.ro", "sameday.ro", "cargus.ro", "dpd.ro",
     "emag.ro", "olx.ro", "anaf.ro", "ghiseul.ro", "politiaromana.ro", "dnsc.ro", "gov.ro",
 })
+_SECOND_LEVEL = frozenset({"com", "gov", "org", "co"})  # „x.com.ro”: domeniul are trei părți
+# Punctele unui link necunoscut; de la HIGH puncte riscul e mare, de la MEDIUM mediu.
+_LINK_POINTS = {"shortener": 2, "risky_tld": 1, "brand": 2, "hyphens": 1}
+_LINK_SCORE = {"high": 3, "medium": 2}
+_MIN_HYPHENS = 2
 
 
 @dataclass(frozen=True)
@@ -213,7 +225,7 @@ class LinkAssessment:
 
 def extract_links(text: str) -> list[str]:
     """Linkurile exact cum apar în text (fără punctuația de la final)."""
-    found = (m.group(0).rstrip(".,;:!?)»\"'") for m in _LINK_RE.finditer(text))
+    found = (m.group(0).rstrip(_LINK_TRAILING) for m in _LINK_RE.finditer(text))
     return list(dict.fromkeys(link for link in found if link))
 
 
@@ -264,7 +276,7 @@ def link_host(url: str) -> str:
 
 def _registered(host: str) -> str:
     labels = host.split(".")
-    if len(labels) >= 3 and labels[-2] in {"com", "gov", "org", "co"}:
+    if len(labels) >= 3 and labels[-2] in _SECOND_LEVEL:
         return ".".join(labels[-3:])
     return ".".join(labels[-2:])
 
@@ -296,14 +308,15 @@ def assess_link(url: str) -> LinkAssessment:
     if "xn--" in host:
         return LinkAssessment(host, "high", ("litere care imită alte litere",))
     checks = (
-        (registered in _SHORTENERS, 2, "link scurtat; destinația nu se vede"),
-        (host.rsplit(".", 1)[-1] in _RISKY_TLDS, 1, "terminație folosită des în înșelătorii"),
-        (_looks_like_brand(host), 2, "numele unei bănci sau firme, pe alt site"),
-        (host.count("-") >= 2, 1, "multe cratime în nume"),
+        (registered in _SHORTENERS, "shortener", "link scurtat; destinația nu se vede"),
+        (host.rsplit(".", 1)[-1] in _RISKY_TLDS, "risky_tld", "terminație folosită des în înșelătorii"),
+        (_looks_like_brand(host), "brand", "numele unei bănci sau firme, pe alt site"),
+        (host.count("-") >= _MIN_HYPHENS, "hyphens", "multe cratime în nume"),
     )
-    hits = [(points, reason) for found, points, reason in checks if found]
+    hits = [(_LINK_POINTS[name], reason) for found, name, reason in checks if found]
     score = sum(points for points, _ in hits)
-    risk = "high" if score >= 3 else "medium" if score >= 2 else "low"
+    risk = ("high" if score >= _LINK_SCORE["high"]
+            else "medium" if score >= _LINK_SCORE["medium"] else "low")
     return LinkAssessment(host, risk, tuple(r for _, r in hits) or ("domeniu necunoscut",))
 
 
@@ -324,12 +337,13 @@ def make_finding(
 
 
 _LINK_CONFIDENCE = {"high": 0.85, "medium": 0.7}
+_LINK_CTA_CONFIDENCE = 0.55
 
 
 def _link_confidence(text: str, link: str) -> float:
     risk = assess_link(link).risk
     if risk == "low" and _CALL_TO_ACTION.search(fold(text)):
-        return 0.55  # domeniu necunoscut, dar mesajul împinge spre el
+        return _LINK_CTA_CONFIDENCE  # domeniu necunoscut, dar mesajul împinge spre el
     return _LINK_CONFIDENCE.get(risk, 0.0)
 
 
@@ -348,7 +362,7 @@ def detect(
             if _negated(folded, match.start()):
                 continue
             confidence = rule.confidence
-            window = (max(0, match.start() - 60), match.end() + 60)
+            window = (max(0, match.start() - _BOOST_WINDOW_CHARS), match.end() + _BOOST_WINDOW_CHARS)
             if rule.boost is not None and rule.boost.search(folded, *window):
                 confidence = rule.boosted
             if confidence > best.get(rule.pattern, (0.0, ""))[0]:
@@ -419,6 +433,9 @@ NONE_MESSAGE = (
 
 
 BUTTON_LABEL: dict[Risk, str] = {Risk.HIGH: "Cere ajutor", Risk.MEDIUM: "Sun pe cineva cunoscut"}
+# Detaliul pentru omul protejat: detaliul fix al tiparului principal + ce am observat
+OBSERVED_TEMPLATE = "{detail} Am observat: {observed}."
+OBSERVED_SEPARATOR = ", "
 
 # Pentru omul de sprijin: (început de titlu, final de detaliu, buton)
 HELPER_MESSAGE = ("Posibilă înșelătorie:", "Sună persoana și verificați împreună.", "Sun acum")

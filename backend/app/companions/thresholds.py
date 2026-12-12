@@ -72,6 +72,7 @@ MEMORY_TTL_S = _float("MEMORY_TTL_S", 600.0)  # memoria incidentului: 10 minute 
 AI_VERDICT_DAYS = _float("AI_VERDICT_DAYS", 30.0)  # cât ține un verdict AI al scutului
 
 _RISK_ORDER: dict[Risk, int] = {Risk.NONE: 0, Risk.MEDIUM: 1, Risk.HIGH: 2}
+DISTINCT_PATTERNS_HIGH = 2  # atâtea tipare diferite peste WARN_SOFT dau risc mare
 
 
 def risk_rank(risk: Risk) -> int:
@@ -105,7 +106,7 @@ def risk_from_findings(findings: Iterable[Finding]) -> Risk:
     if not relevant:
         return Risk.NONE
     strong = {f.pattern for f in relevant if f.confidence >= WARN_SOFT}
-    if len(strong) >= 2:
+    if len(strong) >= DISTINCT_PATTERNS_HIGH:
         return Risk.HIGH
     return risk_from_confidence(max(f.confidence for f in relevant))
 

@@ -57,7 +57,7 @@ def fixed(risk: Risk, patterns: list[Pattern], audience: Audience = "elder") -> 
     if risk == Risk.NONE or not chosen:
         headline, detail, button = rules.NONE_MESSAGE
         return Explanation(headline=headline, detail=detail, button_label=button)
-    observed = ", ".join(rules.OBSERVED_LABEL[p] for p in chosen)
+    observed = rules.OBSERVED_SEPARATOR.join(rules.OBSERVED_LABEL[p] for p in chosen)
     if audience == "helper":
         prefix, advice, button = rules.HELPER_MESSAGE
         return Explanation(
@@ -66,7 +66,7 @@ def fixed(risk: Risk, patterns: list[Pattern], audience: Audience = "elder") -> 
         )
     headline, detail = rules.FIXED_MESSAGES[chosen[0]]
     return Explanation(
-        headline=headline, detail=f"{detail} Am observat: {observed}.",
+        headline=headline, detail=rules.OBSERVED_TEMPLATE.format(detail=detail, observed=observed),
         button_label=rules.BUTTON_LABEL.get(risk, rules.NONE_MESSAGE[2]),
     )
 

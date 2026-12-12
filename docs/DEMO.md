@@ -362,3 +362,25 @@ Pe 12 decembrie, cu `curl`, pe o stivă separată:
    - „Am vorbit” face cardul să dispară.
 4. „Sar peste” (testul 11) nu lasă nimic pe telefoanele lui Andrei și Ioanei și nimic în jurnalul Mariei.
 5. Pe telefonul lui Andrei (minor) nu apare comutatorul de rezumat, dar sugestia și cardul PROPOSAL apar.
+
+## G. Țintă: verificarea mesajelor doar pe telefon
+
+Pe 12 decembrie, 07:55–08:10, pe un emulator Pixel 6 temporar (`android-36`, `google_apis`, arm64, fără ecran), cu APK-ul de debug din branch-ul acestei funcții și `adb reverse tcp:8000 tcp:8000` spre stiva din Docker (`LLM_ENABLED=false`). Maria a intrat cu `MARIA1`, cu „Mai târziu” la pașii de protecție. Mesajele s-au partajat cu `am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "…" -n ro.vatra/.sensors.share.ShareActivity`. Textul a fost pus întâi într-un fișier pe emulator, ca diacriticele și ghilimelele să ajungă neschimbate. Riscul de pe ecran s-a citit din culoarea bannerului, iar titlul și detaliul din `uiautomator`.
+
+**Paritatea, din terminal.** Un script throwaway (`rules.detect` → `thresholds.risk_from_findings` → `explainer.fixed`, cu `LLM_ENABLED=false`) a rulat pe cele 17 scenarii din `messages.json`, plus „Vreau să pariez” și „Nu vreau să pariez” fără punct, o a doua încercare de a păcăli modelul și 5 mesaje legitime inventate (farmacie, nepot, informare BT, vecină, medic). Am mai adăugat 48 de cazuri grele: linkuri cu IP, `user@`, `\`, porturi, paranteze, punycode, domenii oficiale, scurtătoare, diacritice descompuse, emoji, NBSP, `İ`, negații și „dacă nu”. Analizorul Kotlin, compilat pe JVM, a dat același risc, aceleași tipare, același titlu, același detaliu și aceeași etichetă de buton la toate cele 73 de cazuri. A dat la fel și pe încă 8.000 de texte compuse la întâmplare din bucăți de înșelătorii.
+
+| Ce s-a verificat | Rezultat |
+| --- | --- |
+| Setarea pornită, cele 25 de mesaje (scenariile + cele 8 în plus) | Toate cele 25 coincid cu backend-ul: riscul, titlul și detaliul. Sus apare discret „Verificat pe telefon”. 8 au risc mare, 2 mediu, 15 niciunul |
+| Setarea pornită, cele 48 de cazuri grele (pe ICU, ca pe telefon) | Toate cele 48 coincid |
+| Dovada că nu pleacă nimic: 6 partajări cu setarea pornită (08:01:32–08:02:00), apoi `docker compose … logs api --since 2m \| grep companion/check` | Nicio linie. Containerul `api` era pornit din 08:01:24, deci fereastra e acoperită |
+| Setarea oprită, aceeași comandă după o partajare | Apare `POST /v1/companion/check` (200 la 07:55; 401 la 08:02, după ce stiva comună fusese resetată între timp) |
+| Setarea pornită, „Cere părerea lui Andrei” apăsat de 2 ori, apoi același SMS (cu un spațiu în plus) partajat din nou și cerut încă o dată | În inbox-ul lui Andrei (`GET /v1/inbox`, cu tokenul de la `ANDREI1`) e un singur incident `HELP_REQUEST` / `ASKED_FOR_OPINION`, fără text. În logcat: „era deja în coadă”. Pe server: un singur `POST /v1/companion/help`, niciun `companion/check` |
+| „Sar peste” cu setarea pornită | Inbox-ul a rămas cu 1 cerere. Nicio cerere de la telefon în logul `api` |
+| Setarea oprită, fără rețea (`adb reverse --remove tcp:8000`), 5 mesaje (mare, niciunul, mediu, mare, mediu) | Răspunde analizorul de pe telefon, cu „Verificare fără internet”. Toate coincid cu backend-ul |
+| `python -m scripts.export_rules --check` | „La zi” (iar după schimbarea formatului, înainte de regenerare: „Învechit”, cod 1) |
+| `./gradlew assembleDebug lintDebug` | Reușit, „No issues found.” |
+
+**Diferența așteptată față de server:** `card_numar_raportat` are risc mare pe server, din numărul raportat al Verificatorului, și mediu pe telefon, fără baza DNSC. Explicația de sub comutator spune asta.
+
+Capturile sunt în scratchpad-ul agentului (`target/D/shots`). Nu au apărut bug-uri. La final, emulatorul a fost oprit, AVD-ul șters și `adb reverse` scos.

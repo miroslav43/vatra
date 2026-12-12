@@ -28,7 +28,8 @@ import ro.vatra.ui.theme.VatraTheme
 /**
  * „Partajează” → „Verifică cu Vatra” (F2): ACTION_SEND cu text/plain sau cu o imagine.
  * Imaginea se citește cu ML Kit pe telefon și nu pleacă nicăieri; textul merge la `POST /companion/check`
- * (tăiat la CHECK_TEXT_MAX_LENGTH), iar fără server la regulile locale. Vezi [ShareViewModel].
+ * (tăiat la CHECK_TEXT_MAX_LENGTH), iar fără server la analizorul de pe telefon. Cu setarea „Verific mesajele
+ * doar pe telefon”, textul nu pleacă deloc. Vezi [ShareViewModel].
  *
  * Tot aici, cu acțiunea internă CallAlerts.ACTION_SHOW, ecranul de rezervă al avertizării din apel
  * (când serviciul de accesibilitate nu e conectat). Avertizarea se citește din memorie (CallAlerts.current),

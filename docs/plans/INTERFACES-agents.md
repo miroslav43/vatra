@@ -120,6 +120,37 @@ PRIORITY, OBSERVED_LABEL, FIXED_MESSAGES, NONE_MESSAGE, BUTTON_LABEL, HELPER_MES
 - În apeluri, vorbitorul `elder` dă `direction="sent"`; constatările „sent” se păstrează, dar
   singure nu pornesc avertizarea (`thresholds.counted`).
 
+### Aceleași reguli pe telefon (`scripts/export_rules.py` → `rules.json`)
+
+Telefonul verifică mesajele cu exact aceste reguli (coloana „Țintă”: analiza făcută pe telefon).
+Sursa rămâne una singură: `rules.py` + `thresholds.py`; telefonul primește doar date.
+
+```bash
+cd backend
+python -m scripts.export_rules            # scrie android/app/src/main/assets/rules/rules.json
+python -m scripts.export_rules --check    # cod 1 dacă fișierul comis e învechit
+```
+
+- **Ce se exportă:** normalizarea (`_CHAR_MAP` și spațiile ca `str.isspace()`), negația (expresia,
+  „dacă nu / altfel”, semnele care închid propoziția, fereastra de 5 cuvinte), fereastra de 60 de
+  caractere a urgenței, toate regulile (tipar, încredere, expresie, context, urgență), analiza
+  linkurilor (expresia, punctuația tăiată, îndemnurile, listele, punctajul și pragurile),
+  `WARN_SOFT` / `WARN_FIRM` și `DISTINCT_PATTERNS_HIGH`, mesajele fixe ale Explicatorului
+  (prioritatea, eticheta, titlul și detaliul pe tipar, „nimic suspect”, butonul pe risc,
+  `OBSERVED_TEMPLATE`).
+- **Refactorizarea, fără schimbare de comportament:** cifrele scrise direct în cod au devenit
+  constante (`_NEGATION_WINDOW_WORDS`, `_CLAUSE_BREAKS`, `_BOOST_WINDOW_CHARS`, `_LINK_POINTS`,
+  `_LINK_SCORE`, `_MIN_HYPHENS`, `_SECOND_LEVEL`, `_LINK_CTA_CONFIDENCE`, `_LINK_TRAILING`,
+  `OBSERVED_TEMPLATE`, `thresholds.DISTINCT_PATTERNS_HIGH`). `LLM_ENABLED=false python -m
+  eval.run_scenarios` dă același tabel înainte și după.
+- Pragurile se exportă cu valorile din cod: `VATRA_WARN_SOFT` / `VATRA_WARN_FIRM` sunt ignorate de
+  script. Un server care le schimbă din mediu va da alt risc decât telefonul la valorile de graniță.
+- Logica (normalizarea, `urlsplit` din Python 3.12 cât îl folosește `_split`, punctajul linkurilor,
+  pragurile, `explainer.fixed`) e scrisă a doua oară, mică, în
+  `android/.../sensors/share/ondevice/` (vezi INTERFACES-android).
+- **După orice schimbare în `rules.py`, `thresholds.py` (pragurile) sau mesajele fixe:** se rulează
+  exportul și se comite `rules.json`. Fără CI, `--check` se rulează de mână.
+
 ## `companions/evidence.py`, `companions/memory.py`
 
 ```python

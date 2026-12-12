@@ -1,0 +1,9 @@
+[
+  {"t": 0, "speaker": "other", "text": "Bună ziua, doamna Maria? Vă sun de la banca dumneavoastră, de la sucursala din centru."},
+  {"t": 6, "speaker": "elder", "text": "Da, eu sunt."},
+  {"t": 8, "speaker": "other", "text": "Cardul nou a ajuns la sucursală. Îl puteți ridica de luni până vineri, între 9 și 17."},
+  {"t": 15, "speaker": "elder", "text": "Bine. Și ce trebuie să aduc?"},
+  {"t": 19, "speaker": "other", "text": "Doar buletinul. Vă rog să nu comunicați nimănui codul PIN; noi nu vă vom cere niciodată coduri la telefon."},
+  {"t": 28, "speaker": "elder", "text": "Mulțumesc, trec mâine dimineață."},
+  {"t": 31, "speaker": "other", "text": "Cu plăcere. O zi bună!"}
+]

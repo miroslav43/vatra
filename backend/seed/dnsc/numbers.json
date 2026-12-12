@@ -1,0 +1,10 @@
+{
+  "_nota": "Date de demo: numere fictive, de test (de verificat de echipă că +40 700 000 1xx nu aparține nimănui; +44 7700 900xxx este intervalul britanic rezervat pentru ficțiune). Nu înlocuiți cu numere reale ale unor persoane.",
+  "numere": [
+    {"numar": "+40 700 000 101", "categorie": "bank_impersonation", "rapoarte": 37, "observatie": "număr de test: fals departament de securitate al băncii"},
+    {"numar": "+40 700 000 102", "categorie": "code_request", "rapoarte": 21, "observatie": "număr de test: cere coduri primite prin SMS"},
+    {"numar": "+40 700 000 103", "categorie": "remote_access", "rapoarte": 12, "observatie": "număr de test: fals suport tehnic"},
+    {"numar": "+40 700 000 104", "categorie": "relative_in_trouble", "rapoarte": 9, "observatie": "număr de test: metoda accidentul"},
+    {"numar": "+44 7700 900123", "categorie": "changed_number", "rapoarte": 15, "observatie": "număr de test: „mamă, am număr nou”"}
+  ]
+}

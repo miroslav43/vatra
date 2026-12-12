@@ -1,0 +1,85 @@
+{
+  "_nota": "Date de demo, parafrazate după tipare publice; de verificat de echipă cu alertele DNSC (dnsc.ro) și de completat cu adresa exactă a fiecărei alerte. Numerele și linkurile sunt fictive.",
+  "alerte": [
+    {
+      "id": "dnsc_demo_01",
+      "titlu": "Apeluri false în numele băncii: „mutați banii într-un cont sigur”",
+      "tipar": "safe_account",
+      "rezumat": "Escrocii sună în numele departamentului de securitate al băncii, spun că cineva încearcă să fure banii și cer mutarea lor într-un „cont sigur”. Banca nu cere niciodată asta.",
+      "exemple_numere": ["+40 700 000 101"],
+      "exemple_linkuri": [],
+      "sursa": "DNSC (parafrazat, de verificat)",
+      "adresa": "https://dnsc.ro"
+    },
+    {
+      "id": "dnsc_demo_02",
+      "titlu": "Cereri de coduri primite prin SMS, în numele băncii",
+      "tipar": "code_request",
+      "rezumat": "Atacatorii cer codul primit prin SMS, PIN-ul sau datele cardului „pentru confirmare”. Cine dă codul autorizează, de fapt, o plată sau un transfer.",
+      "exemple_numere": ["+40 700 000 102"],
+      "exemple_linkuri": ["https://banca-verificare-cont.xyz"],
+      "sursa": "DNSC (parafrazat, de verificat)",
+      "adresa": "https://dnsc.ro"
+    },
+    {
+      "id": "dnsc_demo_03",
+      "titlu": "Fals suport tehnic care cere instalarea AnyDesk sau TeamViewer",
+      "tipar": "remote_access",
+      "rezumat": "Victima este convinsă să instaleze o aplicație de acces la distanță „pentru securizarea contului”; atacatorul preia apoi controlul telefonului și al aplicației bancare.",
+      "exemple_numere": ["+40 700 000 103"],
+      "exemple_linkuri": [],
+      "sursa": "DNSC (parafrazat, de verificat)",
+      "adresa": "https://dnsc.ro"
+    },
+    {
+      "id": "dnsc_demo_04",
+      "titlu": "„Mamă, am număr nou”: mesaje de la rude false",
+      "tipar": "changed_number",
+      "rezumat": "Un mesaj de la un număr necunoscut pretinde că vine de la copil sau nepot, care „și-a schimbat numărul”, și cere urgent bani pentru o plată.",
+      "exemple_numere": ["+44 7700 900123"],
+      "exemple_linkuri": [],
+      "sursa": "DNSC (parafrazat, de verificat)",
+      "adresa": "https://dnsc.ro"
+    },
+    {
+      "id": "dnsc_demo_05",
+      "titlu": "Metoda „accidentul”: rudă la necaz care cere bani",
+      "tipar": "relative_in_trouble",
+      "rezumat": "Un apel în care cineva se dă drept nepot sau polițist spune că o rudă a făcut un accident și are nevoie urgent de bani pentru avocat sau cauțiune; banii îi ridică un „curier”.",
+      "exemple_numere": ["+40 700 000 104"],
+      "exemple_linkuri": [],
+      "sursa": "DNSC (parafrazat, de verificat)",
+      "adresa": "https://dnsc.ro"
+    },
+    {
+      "id": "dnsc_demo_06",
+      "titlu": "Colete false: taxă mică de livrare plătită printr-un link",
+      "tipar": "courier_fee",
+      "rezumat": "SMS-uri care anunță un colet reținut și cer o taxă mică de livrare sau vamală printr-un link care imită site-ul unui curier; pagina fură datele cardului.",
+      "exemple_numere": [],
+      "exemple_linkuri": ["https://colet-livrare-ro.top/plata"],
+      "sursa": "DNSC (parafrazat, de verificat)",
+      "adresa": "https://dnsc.ro"
+    },
+    {
+      "id": "dnsc_demo_07",
+      "titlu": "Linkuri care imită bănci și instituții",
+      "tipar": "phishing_link",
+      "rezumat": "Mesaje cu linkuri spre site-uri care copiază aspectul unei bănci sau instituții, des pe terminații neobișnuite sau prin linkuri scurtate; scopul este furtul datelor de autentificare.",
+      "exemple_numere": [],
+      "exemple_linkuri": ["https://banca-verificare-cont.xyz", "https://deblocare-cont-ro.click"],
+      "sursa": "DNSC (parafrazat, de verificat)",
+      "adresa": "https://dnsc.ro"
+    },
+    {
+      "id": "dnsc_demo_08",
+      "titlu": "Premii și vouchere false",
+      "tipar": "prize",
+      "rezumat": "Mesaje care anunță câștigarea unui premiu sau a unui voucher la o tombolă la care omul nu a participat; pentru „revendicare” se cer datele cardului sau o taxă.",
+      "exemple_numere": [],
+      "exemple_linkuri": ["https://bit.ly/premiu-vatra-test"],
+      "sursa": "DNSC (parafrazat, de verificat)",
+      "adresa": "https://dnsc.ro"
+    }
+  ]
+}

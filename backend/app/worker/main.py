@@ -1,7 +1,8 @@
 """Procesul de lucru: o buclă la fiecare secundă peste tabelul `outbox`.
 
-Pornire: `python -m app.worker.main`. Deocamdată doar un heartbeat la 60 s;
-WP-A1 adaugă trimiterea PUSH (FCM) și escaladările ESCALATE în `_tick()`.
+Pornire: `python -m app.worker.main`. La fiecare pas ia rândurile scadente, câte unul pe
+tranzacție, cu `FOR UPDATE SKIP LOCKED` (vezi `worker/outbox.py`): PUSH prin FCM, cu
+reîncercări, și ESCALATE către următorul om de sprijin. Heartbeat în log la 60 s.
 """
 
 from __future__ import annotations
@@ -18,6 +19,8 @@ from app.config import ConfigError, settings
 
 TICK_SECONDS = 1.0
 HEARTBEAT_SECONDS = 60.0
+# Cel mult atâtea rânduri pe pas, ca oprirea (SIGTERM) să fie promptă.
+MAX_ROWS_PER_TICK = 50
 EXIT_CONFIG_ERROR = 2
 LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s"
 _QUIET_LOGGERS = ("httpx", "httpcore")
@@ -38,7 +41,12 @@ def _request_stop(signum: int, _frame: FrameType | None) -> None:
 
 
 def _tick() -> None:
-    """Un pas al buclei. WP-A1: rândurile PENDING din outbox, cu FOR UPDATE SKIP LOCKED."""
+    """Un pas al buclei: rândurile PENDING scadente din outbox, câte unul pe tranzacție."""
+    from app.worker.outbox import process_next  # după init_db și verificarea mediului
+
+    for _ in range(MAX_ROWS_PER_TICK):
+        if _stop.is_set() or not process_next():
+            return
 
 
 def run() -> None:

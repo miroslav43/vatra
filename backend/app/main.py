@@ -1,0 +1,99 @@
+"""Aplicația FastAPI: toate routerele sub /v1, `GET /v1/health`.
+
+Pornire: `uvicorn app.main:app`. La pornire verifică variabilele de mediu și creează tabelele.
+Logurile conțin doar identificatori și durate, niciodată text, transcrieri sau domenii.
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+import traceback
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request, Response, status
+from fastapi.responses import JSONResponse
+
+from app.api import (
+    routes_companion,
+    routes_family,
+    routes_help,
+    routes_incidents,
+    routes_me,
+    routes_shield,
+)
+from app.config import settings
+from app.contracts import HealthResponse
+from app.db import init_db
+
+API_PREFIX = "/v1"
+LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s"
+# httpx loghează URL-urile cerute la INFO (ar scăpa domeniile din scut): le ridicăm la WARNING.
+_QUIET_LOGGERS = ("httpx", "httpcore")
+_SERVER_ERROR = "A apărut o eroare pe server. Încearcă din nou peste câteva secunde."
+
+logging.basicConfig(level=logging.INFO, format=LOG_FORMAT)
+for _name in _QUIET_LOGGERS:
+    logging.getLogger(_name).setLevel(logging.WARNING)
+log = logging.getLogger("vatra.api")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    settings.require_api()
+    started = time.monotonic()
+    init_db()
+    log.info(
+        "api.started init_db_ms=%d llm_enabled=%s stt_provider=%s",
+        (time.monotonic() - started) * 1000,
+        settings.llm_enabled,
+        settings.stt_provider,
+    )
+    yield
+    log.info("api.stopped")
+
+
+app = FastAPI(
+    title="Vatra API",
+    version="0.1.0",
+    lifespan=lifespan,
+    docs_url=f"{API_PREFIX}/docs",
+    redoc_url=None,
+    openapi_url=f"{API_PREFIX}/openapi.json",
+)
+
+for _module in (
+    routes_family,
+    routes_help,
+    routes_incidents,
+    routes_me,
+    routes_companion,
+    routes_shield,
+):
+    app.include_router(_module.router, prefix=API_PREFIX)
+
+
+@app.middleware("http")
+async def hide_unhandled_errors(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    """O eroare neprinsă: în log doar ruta, tipul și cadrele, fără mesajul ei (poate conține date)."""
+    try:
+        return await call_next(request)
+    except Exception as exc:  # noqa: BLE001 - granița procesului HTTP
+        log.error(
+            "api.unhandled_error method=%s path=%s type=%s\n%s",
+            request.method,
+            request.url.path,
+            type(exc).__name__,
+            "".join(traceback.format_tb(exc.__traceback__)),
+        )
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, content={"detail": _SERVER_ERROR}
+        )
+
+
+@app.get(f"{API_PREFIX}/health", response_model=HealthResponse, tags=["health"])
+def health() -> HealthResponse:
+    return HealthResponse()

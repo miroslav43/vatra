@@ -276,7 +276,7 @@ data class KidPolicy(
 )
 
 @Serializable
-data class NoticeSeen(val version: Int)
+data class NoticeSeen(val version: Int, @SerialName("text_version") val textVersion: Int)
 
 @Serializable
 data class KidEventIn(

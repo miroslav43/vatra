@@ -274,7 +274,7 @@ class TvViewModel : ViewModel() {
     fun confirmNotice() {
         val read = policy ?: return
         if (KidNotice.isOutdated(read.noticeVersion)) return      // NoticeScreen cere actualizarea
-        act("informarea", { Net.kids().noticeSeen(NoticeSeen(KidNotice.VERSION)) }) {
+        act("informarea", { Net.kids().noticeSeen(NoticeSeen(KidNotice.VERSION, KidNotice.VERSION)) }) {
             store.saveNoticeShown(read.tier)
             policy = policy?.copy(noticeSeen = true)
             checkNotice()

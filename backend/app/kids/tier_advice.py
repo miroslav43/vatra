@@ -64,7 +64,7 @@ def consider(db: Session, settings: KidSettings, zone: ZoneInfo, now: datetime) 
     )
     if recent is not None:
         return
-    advice = _choose(settings.tier, _figures(db, settings, zone, now))
+    advice = fresh(db, settings, zone, now)
     if advice is None:
         return
     to_tier, reason = advice
@@ -85,6 +85,11 @@ def consider(db: Session, settings: KidSettings, zone: ZoneInfo, now: datetime) 
     db.add(row)
     db.flush()
     log.info("kids.tier_advice kid_id=%s advice_id=%s from=%d to=%d", kid_id, row.id, row.from_tier, to_tier)
+
+
+def fresh(db: Session, settings: KidSettings, zone: ZoneInfo, now: datetime) -> tuple[int, str] | None:
+    """Ce s-ar propune acum, din cifrele de azi: o propunere rămasă fără răspuns poate avea două săptămâni."""
+    return _choose(settings.tier, _figures(db, settings, zone, now))
 
 
 def _figures(db: Session, settings: KidSettings, zone: ZoneInfo, now: datetime) -> Figures:

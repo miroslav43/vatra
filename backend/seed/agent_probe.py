@@ -19,19 +19,38 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
-from sqlalchemy import select, update
+from sqlalchemy import delete, update
 
 from app.contracts_kids import TargetKind
 from app.db import Member, session_scope, utcnow
 from app.db_agent import KidAgentAction, KidAgentSettings
-from app.db_kids import KidEvent, KidSettings, KidTierAdvice
-from app.kids import danger, profile_agent, youtube
-from app.kids.agent import compare, context, daily, facts, judge, pick
-from app.kids.agent import settings as agent_settings
-from app.kids.youtube_api import YtData, YtDetails
-from app.llm import AgentOutcome
+from app.db_kids import KidTierAdvice, YoutubeItem
+from app.kids import youtube
+from app.kids.agent import daily, limits
+from app.kids.youtube_api import YtData
 from app.main import app
 from seed import kids_probe
+from seed.agent_cases import forget_help, probe_profile_kept, probe_rules
+from seed.agent_fakes import (
+    BAD,
+    BAD_CHANNEL,
+    BROKEN,
+    CLOSED,
+    CLOSED_CHANNEL,
+    GOOD,
+    HELP,
+    HIDDEN,
+    NO_AGE,
+    PARENT,
+    RACE,
+    SECRET,
+    TWICE,
+    VAGUE,
+    during_judge,
+    fake_known,
+    patches,
+)
+from seed.agent_steps import action_on, actions, ask, run_daily, set_kid, watch
 from seed.kids_probe import (
     CONFLICT,
     FORBIDDEN,
@@ -48,67 +67,6 @@ from seed.kids_probe import (
     second_adult,
     tables_with,
 )
-
-SECRET = f"zq{uuid4().hex[:12]}"       # în profilul părintelui: nu are voie să ajungă la copil
-CHANNEL, BAD_CHANNEL, OTHER_CHANNEL = "UC" + "a" * 22, "UC" + "b" * 22, "UC" + "c" * 22
-GOOD, BAD, VAGUE, BROKEN, HELP, RACE, HIDDEN = (f"{name:_<11}" for name in (
-    "good", "bad", "vague", "broken", "help", "race", "hidden"
-))
-PARENT = {"age": 9, "likes": "dinozauri", "avoid": ["HORROR"], "notes": f"notă {SECRET}", "traits": {"CURIOSITY": 4}}
-
-_during_judge: list[Callable[[], Any]] = []     # ce se întâmplă „cât gândește” modelul
-
-
-def fake_known(_db: Any, targets: Any, _now: Any) -> dict[Any, YtData]:
-    found: dict[Any, YtData] = {}
-    for kind, target in targets:
-        if kind is TargetKind.SITE:
-            continue
-        channel = BAD_CHANNEL if target == HIDDEN else CHANNEL if kind is TargetKind.VIDEO else target
-        title = target.strip("_") if kind is TargetKind.VIDEO else {BAD_CHANNEL: "bad"}.get(target, "good")
-        found[kind, target] = YtData(kind, target, title, channel_id=channel, channel_title="Canal de probă")
-    return found
-
-
-def _judge_out(title: str) -> judge.JudgeOut:
-    yes, no = judge.Answer.YES, judge.Answer.NO
-    out = judge.JudgeOut(
-        known=True, age_fit=yes, contains=[], against_parent=no, cry_for_help=title == "help", reason=f"Motiv {title}."
-    )
-    if title == "bad":
-        return out.model_copy(update={"contains": ["HORROR"]})
-    return out.model_copy(update={"known": False}) if title == "vague" else out
-
-
-def fake_agent(name: str, _system: str, data: str, output: Any, _timeout: float, fallback: Any, **_: Any) -> Any:
-    if name == judge.AGENT_NAME:
-        while _during_judge:
-            _during_judge.pop()()
-        wanted = json.loads(data)["cerut"]
-        title = wanted.get("titlu") or wanted.get("nume")
-        if title == "broken":
-            return AgentOutcome(fallback(), True, None, "probă")
-        return AgentOutcome(_judge_out(title), False, None, None)
-    if name == compare.AGENT_NAME:
-        return AgentOutcome(output(notes=[{"kind": "NEW", "text": f"Ceva nou {SECRET}."}]), False, None, None)
-    if name == pick.AGENT_NAME:
-        offered = [channel["id"] for channel in json.loads(data)["canale"]]
-        return AgentOutcome(output(channels=offered[:1], search="dinozauri"), False, None, None)
-    if name == danger.AGENT_NAME:
-        return AgentOutcome(output(label="SAFE", maybe_family=False), False, None, None)
-    return AgentOutcome(fallback(), True, None, "probă")
-
-
-def ask(device: Caller, target: str, kind: str = "VIDEO") -> dict[str, Any]:
-    return device.ask("POST", "me/kid/requests", {"kind": kind, "target": target})
-
-
-def actions(parent: Caller, kid_id: str) -> list[dict[str, Any]]:
-    return parent.ask("GET", f"kids/{kid_id}/agent/actions")["items"]
-
-
-def action_on(parent: Caller, kid_id: str, target: str) -> dict[str, Any]:
-    return next(item for item in actions(parent, kid_id) if item["item"] and item["item"]["target"] == target)
 
 
 # ------------------------------------------------------------- cazurile
@@ -151,7 +109,11 @@ def probe_answers(parent: Caller, device: Caller, kid_id: str) -> None:
     check("îndoielnic / model căzut → la părinte", states == ["OPEN", "OPEN"], states)
     again = ask(device, BAD)
     check("a doua cerere după refuz → la părinte", again["state"] == "OPEN", again["state"])
+    during: list[Any] = []
+    during_judge.append(lambda: during.append(parent.ask("GET", f"kids/{kid_id}/requests")))
     seen = device.status("POST", "me/kid/requests", {"kind": "VIDEO", "target": HELP})
+    shown = [item["item"]["target"] for item in during[0]]
+    check("cât gândește modelul, părintele nu vede cererea", HELP not in shown, len(shown))
     site = device.status("POST", "me/kid/requests", {"kind": "SITE", "target": "telefonulcopilului.ro"})
     left = [item["item"]["target"] for item in parent.ask("GET", f"kids/{kid_id}/requests")]
     check("cere ajutor → nu ajunge la părinte", seen == site == 422 and HELP not in left, [seen, site])
@@ -164,13 +126,28 @@ def probe_human_wins(parent: Caller, device: Caller, kid_id: str) -> None:
     hidden = ask(device, HIDDEN)
     check("video bun pe un canal oprit de om → la părinte", hidden["state"] == "OPEN", hidden["state"])
     target = f"{'race2':_<11}"
-    _during_judge.append(
+    during_judge.append(
         lambda: parent.ask("POST", f"kids/{kid_id}/approvals", {"kind": "VIDEO", "target": target, "decision": "DENY"})
     )
     seen = ask(device, target)["state"]
     mine = [item for item in parent.ask("GET", f"kids/{kid_id}/approvals") if item["item"]["target"] == target]
     ok = len(mine) == 1 and mine[0]["decision"] == "DENY" and not mine[0]["by_agent"]
     check("părintele hotărăște cât gândește modelul → el câștigă", ok and seen == "DENIED", seen)
+    inner: list[str] = []
+    during_judge.append(lambda: inner.append(ask(device, TWICE)["state"]))
+    outer = ask(device, TWICE)["state"]
+    waiting = [item["item"]["target"] for item in parent.ask("GET", f"kids/{kid_id}/requests")]
+    check("aceeași cerere de două ori deodată → un singur „Da”", [outer, *inner] == ["APPROVED"] * 2 and TWICE not in waiting, outer)
+    seen = [ask(device, NO_AGE)["state"], ask(device, "ceva.blogspot.com", "SITE")["state"]]
+    check("vârsta YouTube necunoscută / site unde scrie oricine → la părinte", seen == ["OPEN", "OPEN"], seen)
+    first = ask(device, CLOSED)["state"]
+    with session_scope() as db:
+        db.merge(YoutubeItem(kind="VIDEO", youtube_id=CLOSED, title="good", channel_id=CLOSED_CHANNEL, fetched_at=utcnow()))
+    parent.ask("POST", f"kids/{kid_id}/approvals", {"kind": "CHANNEL", "target": CLOSED_CHANNEL, "decision": "DENY"})
+    left = [item["target"] for item in device.ask("GET", "me/kid/policy")["videos"]]
+    with session_scope() as db:
+        db.execute(delete(YoutubeItem).where(YoutubeItem.youtube_id == CLOSED))
+    check("canal oprit de om → cad și video-urile permise de agent", first == "APPROVED" and CLOSED not in left, first)
 
 
 def probe_undo(parent: Caller, device: Caller, kid_id: str) -> None:
@@ -194,29 +171,6 @@ def probe_undo(parent: Caller, device: Caller, kid_id: str) -> None:
     check("scos din listă → la fel ca „Întoarce”", state == "UNDONE" and ask(device, mine)["state"] == "OPEN", state)
 
 
-def _run_daily(kid_id: str, days: int = 1) -> int | None:
-    """Verificarea zilnică, peste `days` zile."""
-    with session_scope() as db:
-        return daily.run(db, db.get(Member, kid_id), utcnow() + timedelta(days=days))
-
-
-def _watch(kid_id: str, days: range, minutes: int, **fields: Any) -> None:
-    now = utcnow().replace(hour=12)
-    with session_scope() as db:
-        db.add_all(
-            KidEvent(
-                kid_id=kid_id, event_id=uuid4().hex, kind="WATCH", at=now + timedelta(days=day), seconds=minutes * 60,
-                **fields,
-            )
-            for day in days
-        )
-
-
-def _settings(kid_id: str, **values: Any) -> None:
-    with session_scope() as db:
-        db.execute(update(KidSettings).where(KidSettings.kid_id == kid_id).values(**values))
-
-
 def probe_limits(parent: Caller, kid_id: str) -> None:
     def minutes() -> Any:
         return parent.ask("GET", "kids")["kids"][0]["daily_minutes"]
@@ -226,19 +180,19 @@ def probe_limits(parent: Caller, kid_id: str) -> None:
         parent.ask("POST", f"kids/{kid_id}/agent/actions/{row['id']}/undo", {})
 
     old = utcnow() - timedelta(days=30)
-    _settings(kid_id, daily_minutes=240, updated_at=old)
-    _run_daily(kid_id)
+    set_kid(kid_id, daily_minutes=240, updated_at=old)
+    run_daily(kid_id)
     check("minute peste maxim → maximul părintelui", minutes() == 90, minutes())
-    _settings(kid_id, daily_minutes=60, updated_at=old)
-    _watch(kid_id, range(2, 8), 58)
-    _run_daily(kid_id, 8)
+    set_kid(kid_id, daily_minutes=60, updated_at=old)
+    watch(kid_id, range(2, 8), 58)
+    run_daily(kid_id, 8)
     check("a folosit tot timpul, fără depășiri → +15", minutes() == 75, minutes())
-    _run_daily(kid_id, 9)
+    run_daily(kid_id, 9)
     check("cel mult o schimbare pe săptămână", minutes() == 75, minutes())
     undo_last("MINUTES")
     check("minutele întoarse", minutes() == 60, minutes())
-    _settings(kid_id, updated_at=old)
-    _run_daily(kid_id, 10)
+    set_kid(kid_id, updated_at=old)
+    run_daily(kid_id, 10)
     check("după „Întoarce” minutele rămân ale părintelui", minutes() == 60, minutes())
     for day, to_tier, expected in ((11, 3, 2), (12, 1, 1)):
         with session_scope() as db:
@@ -248,7 +202,8 @@ def probe_limits(parent: Caller, kid_id: str) -> None:
                     reason="În ultimele două săptămâni: probă. Dacă vrei, treapta nouă.", created_at=utcnow(),
                 )
             )
-        _run_daily(kid_id, day)
+        with patch.object(limits.tier_advice, "fresh", lambda *_: (to_tier, "Cifre de azi. Dacă vrei, da.")):
+            run_daily(kid_id, day)
         tier = parent.ask("GET", "kids")["kids"][0]["tier"]
         label = "treapta peste maxim → rămâne propunere" if to_tier == 3 else "treapta sub maxim → se aplică"
         check(label, tier == expected, tier)
@@ -276,12 +231,34 @@ def probe_daily(parent: Caller, kid_id: str) -> None:
         key: replace(value, title="bad") if key[1] == bad_again else value
         for key, value in fake_known(db, targets, now).items()
     }):
-        _watch(kid_id, range(1, 2), 20, channel_id=bad_again)
-        _watch(kid_id, range(1, 2), 20, channel_id=BAD_CHANNEL)
-        _run_daily(kid_id, 2)
+        watch(kid_id, range(1, 2), 20, channel_id=bad_again)
+        watch(kid_id, range(1, 2), 20, channel_id=BAD_CHANNEL)
+        run_daily(kid_id, 2)
     check("canal văzut care contrazice părintele → oprit", channel(bad_again) == ("DENY", True), channel(bad_again))
     check("canalul oprit de om rămâne al lui", channel(BAD_CHANNEL) == ("DENY", False), channel(BAD_CHANNEL))
     check("ce a scos părintele nu se adaugă la loc", channel(first["item"]["target"]) is None, "lipsește")
+
+
+def probe_meanwhile(parent: Caller, kid_id: str) -> None:
+    """Ce se schimbă cât lucrează verificarea zilnică: un canal oprit de om, apoi istoricul șters."""
+    def run_with(video: str, channel: str, day: int, meanwhile: Callable[[], Any]) -> bool:
+        found = youtube._item((TargetKind.VIDEO, video), YtData(TargetKind.VIDEO, video, "good", channel))
+        known = {(TargetKind.VIDEO, video): YtData(TargetKind.VIDEO, video, "good", channel_id=channel)}
+        during_judge.append(meanwhile)
+        with patch.object(youtube, "search", lambda *_: [found]), patch.object(
+            youtube, "known", lambda db, targets, now: fake_known(db, targets, now) | {k: known[k] for k in targets if k in known}
+        ):
+            run_daily(kid_id, day)
+        rows = [item["item"]["target"] for item in parent.ask("GET", f"kids/{kid_id}/approvals")]
+        return not during_judge and video not in rows
+
+    late, deny = "UC" + "f" * 22, {"kind": "CHANNEL", "decision": "DENY"}
+    with session_scope() as db:
+        db.execute(update(KidAgentAction).where(KidAgentAction.kid_id == kid_id).values(created_at=utcnow() - timedelta(days=9)))
+    ok = run_with(f"{'late':_<11}", late, 3, lambda: parent.ask("POST", f"kids/{kid_id}/approvals", {**deny, "target": late}))
+    check("canal oprit de om cât gândește modelul → video-ul nu se adaugă", ok, "lipsește")
+    ok = run_with(f"{'wiped':_<11}", "UC" + "g" * 22, 4, lambda: parent.ask("DELETE", f"kids/{kid_id}/history"))
+    check("istoric șters cât gândește modelul → nimic scris", ok, "lipsește")
 
 
 def probe_digest(parent: Caller, kid_id: str) -> None:
@@ -301,11 +278,12 @@ def probe_digest(parent: Caller, kid_id: str) -> None:
 
 
 def probe_secrecy(parent: Caller, device: Caller, kid_id: str) -> None:
-    _settings(kid_id, tier=3)
-    _watch(kid_id, range(-9, 0), 30, topic="SCIENCE")
+    set_kid(kid_id, tier=3)
+    watch(kid_id, range(-9, 0), 30, topic="SCIENCE")
     built = parent.ask("POST", f"kids/{kid_id}/profile")
     both = parent.ask("GET", f"kids/{kid_id}/profiles")
     check("cele două profiluri, cu „Unde diferă”", bool(both["parent"] and both["ai"] and both["compare"]), built["source"])
+    probe_profile_kept(kid_id)
     child = json.dumps([device.ask("GET", path) for path in ("me/kid/profile", "me/kid/policy")], ensure_ascii=False)
     check("copilul nu vede ce a scris părintele", SECRET not in child and "Motiv" not in child, "nimic")
     parent.ask("DELETE", f"kids/{kid_id}/history")
@@ -326,47 +304,40 @@ def run(http: TestClient, families: list[str], kids: list[str]) -> None:
     kid_id = new_kid(parent)
     kids.append(kid_id)
     device = probe_pairing(http, parent, kid_id)
-    device.ask("POST", "me/kid/notice", {"version": device.ask("GET", "me/kid/policy")["notice_version"]})
+    version = device.ask("GET", "me/kid/policy")["notice_version"]
+    seen = device.status("POST", "me/kid/notice", {"version": version})
+    check("un client vechi confirmă un text pe care nu îl are", seen == CONFLICT, seen)
+    device.ask("POST", "me/kid/notice", {"version": version, "text_version": version})
     probe_start(parent, other, stranger, device, kid_id)
     probe_answers(parent, device, kid_id)
     probe_human_wins(parent, device, kid_id)
     probe_undo(parent, device, kid_id)
+    probe_rules(parent, device, kid_id)
     probe_limits(parent, kid_id)
     probe_daily(parent, kid_id)
     probe_digest(parent, kid_id)
     probe_secrecy(parent, device, kid_id)
+    set_kid(kid_id, tier=2)
+    watch(kid_id, range(2, 3), 5)
+    probe_meanwhile(parent, kid_id)
     probe_delete(parent, kid_id)
 
 
 def main() -> int:
     families: list[str] = []
     kids: list[str] = []
-    on = replace(agent_settings.kids_settings, agent=True, title_analysis=True)
-    patches = [patch.object(module, "kids_settings", on) for module in (agent_settings, context, facts, daily)]
-    patches += [patch.object(module, "run_agent_sync", fake_agent) for module in (judge, compare, pick, danger, profile_agent)]
-    patches += [
-        patch.object(agent_settings, "app_settings", replace(agent_settings.app_settings, llm_enabled=True)),
-        patch.object(youtube, "known", fake_known),
-        patch.object(youtube, "details", lambda _kind, _id: YtDetails("Descriere de probă")),
-        patch.object(youtube, "channel_videos", lambda _db, target, _now: [
-            youtube._item((TargetKind.VIDEO, "upload_____"), YtData(TargetKind.VIDEO, "upload_____", "good", target))
-        ]),
-        patch.object(youtube, "search", lambda _db, _query, _now: [
-            youtube._item(
-                (TargetKind.VIDEO, f"{'found':_<11}"), YtData(TargetKind.VIDEO, f"{'found':_<11}", "good", OTHER_CHANNEL)
-            )
-        ]),
-    ]
-    for item in patches:
+    for item in patches():
         item.start()
     address = f"2001:db8:{uuid4().hex[:4]}::1"
     try:
         with TestClient(app, base_url="http://127.0.0.1:8000/v1/", headers={"X-Real-IP": address}) as http:
             try:
+                forget_help()
                 run(http, families, kids)
             except Stopped as exc:
                 check("sonda s-a oprit", False, exc)
             finally:
+                forget_help()
                 clean_up(families, kids)
     finally:
         patch.stopall()

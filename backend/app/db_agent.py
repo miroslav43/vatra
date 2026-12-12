@@ -8,14 +8,14 @@ AI-ul nu se mai atinge de ținta aceea. Cine scrie aici: doar `kids/agent/ledger
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import Boolean, ForeignKey, Index, Integer, String
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.db import ENUM_LENGTH, ID_LENGTH, Base, _member_fk, utcnow
+from app.db import ENUM_LENGTH, ID_LENGTH, TOKEN_HASH_LENGTH, Base, _member_fk, utcnow
 
 # Nu din db_kids: modulele de tabele se importă unul pe altul doar prin app/db.py, altfel ordinea importului contează.
 TARGET_LENGTH = 253
@@ -37,6 +37,8 @@ class KidAgentSettings(Base):
     min_minutes: Mapped[int | None] = mapped_column(Integer)      # ambele goale = AI-ul nu schimbă minutele
     max_minutes: Mapped[int | None] = mapped_column(Integer)
     max_tier: Mapped[int] = mapped_column(Integer, default=1)     # până unde poate urca singur
+    limits_at: Mapped[datetime | None]                            # când s-au schimbat minutele minime sau maxime
+    minutes_at: Mapped[datetime | None]                           # când a ales un tutore limita zilnică
     last_run_at: Mapped[datetime | None]                          # verificarea zilnică
     last_digest_at: Mapped[datetime | None]                       # cel mult o notificare pe zi
     updated_by: Mapped[str | None] = _by()
@@ -64,6 +66,18 @@ class KidProfileCompare(Base):
     profile_at: Mapped[datetime]                                  # `kid_profiles.created_at` comparat
     parent_at: Mapped[datetime]                                   # `kid_parent_profiles.updated_at` comparat
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class HelpTarget(Base):
+    """Un video sau un site în care modelul a recunoscut un copil care cere ajutor: nu intră în niciun istoric.
+
+    Doar amprenta țintei și ziua, fără copil și fără titlu: din rând nu se poate afla cine a cerut.
+    """
+
+    __tablename__ = "help_targets"
+
+    target_hash: Mapped[str] = mapped_column(String(TOKEN_HASH_LENGTH), primary_key=True)
+    created_on: Mapped[date]
 
 
 class KidAgentAction(Base):

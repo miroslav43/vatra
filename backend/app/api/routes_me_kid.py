@@ -76,7 +76,7 @@ def get_policy(access: KidAccess = Depends(kid_access), db: Session = Depends(ge
 def post_notice(
     body: NoticeSeen, access: KidAccess = Depends(kid_access), db: Session = Depends(get_db)
 ) -> OkResponse:
-    _run(db, lambda: policy.accept_notice(db, access, body.version, utcnow()))
+    _run(db, lambda: policy.accept_notice(db, access, body.text_version, utcnow()))
     return OkResponse()
 
 

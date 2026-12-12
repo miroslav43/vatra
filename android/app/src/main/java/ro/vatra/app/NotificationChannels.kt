@@ -36,7 +36,7 @@ object NotificationChannels {
                 setShowBadge(false)
             },
             NotificationChannel(KIDS, "Copiii mei", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Când copilul îți cere voie sau o protecție a fost scoasă."
+                description = "Când copilul îți cere voie, când Vatra a hotărât ceva în locul tău sau o protecție a fost scoasă."
                 setSound(null, null)
             },
         )

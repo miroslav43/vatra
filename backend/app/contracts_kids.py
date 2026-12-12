@@ -352,9 +352,14 @@ class KidPolicy(Model):
 
 
 class NoticeSeen(Model):
-    """`POST /me/kid/notice`: copilul a apăsat „Am înțeles”."""
+    """`POST /me/kid/notice`: copilul a apăsat „Am înțeles”.
+
+    `version` venea din regulile serverului, deci un client vechi o confirma și pe cea al cărei text nu îl avea.
+    `text_version` e cea scrisă lângă textul arătat; lipsă = un client dinainte de versiunea 2.
+    """
 
     version: int = Field(ge=1)
+    text_version: int = Field(default=1, ge=1)
 
 
 class KidEventIn(Model):

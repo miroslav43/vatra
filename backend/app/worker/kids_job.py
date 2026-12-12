@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.contracts_kids import HISTORY_DAYS, KidRequestState, TargetKind
 from app.db import Outbox, OutboxKind, OutboxStatus, session_scope, utcnow
-from app.db_agent import KidAgentAction, KidProfileCompare
+from app.db_agent import HelpTarget, KidAgentAction, KidProfileCompare
 from app.db_kids import KidAlert, KidApproval, KidEvent, KidProfile, KidRequest, KidTierAdvice, PairCode, YoutubeItem
 
 log = logging.getLogger("vatra.worker.kids")
@@ -28,6 +28,7 @@ INTERVAL_S = 24 * 3600.0
 # Cu o zi înainte de cele 30 permise: până la următoarea rulare nimic nu le depășește.
 YOUTUBE_MAX_AGE = timedelta(days=29)
 PUSH_MAX_AGE = timedelta(days=3)
+HELP_TARGET_AGE = timedelta(days=365)   # doar o amprentă, fără copil: cât mai poate fi cerută din nou
 PAIR_CODE_GRACE = timedelta(hours=1)   # dispozitivul mai primește 410, nu 404, imediat după expirare
 _YOUTUBE_KINDS = (TargetKind.VIDEO.value, TargetKind.CHANNEL.value)
 
@@ -60,7 +61,8 @@ def _drop_old_traces(db: Session, limit: datetime, now: datetime) -> int:
     rows = (
         (KidAlert, KidAlert.created_at < limit),
         (KidProfile, KidProfile.created_at < limit),
-        (KidProfileCompare, KidProfileCompare.created_at < limit),
+        (KidProfileCompare, KidProfileCompare.profile_at < limit),     # cât profilul din care e făcută
+        (HelpTarget, HelpTarget.created_on < (now - HELP_TARGET_AGE).date()),
         (KidTierAdvice, KidTierAdvice.created_at < limit),
         (KidRequest, KidRequest.answered_at < limit),
         (

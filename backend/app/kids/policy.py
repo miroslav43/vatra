@@ -103,9 +103,9 @@ def build(db: Session, access: KidAccess, device: KidDevice, now: datetime) -> K
     )
 
 
-def accept_notice(db: Session, access: KidAccess, version: int, now: datetime) -> None:
+def accept_notice(db: Session, access: KidAccess, text_version: int, now: datetime) -> None:
     """„Am înțeles”: de aici încolo serverul primește evenimente. O versiune veche a textului: 409."""
-    if version < NOTICE_VERSION:
+    if text_version < NOTICE_VERSION:
         raise errors.conflict(_OLD_NOTICE)
     if access.notice_seen:
         return

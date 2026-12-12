@@ -16,11 +16,11 @@ from sqlalchemy.orm import Session
 
 from app.contracts_kids import ApprovalCreate, ApprovalOut, Decision, KidRequestState, KidTopic, TargetKind
 from app.db import new_id
-from app.db_kids import KidApproval, KidRequest
+from app.db_kids import KidApproval, KidRequest, KidSettings
 from app.family import errors
 from app.kids import youtube
 from app.kids.access import KidAccess
-from app.kids.agent import ledger
+from app.kids.agent import channels, ledger
 
 log = logging.getLogger(__name__)
 
@@ -76,6 +76,8 @@ def save(
     now: datetime,
 ) -> KidApproval:
     """Upsert pe (copil, fel, țintă), pentru o țintă deja normalizată. O decizie a agentului se înlocuiește."""
+    # Pe rând cu agentul (act.decide): altfel ar putea permite un video de pe canalul oprit chiar acum.
+    db.execute(select(KidSettings.kid_id).where(KidSettings.kid_id == access.kid.id).with_for_update())
     changes = {
         "decision": decision.value,
         "topic": topic.value if topic else None,
@@ -90,6 +92,8 @@ def save(
         execution_options={"populate_existing": True},
     ).one()
     ledger.human_decided(db, access.kid.id, kind, target, access.caller.id, now)
+    if kind is TargetKind.CHANNEL and decision is Decision.DENY:
+        channels.close_videos(db, access.kid.id, target, now, access.caller.id)
     log.info(
         "kids.approval_saved approval_id=%s kid_id=%s by=%s", row.id, access.kid.id, access.caller.id
     )

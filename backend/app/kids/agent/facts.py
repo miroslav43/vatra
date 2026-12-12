@@ -17,7 +17,8 @@ from sqlalchemy.orm import Session
 from app.config_kids import kids_settings
 from app.contracts import ShieldAction
 from app.contracts_kids import TargetKind
-from app.kids import danger, youtube
+from app.kids import danger, help_targets, youtube
+from app.kids import youtube_api as api
 from app.kids.youtube import YoutubeError
 from app.shield.classify import classify
 from app.shield.fetch import PageSnapshot, fetch_page
@@ -30,21 +31,38 @@ _MAX_TAGS = 12
 _MAX_UPLOADS = 15
 
 
+# Aici oricine își face pagini sau fișiere, pe subdomenii ori pe adrese proprii: prima pagină nu spune nimic despre ele,
+# iar un site permis le deschide pe toate. „Da” îl spune doar un părinte.
+_OPEN_HOSTS = frozenset({
+    "blogspot.com", "wordpress.com", "github.io", "gitlab.io", "netlify.app", "vercel.app", "pages.dev", "web.app",
+    "firebaseapp.com", "herokuapp.com", "glitch.me", "repl.co", "replit.app", "wixsite.com", "weebly.com", "webnode.ro",
+    "webnode.com", "jimdofree.com", "carrd.co", "tumblr.com", "neocities.org", "itch.io", "fandom.com", "substack.com",
+    "medium.com", "google.com", "google.ro", "bing.com", "yahoo.com", "duckduckgo.com", "archive.org", "t.me",
+    "dropbox.com", "mega.nz", "mediafire.com", "imgur.com", "reddit.com", "discord.com", "vk.com",
+})
+
+
 @dataclass(frozen=True)
 class TargetFacts:
-    """`data` pentru model. `stop` = oprit fără AI; `cry_for_help` = nu are voie să ajungă la un tutore."""
+    """`data` pentru model. `stop` = oprit fără AI; `cry_for_help` = nu are voie să ajungă la un tutore.
+
+    `ask_only`: modelul o citește (poate e un strigăt de ajutor sau ceva de oprit), dar un „da” rămâne al părintelui.
+    """
 
     data: dict[str, Any] | None = None
     channel_id: str | None = None
     stop: str | None = None
     cry_for_help: bool = False
+    ask_only: bool = False
 
 
 NOTHING = TargetFacts()
 
 
 def asks_for_help(db: Session, kind: TargetKind, target: str, now: datetime) -> bool:
-    """Doar regulile, fără model: ținta spune că un copil caută ajutor, deci cererea nu pleacă la un tutore."""
+    """Fără model: ținta spune că un copil caută ajutor (sau modelul a spus-o deja), deci cererea nu pleacă la un tutore."""
+    if help_targets.known(db, [(kind, target)]):
+        return True
     if kind is TargetKind.SITE:
         return danger.is_help_site(target)
     return danger.hides_title(youtube.items_out(db, [(kind, target)], now)[kind, target].title)
@@ -81,7 +99,8 @@ def _video(db: Session, video_id: str, now: datetime) -> TargetFacts:
     }
     if more is not None:
         data |= {"descriere": more.description[:_DESCRIPTION_MAX], "etichete": list(more.tags[:_MAX_TAGS])}
-    return TargetFacts(data=data, channel_id=found.channel_id)
+    # Fără detalii, limita de vârstă se vede doar din cache: `embeddable` e fals și la un video de la 18 ani.
+    return TargetFacts(data=data, channel_id=found.channel_id, ask_only=more is None and found.embeddable is not True)
 
 
 def _channel(db: Session, channel_id: str, now: datetime, watched: list[str]) -> TargetFacts:
@@ -92,8 +111,7 @@ def _channel(db: Session, channel_id: str, now: datetime, watched: list[str]) ->
     if found is None or not found.title:
         return NOTHING
     try:
-        uploads = [item.title for item in youtube.channel_videos(db, channel_id, now)[:_MAX_UPLOADS]]
-        db.commit()
+        uploads, adult = _uploads(channel_id)
     except YoutubeError:
         return NOTHING
     if not uploads:
@@ -104,7 +122,18 @@ def _channel(db: Session, channel_id: str, now: datetime, watched: list[str]) ->
         data["vazute_de_copil"] = watched
     if more is not None:
         data["descriere"] = more.description[:_DESCRIPTION_MAX]
-    return TargetFacts(data=data, channel_id=channel_id)
+    return TargetFacts(data=data, channel_id=channel_id, ask_only=adult)
+
+
+def _uploads(channel_id: str) -> tuple[list[str], bool]:
+    """Ultimele titluri, și ale celor care nu pot porni în aplicație, și dacă vreunul e doar de la 18 ani."""
+    if not api.has_key():
+        _, videos = api.feed(channel_id)
+        return [video.title for video in videos][:_MAX_UPLOADS], False
+    ids = api.api_uploads(channel_id)[:_MAX_UPLOADS]
+    found = api.api_videos(ids)
+    videos = [found[video_id] for video_id in ids if video_id in found]
+    return [video.title for video in videos], any(video.age_limited for video in videos)
 
 
 def _site(domain: str) -> TargetFacts:
@@ -116,8 +145,9 @@ def _site(domain: str) -> TargetFacts:
         return NOTHING
     if action is ShieldAction.BLOCK:
         return TargetFacts(stop="E un site pentru adulți sau cu jocuri pe bani.")
-    if action is not ShieldAction.ALLOW or page is None or not (page.title or page.description or page.text):
+    if page is None or not (page.title or page.description or page.text):
         return NOTHING
+    open_host = any(domain == host or domain.endswith(f".{host}") for host in _OPEN_HOSTS)
     return TargetFacts(
         data={
             "fel": "site",
@@ -125,11 +155,12 @@ def _site(domain: str) -> TargetFacts:
             "titlu": page.title,
             "descriere": page.description[:_DESCRIPTION_MAX],
             "text": page.text[:_PAGE_TEXT_MAX],
-        }
+        },
+        ask_only=open_host or action is not ShieldAction.ALLOW,
     )
 
 
 async def _read_site(domain: str) -> tuple[ShieldAction, PageSnapshot | None]:
     verdict = await classify(domain)
-    page = await fetch_page(domain) if verdict.action is ShieldAction.ALLOW else None
+    page = await fetch_page(domain) if verdict.action is not ShieldAction.BLOCK else None
     return verdict.action, page

@@ -85,8 +85,9 @@ def undo(db: Session, access: KidAccess, action_id: str, now: datetime) -> None:
 
 
 def _undo_target(db: Session, access: KidAccess, row: KidAgentAction, now: datetime) -> None:
-    """Întâi decizia, apoi jurnalul: aceeași ordine de blocare ca la orice decizie."""
+    """Setările, decizia, apoi jurnalul: aceeași ordine de blocare ca la orice decizie."""
     kid_id, (kind, target) = access.kid.id, _target(row)
+    db.execute(select(KidSettings.kid_id).where(KidSettings.kid_id == kid_id).with_for_update())
     approval = db.scalar(
         select(KidApproval)
         .where(KidApproval.kid_id == kid_id, KidApproval.kind == kind.value, KidApproval.target == target)

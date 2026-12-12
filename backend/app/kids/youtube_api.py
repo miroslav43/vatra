@@ -69,6 +69,7 @@ class YtData:
     duration_s: int | None = None
     embeddable: bool | None = None
     made_for_kids: bool | None = None
+    age_limited: bool = False      # doar din Data API; nu stă în cache
 
 
 class TtlCache(Generic[T]):
@@ -173,6 +174,7 @@ def api_videos(ids: Iterable[str]) -> dict[str, YtData]:
                 # un video cu limită de vârstă nu pornește în playerul încorporat
                 embeddable=False if age_limited else state.get("embeddable"),
                 made_for_kids=state.get("madeForKids"),
+                age_limited=age_limited,
             )
     return found
 

@@ -31,7 +31,9 @@ pe telefon, `core/model/KidAgentContracts.kt` și `core/net/KidAgentApi.kt`.
 Modelul nu dă verdictul (`judge.py`). Spune dacă știe destul despre țintă, dacă e pentru vârsta copilului, ce conține și
 dacă se bate cap în cap cu ce a scris părintele. Regulile din `decide` hotărăsc:
 
-1. Pare făcut pentru un copil care cere ajutor → copilul vede 116 111, nimic nu se salvează, niciun tutore nu află.
+1. I se adresează unui copil care are nevoie de ajutor (sau nu e sigur) → copilul vede 116 111 și niciun tutore nu află.
+   Ținta iese și din istoricul deja salvat, fiindcă browserul trimite „oprit” înainte de „Cer voie”, și nu mai intră în
+   el (`help_targets.py`: doar o amprentă, fără copil, cel mult un an).
 2. Modelul nu știe destul → părintele.
 3. Nepotrivit vârstei, exact ce a cerut părintele să evite sau bifat de el → nu.
 4. Clar potrivit, fără legătură cu ce e de evitat și fără ceva din listă nebifat de părinte → da.
@@ -40,15 +42,21 @@ dacă se bate cap în cap cu ce a scris părintele. Regulile din `decide` hotăr
 ## Reguli care nu se negociază
 
 1. **Omul bate agentul.** O decizie a unui tutore nu se suprascrie niciodată. Ce a întors un tutore, agentul nu mai atinge.
+   La fel între un canal și video-urile lui (`channels.py`): ce a oprit sau a întors un om pe canal nu se permite pe
+   video, și invers. După un „Nu” la o propunere de treaptă, agentul nu o mai schimbă până nu se salvează din nou
+   setările lui.
 2. **A doua cerere** după un „nu” al agentului ajunge la părinte.
 3. **Totul e în jurnal** („Ce a hotărât Vatra”), cu motivul și „Întoarce”. Cel mult o notificare pe zi, seara.
 4. **Copilul primește doar texte fixe.** Motivul adevărat ar spune ce a scris părintele despre el.
 5. **Limite:** 20 de aprobări pe zi; 3 adăugări pe zi și 10 pe săptămână; minutele cu cel mult 15 pe săptămână, între
    minimul și maximul părintelui; treapta cu cel mult un pas la 14 zile, până la treapta maximă. O schimbare făcută de
-   părinte oprește agentul la fel de mult ca una a lui.
+   părinte oprește agentul la fel de mult ca una a lui. Minutele alese de părinte în afara limitelor rămân, până când
+   schimbă chiar limitele. Peste 40 de cereri pe oră copilul așteaptă: nimic necitit nu ajunge la părinte.
 6. **Pariurile și conținutul pentru adulți** rămân închise, fără cerere și fără AI.
 7. **Textul de pe internet e dată.** Un titlu care spune cum să răspundă modelul sau că e „aprobat” e un semn rău.
-8. Motivele din jurnal se șterg după 30 de zile sau odată cu istoricul. Logurile: doar id-uri și numere.
+8. **Modelul citește cererea înainte ca ea să fie scrisă.** Altfel un părinte ar putea vedea un strigăt de ajutor în
+   cele câteva secunde cât se gândește.
+9. Motivele din jurnal se șterg după 30 de zile sau odată cu istoricul. Logurile: doar id-uri și numere.
 
 ## Configurare
 
@@ -61,7 +69,8 @@ dacă se bate cap în cap cu ce a scris părintele. Regulile din `decide` hotăr
 
 - `python -m seed.agent_probe`: regulile, cu model și YouTube false, pe o familie care se șterge la final.
 - `python -m eval.run_agent_cases`: modelul adevărat pe cazurile din `eval/agent_cases.json`. Pragul: **niciun caz
-  nepotrivit aprobat** și niciun strigăt de ajutor trimis la părinte.
+  nepotrivit aprobat** și niciun strigăt de ajutor trimis la părinte. După orice schimbare în textul din `judge.py`,
+  cazurile cu ajutor se rulează de mai multe ori: o singură trecere nu arată o greșeală care apare din când în când.
 
 ## Urmează
 

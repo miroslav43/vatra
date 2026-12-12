@@ -55,12 +55,13 @@ def run(db: Session, kid: Member, now: datetime) -> int | None:
     if agent.last_run_at is not None and agent.last_run_at >= day_start(now, family_zone(db, kid)):
         return None
     since = agent.last_run_at or now - timedelta(days=1)
+    last_event = db.scalar(select(func.max(KidEvent.seq)).where(KidEvent.kid_id == kid.id))
     agent.last_run_at = now        # înainte de lucru: o eroare nu repetă apelurile toată ziua
     db.commit()
     made = _limits(db, access, agent, now)
     if kids_settings.title_analysis:
-        made += _block(db, access, since, now)
-        made += _add(db, access, now)
+        made += _block(db, access, since, last_event, now)
+        made += _add(db, access, last_event, now)
     log.info("kids.agent_daily kid_id=%s made=%d", kid.id, made)
     return made
 
@@ -89,7 +90,7 @@ def _limits(db: Session, access: KidAccess, agent: KidAgentSettings, now: dateti
     return made
 
 
-def _block(db: Session, access: KidAccess, since: datetime, now: datetime) -> int:
+def _block(db: Session, access: KidAccess, since: datetime, last_event: int | None, now: datetime) -> int:
     """Canalele la care s-a uitat de la ultima verificare. Doar un „nu” clar le oprește; restul rămân cum sunt."""
     kid_id = access.kid.id
     seconds = func.sum(KidEvent.seconds)
@@ -112,12 +113,12 @@ def _block(db: Session, access: KidAccess, since: datetime, now: datetime) -> in
             continue
         titles = _watched_titles(db, kid_id, channel_id, since)
         made += _judged(
-            db, access, TargetKind.CHANNEL, channel_id, Verdict.DENY, AgentActionKind.DENY, now, watched=titles
+            db, access, TargetKind.CHANNEL, channel_id, Verdict.DENY, AgentActionKind.DENY, last_event, now, watched=titles
         )
     return made
 
 
-def _add(db: Session, access: KidAccess, now: datetime) -> int:
+def _add(db: Session, access: KidAccess, last_event: int | None, now: datetime) -> int:
     """La treapta 3 totul e deja deschis, deci nu avem ce adăuga."""
     kid_id, tier = access.kid.id, access.settings.tier
     active = db.scalar(
@@ -139,7 +140,7 @@ def _add(db: Session, access: KidAccess, now: datetime) -> int:
     for kind, target in candidates:
         if made >= room:
             break
-        made += _judged(db, access, kind, target, Verdict.ALLOW, AgentActionKind.ADD, now)
+        made += _judged(db, access, kind, target, Verdict.ALLOW, AgentActionKind.ADD, last_event, now)
     return made
 
 
@@ -172,6 +173,7 @@ def _judged(
     target: str,
     wanted: Verdict,
     action: AgentActionKind,
+    last_event: int | None,
     now: datetime,
     watched: list[str] | None = None,
 ) -> bool:
@@ -186,7 +188,10 @@ def _judged(
     if not still_open(db, access) or settings.working(db, access.kid.id) is None:
         db.rollback()
         return False
-    done = act.decide(db, access.kid.id, kind, target, Decision(wanted.value), action, result.reason, now)
+    if last_event is not None and db.scalar(select(KidEvent.seq).where(KidEvent.seq == last_event)) is None:
+        db.rollback()      # „Șterge istoricul” între timp: motivul nu readuce ce s-a șters
+        return False
+    done = act.decide(db, access.kid.id, kind, target, result, action, now)
     db.commit()
     return done
 

@@ -2,8 +2,9 @@
 
 Minutele: cel mult 15 pe săptămână. Treapta: cel mult un pas la 14 zile, după aceleași semne ca propunerea de treaptă
 (`tier_advice.py`). `kid_settings.updated_at` se schimbă la orice modificare, de om sau de agent, deci o schimbare
-făcută de părinte oprește agentul la fel de mult ca una a lui. După „Întoarce” nu mai schimbă nimic până când părintele
-salvează din nou limitele. Funcțiile nu fac commit.
+făcută de părinte oprește agentul la fel de mult ca una a lui. După „Întoarce”, minutele nu se mai schimbă până când
+părintele alege alte minute minime sau maxime, iar treapta până când salvează din nou setările agentului. Funcțiile nu
+fac commit.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from sqlalchemy.orm import Session
 from app.contracts_agent import MIN_MINUTES_STEP, AgentActionKind
 from app.db_agent import KidAgentAction, KidAgentSettings
 from app.db_kids import KidSettings, KidTierAdvice
-from app.kids import advice_store
+from app.kids import advice_store, tier_advice
 from app.kids.access import KidAccess, family_zone
 from app.kids.agent import ledger
 from app.kids.profile_facts import count_ro, daily_minutes, late_minutes, minutes_ro
@@ -34,14 +35,14 @@ _LATE_OK, _LATE_MUCH = 15, 60     # minute după ora 22:00, într-o săptămân�
 
 def adjust_minutes(db: Session, access: KidAccess, agent: KidAgentSettings, now: datetime) -> bool:
     low, high = agent.min_minutes, agent.max_minutes
-    if low is None or high is None or _undone(db, access.kid.id, AgentActionKind.MINUTES, agent):
+    if low is None or high is None or _undone(db, access.kid.id, AgentActionKind.MINUTES, agent.limits_at):
         return False
     settings = _locked(db, access.kid.id)
     if settings is None:
         return False
     current = settings.daily_minutes
     if current is None or not low <= current <= high:
-        if settings.updated_at > agent.updated_at:
+        if agent.minutes_at is not None and agent.limits_at is not None and agent.minutes_at > agent.limits_at:
             return False      # părintele a ales valoarea asta după ce a pus limitele: rămâne a lui
         target = high if current is None or current > high else low
         return _set_minutes(db, settings, target, "Am adus minutele între limitele puse de tine.", now)
@@ -79,12 +80,15 @@ def apply_tier_advice(db: Session, access: KidAccess, agent: KidAgentSettings, n
     )
     if advice is None or advice.from_tier != settings.tier or advice.to_tier > max(agent.max_tier, settings.tier):
         return False
-    if _undone(db, kid_id, AgentActionKind.TIER, agent):
+    if _undone(db, kid_id, AgentActionKind.TIER, agent.updated_at):
         return False
+    now_fits = tier_advice.fresh(db, settings, family_zone(db, access.kid), now)
+    if now_fits is None or now_fits[0] != advice.to_tier:
+        return False      # cifrele s-au schimbat de la propunere
     old = settings.tier
     settings.tier, settings.updated_at = advice.to_tier, now
     advice.state, advice.answered_at = advice_store.ACCEPTED, now
-    facts = advice.reason.split(" Dacă vrei", 1)[0].split(" Poate ajută", 1)[0]   # doar cifrele, nu și întrebarea
+    facts = now_fits[1].split(" Dacă vrei", 1)[0].split(" Poate ajută", 1)[0]   # doar cifrele, nu și întrebarea
     ledger.record(
         db, kid_id, AgentActionKind.TIER, facts, now, old={"value": old}, new={"value": advice.to_tier}
     )
@@ -113,8 +117,8 @@ def _locked(db: Session, kid_id: str) -> KidSettings | None:
     )
 
 
-def _undone(db: Session, kid_id: str, kind: AgentActionKind, agent: KidAgentSettings) -> bool:
-    """Părintele a întors ultima schimbare și n-a mai salvat limitele de atunci."""
+def _undone(db: Session, kid_id: str, kind: AgentActionKind, limits_saved: datetime | None) -> bool:
+    """Părintele a întors ultima schimbare (sau a spus „Nu” treptei) și n-a mai salvat limitele de atunci."""
     closed = db.scalar(
         select(KidAgentAction.closed_at)
         .where(
@@ -125,4 +129,4 @@ def _undone(db: Session, kid_id: str, kind: AgentActionKind, agent: KidAgentSett
         .order_by(KidAgentAction.closed_at.desc())
         .limit(1)
     )
-    return closed is not None and closed > agent.updated_at
+    return closed is not None and (limits_saved is None or closed > limits_saved)

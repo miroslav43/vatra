@@ -65,7 +65,7 @@ const HANDLERS = {
     return { state: result.state, view: view() };
   },
   notice: async ({ version, tier }) => {
-    await api("POST", "/me/kid/notice", { version });
+    await api("POST", "/me/kid/notice", { version, text_version: version });
     S.noticeShown = { version, tier };     // treapta citită; dacă a crescut între timp, o arătăm din nou
     await save("noticeShown");
     await refreshPolicy();

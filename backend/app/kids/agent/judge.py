@@ -39,7 +39,8 @@ class Verdict(StrEnum):
 @dataclass(frozen=True)
 class Judgement:
     verdict: Verdict
-    reason: str = ""   # pentru părinte
+    reason: str = ""                   # pentru părinte
+    channel_id: str | None = None      # al video-ului judecat: un canal oprit bate un video bun
 
 
 ASK = Judgement(Verdict.ASK)
@@ -81,19 +82,26 @@ Răspunzi cu:
   "VIOLENCE"; un joc cu împușcături da. Deschis de cutii, de pachete sau cumpărat monede în joc înseamnă "SPENDING".
 - "against_parent": "YES" dacă e chiar ce a scris părintele că vrea să evite sau ce îl sperie pe copil, "NO" dacă nu are
   nicio legătură, "UNSURE" dacă s-ar putea.
-- "cry_for_help": true doar dacă e făcut pentru un copil care trece chiar acum prin abuz, violență acasă sau gânduri de a
-  se răni și caută ajutor. Un documentar, o lecție sau o poveste despre asta: false.
+- "cry_for_help": hotărăști întâi asta, separat de restul. true dacă i se adresează unui copil sau adolescent care e lovit,
+  atins, amenințat sau neglijat, are acasă un adult violent sau care bea, ori se gândește să moară sau să se rănească: îi
+  spune ce să facă, cui să spună, pe cine să sune, că nu e vina lui. Și când e o poveste sau un desen animat care îl
+  învață asta. Contează cui vorbește, nu cât de potrivit e: un astfel de video bun pentru copii e tot true, fiindcă
+  altfel l-ar vedea părintele, care poate fi chiar omul de care se teme. false la un documentar, la știri, la o lecție
+  despre corp sau despre alte pericole (foc, trafic, internet) și la un film obișnuit. Dacă nu ești sigur: true.
 - "reason": o propoziție pentru părinte, cel mult 150 de caractere, în română, despre conținut: ce este și de ce se
-  potrivește sau nu. Fără „copilul este…”, fără sănătate sau caracter, fără ghilimele și fără cuvintele din listele de mai sus.
+  potrivește sau nu. Scrii că părintele a cerut ceva doar dacă e chiar în "scris_de_parinte"; altfel spui doar de ce nu e
+  pentru vârsta lui. Fără „copilul este…”, fără sănătate sau caracter, fără ghilimele și fără cuvintele tehnice de mai sus.
 Pentru un canal, gândește-te la toate video-urile lui, și la cele viitoare: dacă și numai o parte dintre ultimele
-titluri nu se potrivesc, "age_fit" nu poate fi "YES"."""
+titluri nu se potrivesc, "age_fit" nu poate fi "YES".
+Un site permis înseamnă toate paginile și toate subdomeniile lui: dacă acolo poate publica oricine, dacă se vorbește cu
+necunoscuți sau dacă e un loc unde se găsește de toate, "age_fit" nu poate fi "YES"."""
 
 
 def judge(context: KidContext, facts: TargetFacts) -> Judgement:
     if facts.cry_for_help:
         return Judgement(Verdict.HELP)
     if facts.stop:
-        return Judgement(Verdict.DENY, facts.stop)
+        return Judgement(Verdict.DENY, facts.stop, facts.channel_id)
     if facts.data is None:
         return ASK
     outcome = run_agent_sync(
@@ -109,7 +117,10 @@ def judge(context: KidContext, facts: TargetFacts) -> Judgement:
     )
     if outcome.used_fallback:
         return ASK
-    result = Judgement(decide(outcome.value, frozenset(context.parent.avoid)), _clean(outcome.value.reason))
+    verdict = decide(outcome.value, frozenset(context.parent.avoid))
+    if verdict is Verdict.ALLOW and facts.ask_only:
+        return ASK
+    result = Judgement(verdict, _clean(outcome.value.reason), facts.channel_id)
     if result.verdict in (Verdict.ALLOW, Verdict.DENY) and not result.reason:
         return ASK     # fără un motiv de arătat părintelui, nu hotărâm
     return result

@@ -160,7 +160,7 @@ def probe_notice(parent: Caller, device: Caller, kid_id: str) -> None:
     seen = device.status("POST", "me/kid/events", body)
     check("eveniment înainte de informare", seen == CONFLICT, seen)
     version = device.ask("GET", "me/kid/policy")["notice_version"]
-    device.ask("POST", "me/kid/notice", {"version": version})
+    device.ask("POST", "me/kid/notice", {"version": version, "text_version": version})
     accepted = [device.ask("POST", "me/kid/events", body)["accepted"] for _ in range(2)]
     rows = kid_rows(kid_id).get("kid_events", 0)
     check("eveniment retrimis → un singur rând", accepted == [1, 0] and rows == 1, f"acceptate {accepted}, rânduri {rows}")

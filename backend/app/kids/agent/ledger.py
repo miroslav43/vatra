@@ -23,7 +23,7 @@ UNDONE = AgentActionState.UNDONE.value
 REPLACED = AgentActionState.REPLACED.value
 SUPERSEDED = "SUPERSEDED"    # agentul și-a schimbat singur o decizie mai veche; nu se arată
 HANDS_OFF = "HANDS_OFF"      # `kind` pentru o decizie ștearsă de un om; nu se arată
-_BY_HUMAN = (UNDONE, REPLACED)
+BY_HUMAN = (UNDONE, REPLACED)
 
 
 def record(
@@ -85,6 +85,17 @@ def hands_off(db: Session, kid_id: str, kind: TargetKind, target: str, guardian_
         KidAgentAction(
             id=new_id("act"), kid_id=kid_id, kind=HANDS_OFF, target_kind=kind.value, target=target,
             state=REPLACED, created_at=now, closed_at=now, closed_by=guardian_id, seen_at=now,
+        )
+    )
+    db.flush()
+
+
+def tier_refused(db: Session, kid_id: str, guardian_id: str, now: datetime) -> None:
+    """„Nu” la o propunere de treaptă: ca după „Întoarce”, agentul nu mai schimbă treapta până la noi limite."""
+    db.add(
+        KidAgentAction(
+            id=new_id("act"), kid_id=kid_id, kind=AgentActionKind.TIER.value, state=UNDONE,
+            created_at=now, closed_at=now, closed_by=guardian_id, seen_at=now,      # fără motiv: nu apare în jurnal
         )
     )
     db.flush()
@@ -174,7 +185,7 @@ def _closed_by_human(db: Session, kid_id: str, kind: TargetKind, target: str) ->
     return (
         db.scalar(
             select(KidAgentAction.id)
-            .where(*_on_target(kid_id, kind, target), KidAgentAction.state.in_(_BY_HUMAN))
+            .where(*_on_target(kid_id, kind, target), KidAgentAction.state.in_(BY_HUMAN))
             .limit(1)
         )
         is not None

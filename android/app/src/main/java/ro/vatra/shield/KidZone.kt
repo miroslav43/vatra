@@ -74,7 +74,7 @@ object KidZone {
     /** „Am înțeles” (`POST /me/kid/notice`), pe textul arătat aici. Dacă serverul cere unul mai nou, nu pleacă nimic. */
     suspend fun confirmNotice(context: Context, info: KidZoneInfo): UiResult<Unit> {
         if (info.needsUpdate) return UiResult.Error("${KidNotice.UPDATE_FIRST}.")
-        return when (val result = uiCall(TAG, "informarea") { Net.kids().noticeSeen(NoticeSeen(KidNotice.VERSION)) }) {
+        return when (val result = uiCall(TAG, "informarea") { Net.kids().noticeSeen(NoticeSeen(KidNotice.VERSION, KidNotice.VERSION)) }) {
             is UiResult.Ok -> {
                 save(context, info.copy(noticeSeen = true))
                 put(context, KEY_SHOWN, listOf(info.kidId, KidNotice.VERSION, info.tier))

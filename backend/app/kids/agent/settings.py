@@ -6,6 +6,7 @@ import logging
 from datetime import datetime
 
 from sqlalchemy import select
+from sqlalchemy import update as sql_update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -54,12 +55,20 @@ def update(db: Session, access: KidAccess, body: AgentSettingsUpdate, now: datet
     if body.enabled and not _has_profile(db, kid_id):
         raise errors.conflict(_PROFILE_FIRST)
     values = {**body.model_dump(), "updated_by": access.caller.id, "updated_at": now}
+    before = current(db, kid_id)
+    if before is None or (before.min_minutes, before.max_minutes) != (body.min_minutes, body.max_minutes):
+        values["limits_at"] = now      # doar atunci: pornirea sau treapta maximă nu spun nimic despre minute
     db.execute(
         insert(KidAgentSettings)
         .values(kid_id=kid_id, **values)
         .on_conflict_do_update(index_elements=[KidAgentSettings.kid_id], set_=values)
     )
     log.info("kids.agent_settings kid_id=%s enabled=%d by=%s", kid_id, body.enabled, access.caller.id)
+
+
+def minutes_chosen(db: Session, kid_id: str, now: datetime) -> None:
+    """Un tutore a ales limita zilnică: dacă e în afara limitelor agentului, rămâne cum a ales."""
+    db.execute(sql_update(KidAgentSettings).where(KidAgentSettings.kid_id == kid_id).values(minutes_at=now))
 
 
 def _has_profile(db: Session, kid_id: str) -> bool:

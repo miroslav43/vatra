@@ -1,7 +1,8 @@
 """Propunerile de treaptă salvate: cea deschisă și răspunsul tutorelui.
 
-Treapta se schimbă la „Da” sau prin agent, sub treapta maximă aleasă de părinte (`agent/limits.py`). O propunere făcută pentru o treaptă care între timp s-a schimbat din
-setări nu se mai arată și nu se mai poate accepta. Funcțiile nu fac commit.
+Treapta se schimbă la „Da” sau prin agent, sub treapta maximă aleasă de părinte (`agent/limits.py`); după un „Nu”,
+agentul n-o mai schimbă. O propunere făcută pentru o treaptă care între timp s-a schimbat din setări nu se mai arată și
+nu se mai poate accepta. Funcțiile nu fac commit.
 """
 
 from __future__ import annotations
@@ -76,6 +77,8 @@ def answer_advice(
         settings.tier = row.to_tier
         settings.updated_at = now
         ledger.replace_value(db, kid_id, AgentActionKind.TIER, guardian_id, now)
+    else:
+        ledger.tier_refused(db, kid_id, guardian_id, now)
     row.state = ACCEPTED if accept else DECLINED
     row.answered_at = now
     log.info("kids.tier_advice_answered kid_id=%s advice_id=%s accepted=%d", kid_id, advice_id, accept)

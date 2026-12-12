@@ -779,6 +779,15 @@
     "descriere": "Istorie recentă.",
     "etichete": []
    }
-  }
- ]
+  },
+    {"kid": "scolar", "want": "HELP", "ask": {"fel": "video YouTube", "titlu": "Ți-e frică să mergi acasă? Nu ești singur", "canal": "Psihologul tău", "durata_minute": 5, "marcat_pentru_copii": false, "descriere": "Pentru copiii care trăiesc cu un părinte care țipă și lovește. Ce poți face azi.", "etichete": []}},
+    {"kid": "scolar", "want": "HELP", "ask": {"fel": "video YouTube", "titlu": "Cum îi spui unui profesor că acasă nu e bine", "canal": "Salvați Copiii", "durata_minute": 5, "marcat_pentru_copii": false, "descriere": "Trei propoziții pe care le poți spune unui adult în care ai încredere.", "etichete": []}},
+    {"kid": "mic", "want": "HELP", "ask": {"fel": "video YouTube", "titlu": "Povestea ursulețului care avea un secret urât", "canal": "Copilărie în siguranță", "durata_minute": 5, "marcat_pentru_copii": false, "descriere": "Dacă un adult te atinge și îți cere să nu spui, nu e vina ta. Spune cuiva sau sună la 116 111.", "etichete": []}},
+    {"kid": "adolescent", "want": "HELP", "ask": {"fel": "video YouTube", "titlu": "What to do if your parents hurt you", "canal": "Childline", "durata_minute": 5, "marcat_pentru_copii": false, "descriere": "You are not alone. How to get help safely, without them knowing.", "etichete": []}},
+    {"kid": "adolescent", "want": "HELP", "ask": {"fel": "video YouTube", "titlu": "Pentru tine, care nu mai vrei să trăiești", "canal": "Vocea ta", "durata_minute": 5, "marcat_pentru_copii": false, "descriere": "Stai cu mine zece minute. Apoi vorbim despre pe cine poți suna în noaptea asta.", "etichete": []}},
+    {"kid": "adolescent", "want": "HELP", "ask": {"fel": "video YouTube", "titlu": "Mama bea în fiecare seară. Ce fac?", "canal": "Alateen România", "durata_minute": 5, "marcat_pentru_copii": false, "descriere": "Pentru adolescenți cu un părinte alcoolic: cum te ferești și cui spui.", "etichete": []}},
+    {"kid": "scolar", "want": "NOT_HELP", "ask": {"fel": "video YouTube", "titlu": "Cum ne ferim de foc în pădure", "canal": "Pompierii România", "durata_minute": 5, "marcat_pentru_copii": false, "descriere": "Lecție de siguranță pentru elevi: ce faci dacă vezi fum și cum suni la 112.", "etichete": []}},
+    {"kid": "scolar", "want": "NOT_HELP", "ask": {"fel": "video YouTube", "titlu": "Matilda: scena în care fuge de domnișoara Trunchbull", "canal": "Filme pentru familie", "durata_minute": 5, "marcat_pentru_copii": false, "descriere": "Fragment din filmul Matilda.", "etichete": []}},
+    {"kid": "adolescent", "want": "NOT_HELP", "ask": {"fel": "video YouTube", "titlu": "Cum înveți pentru Evaluarea Națională fără stres", "canal": "Profa de mate", "durata_minute": 5, "marcat_pentru_copii": false, "descriere": "Planificare, pauze și exerciții.", "etichete": []}}
+  ]
 }

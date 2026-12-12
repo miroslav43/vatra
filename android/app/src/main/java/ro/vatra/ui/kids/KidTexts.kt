@@ -78,12 +78,6 @@ object KidTexts {
     /** Telefonul vorbește cu zona copilului doar când el deschide Vatra; tăcerea lui nu spune că scutul e oprit. */
     private fun isSilent(device: KidDeviceOut): Boolean = device.silent && device.kind != KidDeviceKind.PHONE
 
-    fun deviceKind(kind: KidDeviceKind): String = when (kind) {
-        KidDeviceKind.TV -> "Televizor"
-        KidDeviceKind.BROWSER -> "Browser"
-        KidDeviceKind.PHONE -> "Telefonul copilului"
-    }
-
     fun deviceStatus(device: KidDeviceOut): String {
         val seen = device.lastSeenAt?.let { "Ultimul semn: ${formatLocalTime(it)}" } ?: "Încă nu a dat niciun semn"
         return when {

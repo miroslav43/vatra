@@ -1,6 +1,5 @@
 package ro.vatra.ui.journal
 
-import ro.vatra.core.model.GateDecision
 
 /*
  * Etichetele în română pentru jurnal: numele câmpurilor trimise (nu valorile lor) și motivele de
@@ -61,9 +60,3 @@ fun fieldLabel(field: String): String = MAIN_FIELD_LABELS[field] ?: TECHNICAL_FI
 
 fun rejectionReasonText(reason: String?): String =
     reason?.let { REJECTION_REASONS[it.uppercase()] } ?: "motiv necunoscut"
-
-/** „Trimis” sau „Respins: fără acordul tău”. */
-fun decisionText(decision: GateDecision, reason: String?): String = when (decision) {
-    GateDecision.ALLOW -> "Trimis"
-    GateDecision.REJECT -> "Respins: ${rejectionReasonText(reason)}"
-}

@@ -1,43 +1,57 @@
 package ro.vatra.ui.journal
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import ro.vatra.core.db.JournalEntryEntity
 import ro.vatra.core.model.GateDecision
 import ro.vatra.ui.theme.InfoCard
+import ro.vatra.ui.theme.SecondaryText
+import ro.vatra.ui.theme.StatusPill
 import ro.vatra.ui.theme.VatraColors
 import ro.vatra.ui.theme.formatLocalTime
 import ro.vatra.ui.theme.signalTypeLabel
 
 /**
- * O intrare din jurnal: „Cerere de ajutor → Andrei”, ora locală, câmpurile trimise (doar numele lor,
- * cu etichete românești) și decizia porții: „Trimis” sau „Respins: <motiv>”.
+ * O intrare din jurnal: „Cerere de ajutor”, către cine, ora locală, câmpurile trimise (doar numele lor,
+ * cu etichete românești) și decizia porții: „Trimis” sau „Respins”, cu motivul.
  */
 @Composable
 fun JournalEntryCard(entry: JournalEntryEntity) {
+    val sent = entry.decision == GateDecision.ALLOW
     InfoCard {
-        val recipient = entry.recipientName ?: "nimeni"
-        Text("${signalTypeLabel(entry.signalType)} → $recipient", style = MaterialTheme.typography.titleLarge)
-        Text(formatLocalTime(entry.createdAt), style = MaterialTheme.typography.bodyMedium)
-        Text(
-            decisionText(entry.decision, entry.reason),
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.Bold,
-            color = if (entry.decision == GateDecision.ALLOW) VatraColors.Safe else VatraColors.Danger,
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(signalTypeLabel(entry.signalType), style = MaterialTheme.typography.titleMedium)
+                SecondaryText("Către ${entry.recipientName ?: "nimeni"} · ${formatLocalTime(entry.createdAt)}")
+            }
+            if (sent) {
+                StatusPill("Trimis", VatraColors.Safe, VatraColors.SafeContainer)
+            } else {
+                StatusPill("Respins", MaterialTheme.colorScheme.error, VatraColors.DangerContainer)
+            }
+        }
+        if (!sent) Text("Motivul: ${rejectionReasonText(entry.reason)}", style = MaterialTheme.typography.bodyMedium)
         val main = mainFieldLabels(entry.fields)
         if (main.isNotEmpty()) {
-            val verb = if (entry.decision == GateDecision.ALLOW) "Ce a aflat" else "Ce ar fi aflat"
-            Text("$verb: ${main.joinToString(", ")}", style = MaterialTheme.typography.bodyLarge)
+            Text("${if (sent) "A aflat" else "Ar fi aflat"}: ${main.joinToString(", ")}", style = MaterialTheme.typography.bodyMedium)
         }
-        val technical = technicalFieldLabels(entry.fields)
+        val technical = listOfNotNull(
+            technicalFieldLabels(entry.fields).takeIf { it.isNotEmpty() }?.let { "Date tehnice: ${it.joinToString(", ")}" },
+            entry.grantVersion?.let { "După acordul tău, versiunea $it" },
+        )
         if (technical.isNotEmpty()) {
-            Text("Date tehnice: ${technical.joinToString(", ")}", style = MaterialTheme.typography.bodySmall)
-        }
-        entry.grantVersion?.let {
-            Text("După acordul tău, versiunea $it", style = MaterialTheme.typography.bodySmall)
+            Text(
+                technical.joinToString("\n"),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

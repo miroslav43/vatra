@@ -7,7 +7,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /*
- * „Când pot fi anunțat”: lista scurtă de fusuri orare și textele mici calculate din răspunsul
+ * „Ore de liniște”: lista scurtă de fusuri orare și textele mici calculate din răspunsul
  * serverului (nota de lângă un om de sprijin). Aceeași listă ca pagina web (app/web/availability.js).
  */
 

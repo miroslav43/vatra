@@ -1,9 +1,7 @@
 package ro.vatra.app.onboarding
 
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -12,7 +10,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -22,6 +19,7 @@ import ro.vatra.ui.theme.BigButton
 import ro.vatra.ui.theme.LoadingBlock
 import ro.vatra.ui.theme.MessageBox
 import ro.vatra.ui.theme.MessageKind
+import ro.vatra.ui.theme.VatraField
 import ro.vatra.ui.theme.VatraScreen
 
 /** „Creez o familie nouă”: numele familiei și numele meu → `POST /families`; cel care creează e adult. */
@@ -50,7 +48,7 @@ fun CreateFamilyStep(onCreated: () -> Unit, onBack: () -> Unit) {
             "Tu vei fi adultul familiei: îi inviți pe ceilalți, fiecare pe telefonul lui.",
             style = MaterialTheme.typography.bodyLarge,
         )
-        NameField(value = familyName, label = "Numele familiei (de exemplu, Familia Pop)", imeAction = ImeAction.Next) {
+        NameField(value = familyName, label = "Numele familiei, de exemplu Familia Pop", imeAction = ImeAction.Next) {
             familyName = it
             error = null
         }
@@ -69,13 +67,10 @@ fun CreateFamilyStep(onCreated: () -> Unit, onBack: () -> Unit) {
 
 @Composable
 private fun NameField(value: String, label: String, imeAction: ImeAction, onChange: (String) -> Unit) {
-    OutlinedTextField(
+    VatraField(
         value = value,
         onValueChange = { onChange(it.take(NAME_MAX_LENGTH)) },
-        label = { Text(label) },
-        singleLine = true,
-        textStyle = MaterialTheme.typography.bodyLarge,
+        label = label,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = imeAction),
-        modifier = Modifier.fillMaxWidth(),
     )
 }

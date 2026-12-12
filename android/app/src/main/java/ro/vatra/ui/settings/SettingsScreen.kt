@@ -74,7 +74,7 @@ fun SettingsContent(
         profile?.let { ProfileCard(it) }
         SectionTitle("Ajutor")
         GroupedList {
-            MenuRow("Cine mă ajută", R.drawable.ic_favorite, { onOpen(Routes.helpers) }, tint = VatraColors.Danger)
+            MenuRow("Oamenii mei de sprijin", R.drawable.ic_favorite, { onOpen(Routes.helpers) }, tint = VatraColors.Danger)
             RowDivider()
             MenuRow("Ore de liniște", R.drawable.ic_bedtime, { onOpen(Routes.availability) }, tint = VatraColors.AccentMinor)
             if (role == Role.ELDER) {

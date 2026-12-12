@@ -70,5 +70,8 @@ fun ClosedRequestRow(item: InboxItem, onOpen: (String) -> Unit) {
     )
 }
 
-private fun requestDetails(item: InboxItem): String =
-    listOfNotNull(urgencyText(item.urgency), formatLocalTime(item.createdAt), incidentStateText(item.state)).joinToString(" · ")
+/** Două rânduri: cât de urgent și de când, apoi cine se ocupă. */
+private fun requestDetails(item: InboxItem): String = listOfNotNull(
+    listOfNotNull(urgencyText(item.urgency), formatLocalTime(item.createdAt)).joinToString(" · "),
+    incidentStateText(item.state),
+).joinToString("\n")

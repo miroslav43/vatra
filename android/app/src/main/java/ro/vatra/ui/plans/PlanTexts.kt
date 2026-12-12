@@ -31,7 +31,7 @@ object PlanTexts {
     }
 
     /** „A ajutat planul «Un telefon înainte de bani»?” */
-    fun question(kind: PlanKind): String = "A ajutat planul «${title(kind)}»?"
+    fun question(kind: PlanKind): String = "A ajutat planul „${title(kind)}”?"
 
     /** Spus înainte de răspuns: HELPED și NOT_REALLY le vede și celălalt; „Sar peste” nu vede nimeni. */
     fun answerVisibility(partner: String): String =
@@ -53,11 +53,11 @@ object PlanTexts {
         return if (parts.isEmpty()) null else "A ajutat? " + parts.joinToString(" · ")
     }
 
-    /** „Andrei îți propune un plan:” */
-    fun incomingHeader(partner: String): String = "$partner îți propune un plan:"
+    /** „Andrei îți propune un plan” */
+    fun incomingHeader(partner: String): String = "$partner îți propune un plan"
 
-    /** „I-ai propus lui Andrei:” / „I-ai propus Ioanei:” */
-    fun outgoingHeader(partner: String): String = "I-ai propus ${RomanianNames.genitive(partner)}:"
+    /** „I-ai propus lui Andrei” / „I-ai propus Ioanei” */
+    fun outgoingHeader(partner: String): String = "I-ai propus ${RomanianNames.genitive(partner)}"
 
     /** „Cu Andrei · din azi, 14:05” pentru un plan pornit. */
     fun activeSince(plan: PlanOut): String {

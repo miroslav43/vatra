@@ -40,7 +40,7 @@ adb -s <serial> install -r app/build/outputs/apk/phone/debug/app-phone-debug.apk
 | `ro.vatra.ui.{elder,helper,minor,journal,consents}` | câte un fișier pe ecran | Stub-uri de ecran |
 | `ro.vatra.ui.family` | `FamilyScreen.kt`, `InviteSection.kt`, `HelpersScreen.kt`, `HelpersEditor.kt`, `HelperCard.kt`, `FamilyData.kt` | „Familia mea” (membrii, invitațiile) și „Oamenii mei de sprijin” (alegere, ordine, acorduri, numere locale) |
 | `ro.vatra.ui.plans` | `PlansScreen.kt`, `PlanCards.kt`, `ProposePlan.kt`, `PlansHomeCard.kt`, `PlanTexts.kt`, `PlansData.kt` | „Planurile noastre” (coloana „Țintă”): lista pe stări, „Propune un plan”, întrebarea „A ajutat?” și cardul discret de pe ecranul principal |
-| `ro.vatra.ui.theme` | `Theme.kt`, `Components.kt`, `GroupedList.kt`, `Avatar.kt` | `VatraTheme(role)`: mărimile și accentul după rol (bunica: text 22sp, butoane 72dp, contrast peste 7:1); butoanele, cardurile, listele grupate și avatarele folosite de toate ecranele |
+| `ro.vatra.ui.theme` | `Theme.kt`, `Components.kt`, `GroupedList.kt`, `Forms.kt`, `Avatar.kt` | `VatraTheme(role)`: mărimile și accentul după rol (bunica: text 22sp, butoane 72dp, contrast peste 7:1); butoanele, cardurile, listele grupate, câmpurile (`VatraField`), comutatoarele (`SwitchRow`), alegerile (`ChoiceGroup`), confirmările (`ConfirmDialog`) și avatarele folosite de toate ecranele. Ecranele cu date de la server au și o variantă `…Content(stare, acțiuni)`, desenată în `app/src/test/.../capturi` (`:app:testPhoneDebugUnitTest` → `app/build/capturi`) |
 | `ro.vatra.ui.settings`, `ro.vatra.ui.check` | `SettingsScreen.kt`, `CheckMessageScreen.kt` | „Setări” (tot ce se schimbă rar) și „Verifică un mesaj” (text lipit sau captură, prin `ShareActivity`) |
 | `ro.vatra.sensors.share` | `ShareActivity.kt` | Stub, WP-D1 |
 | `ro.vatra.sensors.call` | `CallListenService.kt`, `VatraAccessibilityService.kt` | Stub-uri, WP-D2 |
@@ -212,7 +212,7 @@ Ecranele au nume exacte și stau fiecare în fișierul pachetului lui:
 **Planul comun** (`Routes.plans = "plans"`, intrarea „Planurile noastre” în meniul fiecărui rol, lângă „Familia mea”):
 
 - **Contracte.** `PlanKind`, `PlanState`, `PlanAnswer` în `Contracts.kt`; `PlanCreate`, `PlanAnswerRequest`, `PlanOut`, `MAX_ACTIVE_PLANS`, `ENDED_PLANS_VISIBLE_DAYS` în `PlanContracts.kt`. Rutele `plans()`, `proposePlan()`, `acceptPlan()`, `declinePlan()`, `endPlan()` (întoarce `OkResponse`) și `answerPlan()` în `Api.kt`.
-- **Ecranul.** Ordinea: întrebările „A ajutat planul «…»?” („Da, a ajutat”, „Nu prea”, „Sar peste”, cu „Răspunsul tău îl vede și {partener}. Dacă sari peste, nu află nimeni și nu te mai întreb.”), „Propuneri primite” („Accept”, „Nu acum”), „Planuri pornite” („Încheie planul”, cu confirmare), „Propuse de mine” („Retrage propunerea”), „Încheiate în ultima lună”. Jos: „Propune un plan” (omul din `GET /me/family`, apoi tipul, apoi „Trimite propunerea”; `SHIELD_TALK` apare doar dacă unul dintre cei doi e minor).
+- **Ecranul.** Ordinea: întrebările „A ajutat planul „…”?” („Da, a ajutat”, „Nu prea”, „Sar peste”, cu „Răspunsul tău îl vede și {partener}. Dacă sari peste, nu află nimeni și nu te mai întreb.”), „Propuneri primite” („Accept”, „Nu acum”), „Planuri pornite” („Încheie planul”, cu confirmare), „Propuse de mine” („Retrage propunerea”), „Încheiate în ultima lună”. Jos: „Propune un plan” (omul din `GET /me/family`, apoi tipul, apoi „Trimite propunerea”; `SHIELD_TALK` apare doar dacă unul dintre cei doi e minor).
 - **Textele** (`PlanTexts`) sunt la persoana întâi, pentru fiecare dintre cei doi, cu numele celuilalt: „Înainte să trimit bani sau să dau un cod, îl sun pe Andrei.” / „…o sun pe Bunica Maria.”, cu genul și genitivul din `RomanianNames`.
 - **Erorile** de la server (409 dublură, 5 active, 429 limita pe zi, 404 altă familie) se arată cu mesajul în română din `detail` (`PlansData.planCall`), nu cu mesajul generic din `NetErrors`.
 - **Cardul discret** (`PlansHomeCard`) pe ecranul bunicii, al omului de sprijin (inbox) și al minorului: apare doar dacă există o întrebare datorată sau o propunere primită („O întrebare scurtă despre planul cu Andrei.” / „Andrei îți propune un plan.”). Fără insigne și fără contoare. Lista se citește la `ON_RESUME`, fără polling și fără notificări (principiul 9).
@@ -224,10 +224,10 @@ Ecranele au nume exacte și stau fiecare în fișierul pachetului lui:
 URL-ul stă doar în memoria ecranului (`remember`, nu `rememberSaveable`), nu se salvează și nu se loghează. Fără permisiuni noi.
 | `ro.vatra.ui.availability.AvailabilityScreen(nav: NavController)` | `ui/availability/AvailabilityScreen.kt` | Țintă: disponibilitatea |
 
-**„Când pot fi anunțat”** (`ui/availability/`): fusul orar (al telefonului, marcat „(al telefonului)”, plus
+**„Ore de liniște”** (`ui/availability/`, pe pagina web „Când pot fi anunțat”): fusul orar (al telefonului, marcat „(al telefonului)”, plus
 București, Londra, Madrid, Roma, Berlin, Paris, Dublin, New York, Toronto, Chicago), comutatorul „Ore de
-liniște” cu două `TimePicker` (24 h, implicit 22:00–08:00) și „Salvează”. Intrarea e în meniul fiecărui rol,
-lângă „Familia mea” / „Oamenii mei de sprijin”. Contractele sunt în `core/model/AvailabilityContracts.kt`
+liniște” cu două `TimePicker` (24 h, implicit 22:00–08:00) și „Salvează”. Intrarea e în „Setări”, pentru
+fiecare rol. Contractele sunt în `core/model/AvailabilityContracts.kt`
 (`AvailabilityUpdate`, `AvailabilityOut`, `HelperRef`). `MyFamilyResponse.helpers` se citește acum din
 `helperTimes: List<HelperRef>` (JSON `helpers`, cu `local_time` și `quiet_now`), iar proprietatea `helpers:
 List<PersonRef>` rămâne pentru codul existent. În „Oamenii mei de sprijin”, `HelperCard` arată nota din

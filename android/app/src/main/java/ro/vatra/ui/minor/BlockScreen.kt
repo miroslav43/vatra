@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -47,6 +46,7 @@ import ro.vatra.ui.theme.InfoCard
 import ro.vatra.ui.theme.MessageBox
 import ro.vatra.ui.theme.MessageKind
 import ro.vatra.ui.theme.SecondaryButton
+import ro.vatra.ui.theme.VatraField
 import ro.vatra.ui.theme.VatraScreen
 
 private const val TAG = "VatraMinor"
@@ -159,11 +159,10 @@ private fun AppealBlock(canAppeal: Boolean, appeal: AppealState, onAppeal: (Stri
         else -> InfoCard {
             val sending = appeal == AppealState.Sending
             Text("Crezi că e o greșeală?", style = MaterialTheme.typography.titleMedium)
-            OutlinedTextField(
+            VatraField(
                 value = reason,
                 onValueChange = { reason = it.take(APPEAL_REASON_MAX_LENGTH) },
-                label = { Text("De ce crezi asta? (opțional)") },
-                modifier = Modifier.fillMaxWidth(),
+                label = "De ce crezi asta? (opțional)",
                 enabled = !sending,
                 minLines = 2,
             )

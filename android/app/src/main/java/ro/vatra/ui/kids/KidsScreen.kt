@@ -1,9 +1,18 @@
 package ro.vatra.ui.kids
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -14,25 +23,37 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import ro.vatra.R
 import ro.vatra.app.Routes
 import ro.vatra.app.tabBack
 import ro.vatra.core.Session
+import ro.vatra.core.model.KidDeviceKind
 import ro.vatra.core.model.KidOut
 import ro.vatra.core.model.KidsResponse
 import ro.vatra.core.model.PersonRef
 import ro.vatra.core.model.Role
 import ro.vatra.ui.theme.Avatar
 import ro.vatra.ui.theme.BigButton
+import ro.vatra.ui.theme.EmptyState
+import ro.vatra.ui.theme.GroupedList
+import ro.vatra.ui.theme.IconTile
 import ro.vatra.ui.theme.InfoCard
+import ro.vatra.ui.theme.ListRow
 import ro.vatra.ui.theme.LoadingBlock
 import ro.vatra.ui.theme.MessageBox
 import ro.vatra.ui.theme.MessageKind
-import ro.vatra.ui.theme.SecondaryButton
+import ro.vatra.ui.theme.RowDivider
+import ro.vatra.ui.theme.SecondaryText
+import ro.vatra.ui.theme.SectionTitle
+import ro.vatra.ui.theme.StatusPill
 import ro.vatra.ui.theme.UiResult
 import ro.vatra.ui.theme.VatraColors
+import ro.vatra.ui.theme.VatraDimens
 import ro.vatra.ui.theme.VatraScreen
 
 /** Pentru cine se pornește zona: un copil nou, fără telefon ([person] null), sau un minor din familie. */
@@ -73,63 +94,147 @@ fun KidsScreen(nav: NavController) {
         return
     }
 
-    VatraScreen(title = "Copiii mei", onBack = tabBack(nav, Routes.kids)) {
-        if (role != null && role != Role.ADULT) {
+    KidsContent(
+        kids = kids,
+        isAdult = role == null || role == Role.ADULT,
+        error = error,
+        onBack = tabBack(nav, Routes.kids),
+        onOpen = { kid -> nav.navigate(Routes.kid(kid.id)) },
+        onSetup = { person -> setup = Setup(person) },
+    )
+}
+
+@Composable
+fun KidsContent(
+    kids: KidsResponse?,
+    isAdult: Boolean,
+    error: String?,
+    onBack: (() -> Unit)?,
+    onOpen: (KidOut) -> Unit,
+    onSetup: (PersonRef?) -> Unit,
+) {
+    VatraScreen(title = "Copiii mei", onBack = onBack) {
+        if (!isAdult) {
             Text("„Copiii mei” e doar pentru adulții familiei.", style = MaterialTheme.typography.bodyLarge)
             return@VatraScreen
         }
         error?.let { MessageBox(it, MessageKind.ERROR) }
-        val current = kids
-        if (current == null) {
+        if (kids == null) {
             if (error == null) LoadingBlock()
             return@VatraScreen
         }
-        if (current.kids.isEmpty()) {
-            Text(
-                "Aici hotărăști ce vede copilul pe YouTube, pe televizor și în browser, și răspunzi când îți cere voie.",
-                style = MaterialTheme.typography.bodyLarge,
+        if (kids.kids.isEmpty()) {
+            EmptyState(
+                R.drawable.ic_face,
+                "Aici hotărăști ce vede copilul",
+                "Pe YouTube, pe televizor și în browser. Când îți cere voie, îi răspunzi tot de aici.",
             )
         }
-        current.kids.forEach { kid -> KidCard(kid, onOpen = { nav.navigate(Routes.kid(kid.id)) }) }
-        current.claimable.forEach { person ->
-            InfoCard {
-                Text(person.displayName, style = MaterialTheme.typography.titleLarge)
-                Text("Nu are încă un tutore în zona copilului.", style = MaterialTheme.typography.bodyMedium)
-                SecondaryButton("Pornește zona pentru ${person.displayName}", onClick = { setup = Setup(person) })
+        kids.kids.forEach { kid -> KidCard(kid, onOpen = { onOpen(kid) }) }
+        SectionTitle(if (kids.kids.isEmpty()) "Începe cu" else "Adaugă")
+        GroupedList {
+            kids.claimable.forEach { person ->
+                ListRow(
+                    title = person.displayName,
+                    detail = "Pornește zona copilului",
+                    onClick = { onSetup(person) },
+                    leading = { Avatar(person.displayName, person.id) },
+                )
+                RowDivider()
             }
+            ListRow(
+                title = "Un copil fără telefon",
+                detail = "Doar televizorul și browserul",
+                onClick = { onSetup(null) },
+                leading = { IconTile(R.drawable.ic_person_add) },
+            )
         }
-        SecondaryButton("Adaugă un copil fără telefon", onClick = { setup = Setup(person = null) })
     }
 }
 
+/** Un copil: ce așteaptă un răspuns, cât s-a uitat azi și ce nu merge. Tot cardul se apasă. */
 @Composable
 private fun KidCard(kid: KidOut, onOpen: () -> Unit) {
-    val waiting = kid.openRequests > 0 || kid.unseenAlerts > 0
-    val color = when {
-        kid.unseenAlerts > 0 -> VatraColors.DangerContainer
-        waiting -> VatraColors.EmberContainer
-        else -> VatraColors.PaperMuted
+    GroupedList {
+        ListRow(
+            title = kid.displayName,
+            detail = KidTexts.tierTitle(kid.tier),
+            onClick = onOpen,
+            leading = { Avatar(kid.displayName, kid.id) },
+        )
+        Column(
+            modifier = Modifier.padding(horizontal = VatraDimens.Gap).padding(bottom = VatraDimens.Gap),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            KidWaitingPills(kid)
+            WatchTime(kid)
+            KidWarnings(kid)
+        }
     }
-    ColorCard(color) {
-        Text(kid.displayName, style = MaterialTheme.typography.titleLarge)
+}
+
+/** Alertele, cererile și propunerea de treaptă, ca etichete scurte. */
+@Composable
+private fun KidWaitingPills(kid: KidOut) {
+    if (kid.unseenAlerts == 0 && kid.openRequests == 0 && kid.tierAdvice == null) return
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (kid.unseenAlerts > 0) {
-            Text("${KidTexts.alerts(kid.unseenAlerts)}: citește acum", style = MaterialTheme.typography.titleMedium)
+            StatusPill(
+                KidTexts.alerts(kid.unseenAlerts).replaceFirstChar(Char::uppercase),
+                MaterialTheme.colorScheme.error,
+                VatraColors.DangerContainer,
+                R.drawable.ic_warning,
+            )
         }
         if (kid.openRequests > 0) {
-            Text("${KidTexts.requests(kid.openRequests)} de voie", style = MaterialTheme.typography.titleMedium)
+            StatusPill(
+                "${KidTexts.requests(kid.openRequests)} de voie".replaceFirstChar(Char::uppercase),
+                VatraColors.Attention,
+                VatraColors.EmberContainer,
+            )
         }
-        if (kid.tierAdvice != null) Text("O propunere de treaptă", style = MaterialTheme.typography.bodyMedium)
-        Text(KidTexts.today(kid), style = MaterialTheme.typography.bodyMedium)
-        if (!kid.noticeSeen) Text(NOTICE_WAITING, style = MaterialTheme.typography.bodyMedium)
-        kid.devices.mapNotNull(KidTexts::deviceProblem).forEach {
-            Text(it, style = MaterialTheme.typography.bodyMedium, color = VatraColors.Danger)
+        if (kid.tierAdvice != null) {
+            StatusPill("O propunere de treaptă", MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer)
         }
-        val connected = kid.devices.filter { KidTexts.deviceProblem(it) == null }
-        Text(
-            if (connected.isEmpty()) "Niciun dispozitiv activ" else connected.joinToString(", ") { it.label },
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        BigButton("Deschide", onClick = onOpen, color = if (waiting) VatraColors.Ember else VatraColors.Calm)
+    }
+}
+
+/** Minutele de azi; bara apare doar când există o limită. */
+@Composable
+internal fun WatchTime(kid: KidOut) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(KidTexts.today(kid), style = MaterialTheme.typography.bodyLarge)
+        val limit = kid.dailyMinutes
+        if (limit != null && limit > 0) {
+            val part = (kid.minutesToday.toFloat() / limit).coerceIn(0f, 1f)
+            Box(modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(VatraColors.Separator)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(part)
+                        .height(8.dp)
+                        .clip(CircleShape)
+                        .background(if (part >= 1f) VatraColors.Attention else MaterialTheme.colorScheme.primary),
+                )
+            }
+        }
+    }
+}
+
+/** Ce oprește zona să meargă: copilul n-a citit informarea, nimic conectat sau un dispozitiv care nu mai răspunde. */
+@Composable
+internal fun KidWarnings(kid: KidOut) {
+    if (!kid.noticeSeen) SecondaryText(NOTICE_WAITING)
+    if (kid.devices.none { it.kind != KidDeviceKind.PHONE }) SecondaryText("Conectează un televizor sau un browser ca să înceapă.")
+    kid.devices.mapNotNull(KidTexts::deviceProblem).forEach { problem ->
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                painterResource(R.drawable.ic_error),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(20.dp),
+            )
+            Text(problem, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+        }
     }
 }
 
@@ -167,7 +272,7 @@ fun KidsWaiting(kids: List<KidOut>, onOpen: (KidOut) -> Unit) {
                 Avatar(kid.displayName, kid.id, size = 48.dp)
                 Column(modifier = Modifier.weight(1f)) {
                     Text(kid.displayName, style = MaterialTheme.typography.titleLarge)
-                    Text(waitingFor.joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
+                    Text(waitingFor.joinToString(" · ").replaceFirstChar(Char::uppercase), style = MaterialTheme.typography.bodyMedium)
                 }
             }
             if (alert) {

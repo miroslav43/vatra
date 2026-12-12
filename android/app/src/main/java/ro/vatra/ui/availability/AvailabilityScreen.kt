@@ -18,7 +18,7 @@ import ro.vatra.ui.theme.BigButton
 import ro.vatra.ui.theme.LoadingBlock
 import ro.vatra.ui.theme.MessageBox
 import ro.vatra.ui.theme.MessageKind
-import ro.vatra.ui.theme.SecondaryButton
+import ro.vatra.ui.theme.SectionNote
 import ro.vatra.ui.theme.UiResult
 import ro.vatra.ui.theme.VatraScreen
 import ro.vatra.ui.theme.uiCall
@@ -28,17 +28,17 @@ private const val TAG = "VatraAvailability"
 private const val HTTP_UNPROCESSABLE = 422
 
 /** Ce se editează pe ecran; o copie nouă la fiecare schimbare. */
-private data class AvailabilityForm(
+data class AvailabilityForm(
     val zone: String,
     val quiet: Boolean = false,
     val from: LocalTime = DEFAULT_QUIET_FROM,
     val to: LocalTime = DEFAULT_QUIET_TO,
 )
 
-private enum class QuietEnd { FROM, TO }
+enum class QuietEnd { FROM, TO }
 
 /**
- * „Când pot fi anunțat” (`GET`/`PUT /me/availability`), din meniul fiecărui rol: fusul orar (implicit
+ * „Ore de liniște” (`GET`/`PUT /me/availability`), din Setări, pentru fiecare rol: fusul orar (implicit
  * al telefonului) și orele de liniște. În orele de liniște cererile de ajutor ajung întâi la ceilalți
  * oameni de sprijin, iar notificarea „O protecție s-a oprit” așteaptă dimineața; „Ajutor acum” vine oricând.
  */
@@ -82,36 +82,18 @@ fun AvailabilityScreen(nav: NavController) {
         }
     }
 
-    VatraScreen(title = "Când pot fi anunțat", onBack = { nav.popBackStack() }) {
-        Text(
-            "În orele de liniște, cererile de ajutor ajung întâi la ceilalți oameni de sprijin, dacă pot " +
-                "răspunde. „Ajutor acum” te anunță oricând.",
-            style = MaterialTheme.typography.bodyLarge,
-        )
-        saved?.let { statusText(it)?.let { text -> Text(text, style = MaterialTheme.typography.titleMedium) } }
-        error?.let { MessageBox(it, MessageKind.ERROR) }
-        notice?.let { MessageBox(it, MessageKind.SUCCESS) }
-        val current = form
-        if (current == null) {
-            LoadingBlock()
-            return@VatraScreen
-        }
-        Text("Fusul orar", style = MaterialTheme.typography.titleLarge)
-        ZonePicker(zoneOptions(phoneZone, saved?.takeIf { it.configured }?.timeZone), current.zone, enabled = !saving) { zone ->
-            change(current.copy(zone = zone))
-        }
-        QuietSwitch(checked = current.quiet, enabled = !saving) { quiet -> change(current.copy(quiet = quiet)) }
-        if (current.quiet) {
-            SecondaryButton(text = "De la ${clockText(current.from)}", onClick = { picking = QuietEnd.FROM }, enabled = !saving)
-            SecondaryButton(text = "Până la ${clockText(current.to)}", onClick = { picking = QuietEnd.TO }, enabled = !saving)
-            if (current.from == current.to) MessageBox("Alege două ore diferite.", MessageKind.ERROR)
-        }
-        if (saving) LoadingBlock("Salvez…") else BigButton(text = "Salvează", onClick = { save(current) })
-        Text(
-            "Cei pe care îi ajuți văd doar ora ta de acum și dacă e liniște la tine, nu și orele pe care le-ai ales.",
-            style = MaterialTheme.typography.bodyMedium,
-        )
-    }
+    AvailabilityContent(
+        form = form,
+        saved = saved,
+        phoneZone = phoneZone,
+        error = error,
+        notice = notice,
+        saving = saving,
+        onBack = { nav.popBackStack() },
+        onChange = change,
+        onPick = { picking = it },
+        onSave = save,
+    )
 
     val current = form
     picking?.let { end ->
@@ -125,6 +107,50 @@ fun AvailabilityScreen(nav: NavController) {
             },
             onDismiss = { picking = null },
         )
+    }
+}
+
+@Composable
+fun AvailabilityContent(
+    form: AvailabilityForm?,
+    saved: AvailabilityOut?,
+    phoneZone: String,
+    error: String?,
+    notice: String?,
+    saving: Boolean,
+    onBack: () -> Unit,
+    onChange: (AvailabilityForm) -> Unit,
+    onPick: (QuietEnd) -> Unit,
+    onSave: (AvailabilityForm) -> Unit,
+) {
+    VatraScreen(title = "Ore de liniște", onBack = onBack) {
+        Text(
+            "În orele de liniște, cererile de ajutor ajung întâi la ceilalți oameni de sprijin, dacă pot " +
+                "răspunde. „Ajutor acum” te anunță oricând.",
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        error?.let { MessageBox(it, MessageKind.ERROR) }
+        notice?.let { MessageBox(it, MessageKind.SUCCESS) }
+        if (form == null) {
+            LoadingBlock()
+            return@VatraScreen
+        }
+        QuietHours(
+            quiet = form.quiet,
+            from = form.from,
+            to = form.to,
+            enabled = !saving,
+            onQuiet = { quiet -> onChange(form.copy(quiet = quiet)) },
+            onPickFrom = { onPick(QuietEnd.FROM) },
+            onPickTo = { onPick(QuietEnd.TO) },
+        )
+        if (form.quiet && form.from == form.to) MessageBox("Alege două ore diferite.", MessageKind.ERROR)
+        ZonePicker(zoneOptions(phoneZone, saved?.takeIf { it.configured }?.timeZone), form.zone, enabled = !saving, onSelect = { zone ->
+            onChange(form.copy(zone = zone))
+        })
+        saved?.let { statusText(it)?.let { text -> SectionNote(text) } }
+        if (saving) LoadingBlock("Salvez…") else BigButton(text = "Salvează", onClick = { onSave(form) })
+        SectionNote("Cei pe care îi ajuți văd doar ora ta de acum și dacă e liniște la tine, nu și orele pe care le-ai ales.")
     }
 }
 

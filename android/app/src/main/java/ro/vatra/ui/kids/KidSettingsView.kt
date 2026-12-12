@@ -1,10 +1,10 @@
 package ro.vatra.ui.kids
 
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
 import ro.vatra.core.Session
 import ro.vatra.core.model.GuardianAdd
 import ro.vatra.core.model.KidOut
@@ -23,12 +24,19 @@ import ro.vatra.core.model.PersonRef
 import ro.vatra.core.model.Role
 import ro.vatra.sensors.share.RomanianNames
 import ro.vatra.ui.family.loadFamily
+import ro.vatra.ui.theme.Avatar
 import ro.vatra.ui.theme.BigButton
+import ro.vatra.ui.theme.ConfirmDialog
+import ro.vatra.ui.theme.GroupedList
 import ro.vatra.ui.theme.InfoCard
+import ro.vatra.ui.theme.ListRow
+import ro.vatra.ui.theme.RowDivider
 import ro.vatra.ui.theme.SecondaryButton
+import ro.vatra.ui.theme.SectionNote
+import ro.vatra.ui.theme.SectionTitle
 import ro.vatra.ui.theme.SmallLink
 import ro.vatra.ui.theme.UiResult
-import ro.vatra.ui.theme.VatraColors
+import ro.vatra.ui.theme.VatraField
 import ro.vatra.ui.theme.VatraScreen
 
 private val LIMIT_RANGE = 5..24 * 60
@@ -42,12 +50,34 @@ fun KidSettingsView(kid: KidOut, reload: suspend () -> Unit, onLeave: () -> Unit
     val save: (String, KidSettingsUpdate) -> Unit = { message, body ->
         actions.run(message, { kidCall("setările") { updateSettings(kid.id, body) } })
     }
+    var myId by remember { mutableStateOf<String?>(null) }
+    var adults by remember { mutableStateOf(emptyList<PersonRef>()) }
+    LaunchedEffect(Unit) {
+        myId = Session.member()?.id
+        val family = loadFamily()
+        if (family is UiResult.Ok) {
+            adults = family.value.members.filter { it.role == Role.ADULT }.map { PersonRef(it.id, it.displayName) }
+        }
+    }
+    KidSettingsContent(kid, myId, adults, actions, save, onLeave, onBack)
+}
+
+@Composable
+fun KidSettingsContent(
+    kid: KidOut,
+    myId: String?,
+    adults: List<PersonRef>,
+    actions: KidActions,
+    save: (String, KidSettingsUpdate) -> Unit,
+    onLeave: () -> Unit,
+    onBack: () -> Unit,
+) {
     VatraScreen(title = "Setări și tutori", onBack = onBack) {
         ActionMessages(actions)
         TierSection(kid, actions.busy, save)
         LimitSection(kid, actions.busy, save)
         PinSection(kid, actions.busy, save)
-        GuardiansSection(kid, actions, onLeave)
+        GuardiansSection(kid, myId, adults, actions, onLeave)
         DeleteSection(kid, actions, onLeave)
     }
 }
@@ -55,7 +85,7 @@ fun KidSettingsView(kid: KidOut, reload: suspend () -> Unit, onLeave: () -> Unit
 @Composable
 private fun TierSection(kid: KidOut, busy: Boolean, save: (String, KidSettingsUpdate) -> Unit) {
     var tier by remember(kid.tier) { mutableIntStateOf(kid.tier) }
-    Text("Treapta", style = MaterialTheme.typography.titleLarge)
+    SectionTitle("Treapta")
     TierPicker(selected = tier, onSelect = { tier = it })
     if (tier != kid.tier) {
         BigButton("Treci la treapta $tier", enabled = !busy, onClick = {
@@ -68,31 +98,26 @@ private fun TierSection(kid: KidOut, busy: Boolean, save: (String, KidSettingsUp
 private fun LimitSection(kid: KidOut, busy: Boolean, save: (String, KidSettingsUpdate) -> Unit) {
     var typed by remember(kid.dailyMinutes) { mutableStateOf(kid.dailyMinutes?.toString().orEmpty()) }
     val minutes = typed.toIntOrNull()
+    SectionTitle("Limita pe zi")
     InfoCard {
-        Text("Limita pe zi", style = MaterialTheme.typography.titleLarge)
         Text(
             kid.dailyMinutes?.let { "Acum: ${KidTexts.minutes(it)} de YouTube, adunate de pe televizor și browser." }
                 ?: "Acum: fără limită.",
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyLarge,
         )
-        OutlinedTextField(
+        VatraField(
             value = typed,
             onValueChange = { value -> typed = value.filter { it in '0'..'9' }.take(LIMIT_DIGITS) },
-            label = { Text("Minute pe zi") },
-            singleLine = true,
+            label = "Minute pe zi",
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth(),
         )
-        BigButton(
+        SecondaryButton(
             text = "Salvează limita",
             enabled = !busy && minutes != null && minutes in LIMIT_RANGE && minutes != kid.dailyMinutes,
-            color = VatraColors.Calm,
             onClick = { save("Am salvat limita.", KidSettingsUpdate(dailyMinutes = minutes)) },
         )
         if (kid.dailyMinutes != null) {
-            SecondaryButton("Fără limită", enabled = !busy, onClick = {
-                save("Am scos limita.", KidSettingsUpdate(noLimit = true))
-            })
+            SmallLink("Fără limită", onClick = { if (!busy) save("Am scos limita.", KidSettingsUpdate(noLimit = true)) })
         }
     }
 }
@@ -100,23 +125,21 @@ private fun LimitSection(kid: KidOut, busy: Boolean, save: (String, KidSettingsU
 @Composable
 private fun PinSection(kid: KidOut, busy: Boolean, save: (String, KidSettingsUpdate) -> Unit) {
     var pin by remember { mutableStateOf("") }
+    SectionTitle("PIN pentru adulți")
     InfoCard {
-        Text("PIN pentru adulți", style = MaterialTheme.typography.titleLarge)
         Text(
             "Pe televizor și în browser, PIN-ul pornește „Pauză pentru adulți”: două ore fără reguli și fără istoric. " +
                 if (kid.hasPin) "Ai deja un PIN; aici îl schimbi." else "Încă nu ai ales un PIN.",
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyLarge,
         )
-        OutlinedTextField(
+        VatraField(
             value = pin,
             onValueChange = { value -> pin = value.filter { it in '0'..'9' }.take(PIN_LENGTH.last) },
-            label = { Text("Între 4 și 8 cifre") },
-            singleLine = true,
+            label = "Între 4 și 8 cifre",
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-            modifier = Modifier.fillMaxWidth(),
         )
-        BigButton("Salvează PIN-ul", enabled = !busy && pin.length in PIN_LENGTH, color = VatraColors.Calm, onClick = {
+        SecondaryButton("Salvează PIN-ul", enabled = !busy && pin.length in PIN_LENGTH, onClick = {
             save("Am salvat PIN-ul.", KidSettingsUpdate(pin = pin))
             pin = ""
         })
@@ -124,18 +147,8 @@ private fun PinSection(kid: KidOut, busy: Boolean, save: (String, KidSettingsUpd
 }
 
 @Composable
-private fun GuardiansSection(kid: KidOut, actions: KidActions, onLeave: () -> Unit) {
-    var myId by remember { mutableStateOf<String?>(null) }
-    var adults by remember { mutableStateOf(emptyList<PersonRef>()) }
+private fun GuardiansSection(kid: KidOut, myId: String?, adults: List<PersonRef>, actions: KidActions, onLeave: () -> Unit) {
     var toRemove by remember { mutableStateOf<PersonRef?>(null) }
-
-    LaunchedEffect(Unit) {
-        myId = Session.member()?.id
-        val family = loadFamily()
-        if (family is UiResult.Ok) {
-            adults = family.value.members.filter { it.role == Role.ADULT }.map { PersonRef(it.id, it.displayName) }
-        }
-    }
 
     toRemove?.let { person ->
         val self = person.id == myId
@@ -149,26 +162,44 @@ private fun GuardiansSection(kid: KidOut, actions: KidActions, onLeave: () -> Un
                 }
             },
             onDismiss = { toRemove = null },
+            destructive = true,
         )
     }
 
-    InfoCard {
-        Text("Tutorii", style = MaterialTheme.typography.titleLarge)
-        Text("Doar ei văd zona copilului și răspund la cereri.", style = MaterialTheme.typography.bodyMedium)
-        kid.guardians.forEach { person ->
-            val suffix = if (person.id == myId) " (tu)" else ""
-            Text(person.displayName + suffix, style = MaterialTheme.typography.titleMedium)
-            // Ultimul tutore nu se poate scoate; pentru asta se șterge zona.
-            if (kid.guardians.size > 1) SmallLink("Scoate", onClick = { toRemove = person })
+    SectionTitle("Tutorii")
+    GroupedList {
+        kid.guardians.forEachIndexed { index, person ->
+            if (index > 0) RowDivider()
+            ListRow(
+                title = if (person.id == myId) "${person.displayName} (tu)" else person.displayName,
+                leading = { Avatar(person.displayName, person.id) },
+                // Ultimul tutore nu se poate scoate; pentru asta se șterge zona.
+                trailing = if (kid.guardians.size > 1) ({ RowAction("Scoate", enabled = !actions.busy) { toRemove = person } }) else null,
+            )
         }
-        val others = adults.filter { adult -> kid.guardians.none { it.id == adult.id } }
-        others.forEach { adult ->
-            SecondaryButton("Adaugă pe ${adult.displayName}", enabled = !actions.busy, onClick = {
-                actions.run("${adult.displayName} e acum tutore.", {
-                    kidCall("adăugarea tutorelui") { addGuardian(kid.id, GuardianAdd(adult.id)) }
-                })
-            })
+        adults.filter { adult -> kid.guardians.none { it.id == adult.id } }.forEach { adult ->
+            RowDivider()
+            ListRow(
+                title = adult.displayName,
+                detail = "Nu e tutore",
+                leading = { Avatar(adult.displayName, adult.id) },
+                trailing = {
+                    RowAction("Adaugă", enabled = !actions.busy) {
+                        actions.run("${adult.displayName} e acum tutore.", {
+                            kidCall("adăugarea tutorelui") { addGuardian(kid.id, GuardianAdd(adult.id)) }
+                        })
+                    }
+                },
+            )
         }
+    }
+    SectionNote("Doar tutorii văd zona copilului și răspund la cereri.")
+}
+
+@Composable
+private fun RowAction(text: String, enabled: Boolean, onClick: () -> Unit) {
+    TextButton(onClick = onClick, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp)) {
+        Text(text, style = MaterialTheme.typography.labelMedium)
     }
 }
 
@@ -185,7 +216,16 @@ private fun DeleteSection(kid: KidOut, actions: KidActions, onLeave: () -> Unit)
                 actions.run("Am șters zona copilului.", { kidCall("ștergerea zonei") { deleteKidZone(kid.id) } }) { onLeave() }
             },
             onDismiss = { confirm = false },
+            destructive = true,
         )
     }
-    BigButton("Șterge zona copilului", enabled = !actions.busy, color = VatraColors.Danger, onClick = { confirm = true })
+    GroupedList {
+        ListRow(
+            title = "Șterge zona copilului",
+            titleColor = MaterialTheme.colorScheme.error,
+            enabled = !actions.busy,
+            onClick = { confirm = true },
+            trailing = {},
+        )
+    }
 }

@@ -59,13 +59,11 @@ fun GroupedList(modifier: Modifier = Modifier, content: @Composable ColumnScope.
     ) { Column(content = content) }
 }
 
-/** Linia dintre rânduri, aliniată cu textul, nu cu pictograma. */
+/** Linia dintre rânduri, aliniată cu textul. [inset] false: rândurile nu au pictogramă sau avatar. */
 @Composable
-fun RowDivider() {
-    HorizontalDivider(
-        color = VatraColors.Separator,
-        modifier = Modifier.padding(start = VatraDimens.Gap + LocalVatraStyle.current.iconTile + 14.dp),
-    )
+fun RowDivider(inset: Boolean = true) {
+    val start = if (inset) VatraDimens.Gap + LocalVatraStyle.current.iconTile + 14.dp else VatraDimens.Gap
+    HorizontalDivider(color = VatraColors.Separator, modifier = Modifier.padding(start = start))
 }
 
 /**
@@ -77,12 +75,14 @@ fun ListRow(
     title: String,
     modifier: Modifier = Modifier,
     detail: String? = null,
+    titleColor: Color = Color.Unspecified,
     detailColor: Color = Color.Unspecified,
     onClick: (() -> Unit)? = null,
+    enabled: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
-    val click = if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier
+    val click = if (onClick != null) Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick) else Modifier
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -94,7 +94,7 @@ fun ListRow(
     ) {
         leading?.invoke()
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(title, style = MaterialTheme.typography.titleMedium, color = titleColor)
             if (detail != null) {
                 Text(
                     detail,

@@ -289,7 +289,8 @@ class CallSession:
         # (cu puțin context), nu doar peste fereastra modelului: o rafală de replici nu le ocolește.
         span = all_segments[max(0, self._rules_upto - WINDOW + 1):]
         self._rules_upto = len(all_segments)
-        span_hints = filter_findings(rules.detect_segments(span), window_text(span))
+        span_text = "\n".join(text for _, text in span)  # tot șirul, nu doar fereastra de 6
+        span_hints = filter_findings(rules.detect_segments(span), span_text)
         specialists, triage_mode = await self._specialists(analyzed, budget)
         triage_ms = _ms(started)
         hints = rules.detect_segments(segments)  # prag minim + tipare pentru Verificator

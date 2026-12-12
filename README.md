@@ -48,6 +48,7 @@ Structura repo-ului:
 | --- | --- |
 | `android/` | Aplicația (un singur modul `app`, package `ro.vatra`): `core`, `ui.*`, `sensors.share`, `sensors.call`, `sensors.context`, `shield` |
 | `backend/app/` | `api/` (rute), `gate/`, `family/`, `companions/`, `stt/`, `shield/`, `worker/`, `llm.py`, `contracts.py` |
+| `backend/app/web/` | Pagina web pentru omul de sprijin (`/v1/web/`): HTML, CSS și module JS fără biblioteci, servite de `api/routes_web.py` cu CSP strict |
 | `backend/seed/` | Familia de demo, listele scutului, scenariile de apel și mesaj, alertele DNSC parafrazate |
 | `backend/scripts/` | `fake_call.py` (apel simulat), `stream_wav.py` (un fișier de sunet prin transcrierea reală), `laptop_listener.py` (rezerva cu microfonul laptopului), `check_message.py`, `haiku_smoke.py` |
 | `backend/eval/` | `run_scenarios.py`: măsurile de mai jos |
@@ -67,6 +68,8 @@ docker compose exec api python -m seed.gate_probe        # poarta respinge semna
 docker compose exec api python -m eval.run_scenarios     # măsurile pe scenariile de demo
 docker compose exec api python -m scripts.fake_call --url ws://localhost:8000/v1/companion/call --token <token Maria> --scenario bank_fraud
 ```
+
+**Pagina web pentru omul de sprijin** (de exemplu Ioana, de pe laptop): `http://localhost:8000/v1/web/`, pe server `https://cluj.solemtrix.ro/v1/web/`. Intră cu codul de invitație, ca pe telefon (`IOANA1` sau `ANDREI1` local); arată cererile și starea scutului, cu „Preiau cererea” și „E în siguranță”. Numărul de telefon stă doar pe telefoane, deci apelul pleacă de pe telefon. Fără notificări în browser; lista se reîmprospătează la 5 s doar cât fila e vizibilă.
 
 Pe serverul public (`cluj.solemtrix.ro`) seed-ul se rulează cu `--codes random`, care generează coduri de invitație greu de ghicit; pașii compleți sunt în [`infra/DEPLOY.md`](infra/DEPLOY.md).
 

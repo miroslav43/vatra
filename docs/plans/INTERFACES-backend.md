@@ -157,6 +157,7 @@ Nu importă nimic din `app.companions` și nici din `app.gate`. Erorile sunt `fa
 ## Procese
 
 - `app/main.py`: `app` (FastAPI). Lifespan: `settings.require_api()`, apoi `init_db()`. Toate routerele sub `/v1`, plus `GET /v1/health`. O eroare neprinsă întoarce 500 cu mesaj în română și se loghează fără mesajul excepției (doar ruta, tipul și cadrele). Loggerele `httpx`/`httpcore` sunt pe `WARNING`, ca URL-urile cerute să nu ajungă în log.
+- `app/api/routes_web.py`: pagina web a omului de sprijin, `GET /v1/web/` și fișierele din `app/web/` (listă fixă, citite la pornire), cu CSP doar 'self', `nosniff`, `no-referrer` și `no-store` pe `index.html`.
 - `app/worker/main.py`: `python -m app.worker.main`. `require_api()` (codul 2 la eroare), `init_db()`, buclă la 1 s cu `_tick()` (outbox, vezi mai sus) și heartbeat la 60 s; se oprește curat la SIGTERM.
 - `seed/gate_probe.py`: `python -m seed.gate_probe`. Trimite prin `gate.submit` 6 semnale greșite (`EXTRA_FIELD`, `BAD_SITUATION`, `MISSING_FIELD`, `NO_CONSENT`, `UNKNOWN_TYPE`, `NOT_AUTO_SEND`) și afișează decizia fiecăruia. Iese cu codul 0 dacă toate deciziile sunt cele așteptate. Rămân în urmă doar intrările `REJECT` din jurnal.
 - `seed/seed.py`: `python -m seed.seed [--reset]`, idempotent (inserează doar rândurile lipsă, `ON CONFLICT DO NOTHING`). `--reset` face `TRUNCATE` pe toate tabelele din metadata, inclusiv `domain_verdicts`. Funcții: `reset_all(db)`, `seed_family(db) -> dict[str, int]`. WP-A3 adaugă aici listele scutului.
@@ -171,6 +172,7 @@ Toate sub `/v1`, cu `Authorization: Bearer` în afară de `health` și `accept`.
 | `GET /health` | `HealthResponse` | gata | — |
 | `POST /invites/{code}/accept` | `AcceptResponse` | gata | WP-00a |
 | `POST /devices/push-token` | `OkResponse` | gata | WP-00a |
+| `POST /devices/logout` | `OkResponse` | gata | pagina web |
 | `POST /companion/check` | `CheckResponse` | răspuns fix (risk high) | WP-B1 |
 | `WS /companion/call` | — | acceptă și închide (1000) | WP-B2 |
 | `POST /families` | `AcceptResponse` (201), fără Bearer | gata | WP-A1 |
@@ -208,6 +210,7 @@ Stub-urile au deja dependențele (`current_member`, `get_db`) și corpul validat
   - `delivery_status` este cea mai avansată dintre livrări, iar `helper_name` este omul de sprijin asignat.
 - `accept`: doar destinatarii cu acces (titularul primește 403). Trece cererea în `ACCEPTED` și anulează `ESCALATE`; pe o cerere deja `ACCEPTED` întoarce tot `ACCEPTED`, pe una `CLOSED` dă 409.
 - `close`: titularul sau un destinatar cu acces; repetat, întoarce tot `CLOSED`.
+- `POST /devices/logout` (corp `{}`): revocă doar dispozitivul curent, cel din spatele tokenului (`revoked_at` = acum, `push_token` = null), apoi întoarce `{ok: true}`. Același token primește apoi 401 (și la un al doilea `logout`); celelalte dispozitive ale membrului rămân valide.
 - `PUT /me/consents`: 422 dacă nu cere nicio schimbare, 404 pentru consimțământul altcuiva, 409 pentru o schimbare pe un consimțământ revocat.
 
 **`accept`**: codul se normalizează la majuscule; 404 dacă nu există, 410 dacă a expirat sau și-a atins `max_uses`. Dacă invitația are `member_id`, dispozitivul nou se leagă de acel membru (invitațiile din seed sunt reutilizabile, deci fiecare accept creează încă un dispozitiv, fără să le revoce pe cele vechi); altfel se creează un membru nou din invitație. `helpers` și `supported` vin din `support_links` active, ordonate după `priority`.

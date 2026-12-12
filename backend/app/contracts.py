@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import StrEnum
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -143,6 +143,9 @@ MINOR_BLOCKED_CATEGORIES: frozenset[Category] = frozenset({Category.GAMBLING, Ca
 REQUEST_ID_PATTERN = r"^[A-Za-z0-9_-]{8,64}$"
 DOMAIN_PATTERN = r"^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$"
 DOMAIN_MAX_LENGTH = 253
+# Câți oameni de sprijin își poate alege cineva (PUT /me/helpers); ordinea = cine e anunțat primul.
+MAX_HELPERS = 5
+MEMBER_ID_MAX_LENGTH = 80
 
 
 class Model(BaseModel):
@@ -278,6 +281,37 @@ class ConsentUpdate(Model):
     grant_id: str
     auto_send: bool | None = None
     revoked: bool | None = None
+
+
+class ConsentCreate(Model):
+    """`POST /me/consents`: acordul meu pentru un om de sprijin activ (titularul sunt eu)."""
+
+    recipient_id: str = Field(min_length=1, max_length=MEMBER_ID_MAX_LENGTH)
+    signal_type: Literal[SignalType.HELP_REQUEST]
+    auto_send: bool
+
+
+class FamilyDetail(Model):
+    id: str
+    name: str
+    time_zone: str
+
+
+class MyFamilyResponse(Model):
+    """`GET /me/family`: doar familia mea; `helpers`/`supported` ca la `accept`, din legăturile active."""
+
+    family: FamilyDetail
+    members: list[MemberOut]
+    helpers: list[PersonRef]
+    supported: list[PersonRef]
+
+
+class HelpersUpdate(Model):
+    """`PUT /me/helpers`: oamenii mei de sprijin, în ordinea priorității (primul e anunțat primul)."""
+
+    helper_ids: list[Annotated[str, Field(min_length=1, max_length=MEMBER_ID_MAX_LENGTH)]] = Field(
+        max_length=MAX_HELPERS
+    )
 
 
 class JournalEntryOut(Model):

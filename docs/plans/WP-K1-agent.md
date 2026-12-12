@@ -45,7 +45,8 @@ dacă se bate cap în cap cu ce a scris părintele. Regulile din `decide` hotăr
    La fel între un canal și video-urile lui (`channels.py`): ce a oprit sau a întors un om pe canal nu se permite pe
    video, și invers. După un „Nu” la o propunere de treaptă, agentul nu o mai schimbă până nu se salvează din nou
    setările lui.
-2. **A doua cerere** după un „nu” al agentului ajunge la părinte.
+2. **A doua cerere** după un „nu” al agentului ajunge la părinte. După un „nu” al părintelui, copilul primește același
+   răspuns timp de 24 de ore, fără altă notificare; apoi poate cere din nou.
 3. **Totul e în jurnal** („Ce a hotărât Vatra”), cu motivul și „Întoarce”. Cel mult o notificare pe zi, seara.
 4. **Copilul primește doar texte fixe.** Motivul adevărat ar spune ce a scris părintele despre el.
 5. **Limite:** 20 de aprobări pe zi; 3 adăugări pe zi și 10 pe săptămână; minutele cu cel mult 15 pe săptămână, între

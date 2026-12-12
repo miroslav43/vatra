@@ -1,4 +1,4 @@
-"""Sonda legăturii părinte–copil (WP-K2): contul copilului, telefonul lui, al doilea tutore și ieșirea din familie.
+"""Sonda legăturii părinte–copil (WP-K3): contul copilului, telefonul lui, al doilea tutore și ieșirea din familie.
 
     python -m seed.family_probe
 

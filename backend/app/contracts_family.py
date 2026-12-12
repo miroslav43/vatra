@@ -1,4 +1,4 @@
-"""Contractul pentru „Familia mea”: invitațiile trimise, numele și rolul meu, ieșirea din familie (WP-K2)."""
+"""Contractul pentru „Familia mea”: invitațiile trimise, numele și rolul meu, ieșirea din familie (WP-K3)."""
 
 from __future__ import annotations
 

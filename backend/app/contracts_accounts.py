@@ -1,4 +1,4 @@
-"""Contractul conturilor (docs/plans/WP-K2-conturi.md). Forma exactă a numelui și a parolei o verifică
+"""Contractul conturilor (docs/plans/WP-K3-conturi.md). Forma exactă a numelui și a parolei o verifică
 `app/accounts/rules.py`, ca mesajul să fie în română; aici sunt doar limitele largi."""
 
 from __future__ import annotations

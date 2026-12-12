@@ -1,4 +1,4 @@
-"""Sonda conturilor (WP-K2): intrarea cu nume și parolă, recuperarea și dispozitivele, verificate prin HTTP.
+"""Sonda conturilor (WP-K3): intrarea cu nume și parolă, recuperarea și dispozitivele, verificate prin HTTP.
 
     python -m seed.accounts_probe
 

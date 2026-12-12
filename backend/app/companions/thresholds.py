@@ -54,7 +54,7 @@ TIMEOUT_VERIFIER = _float("TIMEOUT_VERIFIER", 5.0)
 TIMEOUT_JUDGE = _float("TIMEOUT_JUDGE", 3.0)
 TIMEOUT_EXPLAINER = _float("TIMEOUT_EXPLAINER", 3.0)
 TIMEOUT_CONTENT = _float("TIMEOUT_CONTENT", 5.0)
-TIMEOUT_COORDINATOR = _float("TIMEOUT_COORDINATOR", 3.0)
+# Coordonatorul (zona familiei) își ia timpul din config: COORDINATOR_TIMEOUT_S.
 
 # Bugetul lanțului pentru un mesaj verificat (F2): sub 5 secunde.
 CHECK_BUDGET_S = _float("CHECK_BUDGET_S", 5.0)

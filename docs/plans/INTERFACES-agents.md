@@ -82,7 +82,7 @@ Comportament:
 Constante (fiecare suprascriibilă cu `VATRA_<NUME>`, de ex. `VATRA_WARN_FIRM=0.75`):
 `WARN_SOFT=0.5`, `WARN_FIRM=0.8`, `CONTENT_BLOCK=0.85`, `CONTENT_WARN=0.5`;
 `TIMEOUT_TRIAGE=2`, `TIMEOUT_CALLS=4`, `TIMEOUT_MESSAGES=4`, `TIMEOUT_VERIFIER=5`,
-`TIMEOUT_JUDGE=3`, `TIMEOUT_EXPLAINER=3`, `TIMEOUT_CONTENT=5`, `TIMEOUT_COORDINATOR=3` (secunde);
+`TIMEOUT_JUDGE=3`, `TIMEOUT_EXPLAINER=3`, `TIMEOUT_CONTENT=5` (secunde; Coordonatorul: `COORDINATOR_TIMEOUT_S=3` în `app/config.py`);
 `CHECK_BUDGET_S=5`, `MESSAGE_TRIAGE="rules"` (sau `"model"`), `MEMORY_TTL_S=600`, `AI_VERDICT_DAYS=30`.
 
 ```python
@@ -443,8 +443,8 @@ def confirm_choice(db, subject_id, chosen, signal_for, *, auto, exclude=frozense
 2. Uneltele din specificație (`send_help_request`, `escalate`) nu sunt date modelului: el întoarce
    doar `helper_id` și `reason`, iar codul face trimiterea după validare și după reconfirmarea
    consimțământului (principiile 3 și 8).
-3. `COORDINATOR_TIMEOUT_S` stă în `app/config.py` și env (cerința); `thresholds.TIMEOUT_COORDINATOR`
-   rămâne nefolosit.
+3. `COORDINATOR_TIMEOUT_S` stă în `app/config.py` și env (cerința); constanta dublă din
+   `thresholds.py` a fost scoasă (zona familiei nu importă din `companions/`).
 4. Comportament păstrat: dacă consimțământul regulii (primul valid după prioritate) ar fi respins
    (de exemplu `NOT_AUTO_SEND` la o cerere automată), Coordonatorul nu rulează, iar poarta respinge cu
    același motiv ca înainte.

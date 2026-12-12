@@ -15,11 +15,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import delete, text, update
+from sqlalchemy import delete, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.contracts import Role, SignalType, VerdictSource
+from app.contracts import Category, Role, SignalType, VerdictSource
 from app.db import (
     Base,
     ConsentGrant,
@@ -33,7 +33,9 @@ from app.db import (
     session_scope,
     utcnow,
 )
+from app.db_shield_lists import ListOrigin
 from app.shield.lists import LIST_SOURCES, read_domain_file
+from app.shield.memberships import insert_memberships, list_name
 
 FAMILY_ID = "fam_pop"
 
@@ -136,13 +138,24 @@ SHIELD_DIR = Path(__file__).resolve().parent / "shield"
 _SHIELD_BATCH = 1000
 
 
-def _shield_rows(now: datetime) -> list[dict[str, Any]]:
-    """Domeniile din seed/shield/*.txt; un domeniu aflat în două liste intră o singură dată."""
-    rows: dict[str, dict[str, Any]] = {}
+ListFile = tuple[str, Category, tuple[str, ...]]
+
+
+def _read_lists() -> tuple[ListFile, ...]:
+    """Fișierele din seed/shield/: (nume, categorie, domenii unice)."""
+    files: list[ListFile] = []
     for file_name, category in LIST_SOURCES:
         domains, rejected = read_domain_file(SHIELD_DIR / file_name)
         if rejected:
             print(f"seed: {file_name}: {rejected} linii respinse (nu sunt domenii valide)")
+        files.append((file_name, category, domains))
+    return tuple(files)
+
+
+def _shield_rows(lists: tuple[ListFile, ...], now: datetime) -> list[dict[str, Any]]:
+    """Domeniile din seed/shield/*.txt; un domeniu aflat în două liste intră o singură dată."""
+    rows: dict[str, dict[str, Any]] = {}
+    for _file_name, category, domains in lists:
         for domain in domains:
             rows.setdefault(domain, {
                 "domain": domain,
@@ -156,13 +169,16 @@ def _shield_rows(now: datetime) -> list[dict[str, Any]]:
 
 
 def seed_shield(db: Session) -> int:
-    """Listele scutului în domain_verdicts (source=LIST, încredere 1,0, fără expirare).
+    """Listele scutului în domain_verdicts (source=LIST, încredere 1,0, fără expirare) și în
+    shield_list_entries (din ce fișier vine fiecare domeniu, origin=SEED).
 
     Idempotent: un rând LIST existent rămâne neatins; un verdict AI/REVIEW pentru un domeniu
     aflat acum într-o listă devine LIST (regula bate modelul). Întoarce câte rânduri au intrat.
     """
     table = DomainVerdict.__table__
-    rows = _shield_rows(utcnow())
+    now = utcnow()
+    lists = _read_lists()
+    rows = _shield_rows(lists, now)
     conn = db.connection()
     changed = 0
     for start in range(0, len(rows), _SHIELD_BATCH):
@@ -174,7 +190,24 @@ def seed_shield(db: Session) -> int:
             where=table.c.source != VerdictSource.LIST.value,
         ).returning(table.c.domain)
         changed += len(conn.execute(statement).all())
+    _seed_memberships(db, lists, now)
     return changed
+
+
+def _seed_memberships(db: Session, lists: tuple[ListFile, ...], now: datetime) -> None:
+    """Apartenența la liste. Un domeniu scos din ONJN de sincronizare (rând LIST cu categoria
+    `none`) nu primește înapoi intrarea: seed-ul nu reînvie ce a scos lista oficială."""
+    lifted = frozenset(
+        db.scalars(
+            select(DomainVerdict.domain).where(
+                DomainVerdict.source == VerdictSource.LIST.value,
+                DomainVerdict.category == Category.NONE.value,
+            )
+        )
+    )
+    for file_name, _category, domains in lists:
+        kept = (domain for domain in domains if domain not in lifted)
+        insert_memberships(db, list_name(file_name), kept, ListOrigin.SEED, now)
 
 
 def _with_timestamps(model: type[Base], row: dict[str, Any], now: datetime) -> dict[str, Any]:

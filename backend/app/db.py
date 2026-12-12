@@ -69,7 +69,9 @@ class OutboxStatus(StrEnum):
 
 class AppealStatus(StrEnum):
     OPEN = "OPEN"
-    RESOLVED = "RESOLVED"
+    RESOLVED = "RESOLVED"  # nefolosit; rămâne pentru rândurile vechi
+    ACCEPTED = "ACCEPTED"  # recenzentul a deblocat domeniul (ALLOW)
+    REJECTED = "REJECTED"  # recenzentul l-a lăsat blocat (BLOCK)
 
 
 # ------------------------------------------------------------------ motorul
@@ -319,3 +321,4 @@ class DomainAppeal(Base):
 # Tabelele noi din coloana „Țintă”, fiecare în modulul lui (create_all și seed --reset le văd).
 from app import db_plans  # noqa: E402,F401
 from app import db_dns  # noqa: E402,F401
+from app import db_shield_lists  # noqa: E402,F401

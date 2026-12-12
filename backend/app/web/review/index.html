@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Vatra · Recenzia contestațiilor</title>
+  <link rel="icon" href="../web/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../web/app.css">
+  <link rel="stylesheet" href="review.css">
+  <script type="module" src="review.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <span class="brand">Vatra · Recenzie</span>
+      <div class="who" id="who" hidden>
+        <button id="logout" type="button" class="link-button">Ieși</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <noscript>
+      <p class="message error">Pagina are nevoie de JavaScript ca să arate contestațiile.</p>
+    </noscript>
+
+    <section id="view-login" hidden>
+      <h1 tabindex="-1">Recenzia contestațiilor</h1>
+      <p class="lead">Pentru echipa Vatra. Scrie tokenul de recenzent (<code>REVIEW_TOKEN</code> de pe server).</p>
+      <p id="login-info" class="message ok" role="status" hidden></p>
+      <!-- Câmpul nu are `name`: fără JavaScript formularul nu trimite tokenul nicăieri. -->
+      <form id="login-form" method="post" action="." autocomplete="off" novalidate>
+        <label for="token">Tokenul de recenzent</label>
+        <input id="token" type="password" autocomplete="off" spellcheck="false" maxlength="256"
+               required aria-describedby="login-error">
+        <p id="login-error" class="message error" role="alert" hidden></p>
+        <button id="login-submit" type="submit" class="button primary">Intră</button>
+      </form>
+      <p class="note">Tokenul rămâne doar în această filă și se uită când o închizi. Contestațiile nu spun cine le-a trimis.</p>
+    </section>
+
+    <section id="view-queue" hidden>
+      <h1 tabindex="-1">Contestații</h1>
+      <div id="stats" class="stats" aria-live="polite"></div>
+      <div class="toolbar" role="group" aria-label="Ce contestații arăt">
+        <button id="filter-open" type="button" class="chip" aria-pressed="true">Doar deschise</button>
+        <button id="filter-all" type="button" class="chip" aria-pressed="false">Toate</button>
+        <button id="reload" type="button" class="chip">Reîncarcă</button>
+      </div>
+      <p id="queue-error" class="message error" role="alert" hidden></p>
+      <p id="queue-info" class="message ok" role="status" hidden></p>
+      <div id="queue-list" aria-live="polite"></div>
+      <p class="note">„Deblochează” scrie verdictul unui om (nu mai blochează) și închide contestațiile ca acceptate. „Rămâne blocat” păstrează blocarea, cu categoria aleasă, și le închide ca respinse. Telefoanele primesc schimbarea la următoarea sincronizare a listei (cel mult 15 minute). Domeniile din lista oficială ONJN nu se pot debloca aici.</p>
+    </section>
+  </main>
+</body>
+</html>

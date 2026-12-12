@@ -163,6 +163,8 @@ Numerele de telefon stau doar în DataStore, pe telefon, și nu pleacă niciodat
 
 Enumerările se salvează prin numele constantei, cu convertorul implicit din Room.
 
+**Lista dinamică a scutului (`ShieldSyncWorker`, `ShieldRules`), coloana „Țintă”:** `add` din `GET /shield/lists` intră ca `ShieldDomain(..., source=AI, action=BLOCK)`; fiecare domeniu din `remove` (deblocat de recenzent sau scos din lista ONJN pe server) intră ca **excepție** `ShieldDomain(domain, Category.NONE, VerdictSource.REVIEW, ShieldAction.ALLOW)`, nu se mai șterge doar rândul: domeniul poate fi încă în `assets/shield/`. În `ShieldRules.decide`: un BLOCK dinamic pe orice sufix blochează primul (de la cel mai specific); apoi listele din assets, sărind peste intrarea care are o excepție cu exact același nume; un domeniu-părinte sau un subdomeniu listat separat blochează în continuare (pe dubiu, telefonul e mai strict decât serverul). Excepția face domeniul „cunoscut”, deci nu se trimite la `classify`. La instantaneul complet (`since=0`) excepțiile (sursa REVIEW) se șterg și se refac din `remove`, ca restul rândurilor venite de la server.
+
 ### Navigarea (`ro.vatra.app.Nav.kt`)
 
 ```kotlin

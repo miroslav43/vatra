@@ -22,6 +22,7 @@ import ro.vatra.core.db.ShieldDomain
 import ro.vatra.core.db.ShieldMeta
 import ro.vatra.core.db.ShieldMetaKeys
 import ro.vatra.core.db.VatraDb
+import ro.vatra.core.model.Category
 import ro.vatra.core.model.MINOR_BLOCKED_CATEGORIES
 import ro.vatra.core.model.ShieldAction
 import ro.vatra.core.model.ShieldListsResponse
@@ -32,9 +33,13 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
- * Lista dinamică: `GET /shield/lists?since=N` → `add` intră în Room (ShieldDomain), `remove` iese,
- * apoi se salvează `version` în ShieldMetaKeys.LISTS_VERSION. Serviciul scutului observă tabelul, deci
- * regulile se schimbă fără repornire.
+ * Lista dinamică: `GET /shield/lists?since=N` → `add` intră în Room (ShieldDomain, BLOCK), iar fiecare
+ * domeniu din `remove` devine o excepție (ShieldDomain ALLOW, sursa REVIEW), apoi se salvează `version` în
+ * ShieldMetaKeys.LISTS_VERSION. Serviciul scutului observă tabelul, deci regulile se schimbă fără repornire.
+ *
+ * `remove` înseamnă „serverul nu mai blochează domeniul”: deblocat de recenzent sau scos din lista ONJN.
+ * Domeniul poate fi încă în listele din assets, deci nu ajunge să ștergem rândul din Room: excepția
+ * [ShieldRules] acoperă intrarea din assets pentru același nume (vezi ShieldRules.decide).
  *
  * `since=0` întoarce instantaneul complet: atunci rândurile cu source AI/REVIEW se șterg toate și se pun
  * cele din `add`. Dacă serverul răspunde cu o versiune mai mică decât cea salvată (baza lui a fost
@@ -104,6 +109,8 @@ class ShieldSyncWorker(context: Context, params: WorkerParameters) : CoroutineWo
             ShieldDomain(domain, entry.category, VerdictSource.AI, action)
         }
         val removals = response.remove.map(ShieldRules::normalize).filter(::isValidDomain)
+        // Excepția înlocuiește (aceeași cheie) un BLOCK primit mai devreme pentru domeniu.
+        val exceptions = removals.map { ShieldDomain(it, Category.NONE, VerdictSource.REVIEW, ShieldAction.ALLOW) }
         val skipped = response.add.size - additions.size
         db.withTransaction {
             val dao = db.shieldDomains()
@@ -111,7 +118,7 @@ class ShieldSyncWorker(context: Context, params: WorkerParameters) : CoroutineWo
                 dao.all().filter { it.source in SERVER_SOURCES }.map { it.domain }
                     .chunked(SQL_CHUNK).forEach { dao.deleteAll(it) }
             }
-            removals.chunked(SQL_CHUNK).forEach { dao.deleteAll(it) }
+            exceptions.chunked(SQL_CHUNK).forEach { dao.upsertAll(it) }
             if (additions.isNotEmpty()) dao.upsertAll(additions)
             db.shieldMeta().put(ShieldMeta(ShieldMetaKeys.LISTS_VERSION, response.version.toString()))
         }
@@ -128,7 +135,7 @@ class ShieldSyncWorker(context: Context, params: WorkerParameters) : CoroutineWo
         private const val FORBIDDEN = 403
         private const val SQL_CHUNK = 500               // sub limita de variabile SQLite
 
-        /** Rândurile venite de la server; la un instantaneu complet (since=0) se înlocuiesc toate. */
+        /** Rândurile venite de la server (inclusiv excepțiile din `remove`); la since=0 se înlocuiesc toate. */
         private val SERVER_SOURCES = setOf(VerdictSource.AI, VerdictSource.REVIEW)
 
         /** O sincronizare acum (la pornirea scutului) și una la fiecare 15 minute. */

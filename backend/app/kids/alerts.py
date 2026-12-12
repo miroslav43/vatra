@@ -64,6 +64,14 @@ ADVICE: dict[KidAlertCategory, list[str]] = {
         "Ai grijă ca lucrurile periculoase din casă să nu-i fie la îndemână.",
         "Dacă cineva e în pericol acum, sună la 112. " + _CHILD_LINE,
     ],
+    KidAlertCategory.EXTREMISM: [
+        "O căutare nu înseamnă că s-a hotărât. Adesea e furie, singurătate sau un video care l-a impresionat.",
+        "Poți începe așa: „Am văzut că te interesează grupările astea. Ce te atrage la ei? Vreau să înțeleg.”",
+        "Ascultă fără să-l ridiculizezi. Cine recrutează îi spune copilului că familia nu-l înțelege.",
+        "Întreabă cu cine vorbește online despre asta și păstrați mesajele. Dacă cineva îl îndeamnă la violență "
+        "sau la plecare, anunță poliția (112).",
+        _CHILD_LINE,
+    ],
 }
 
 

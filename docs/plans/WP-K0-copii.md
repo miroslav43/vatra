@@ -36,7 +36,8 @@ serverului, nu din ceasul aparatului, pe care copilul îl poate muta.
    - caută o linie de ajutor (116 111, Telefonul Copilului, „cu cine pot vorbi”) → nu se salvează nimic;
    - abuz în familie → copilul vede 116 111 și 112, **nu se salvează nimic și nu află niciun tutore**,
      `guardian_told=false`; nici în log nu apare categoria;
-   - ceva grav (`KidAlertCategory`) → copilul vede ajutorul, tutorele primește categoria și ora, textul
+   - ceva grav (`KidAlertCategory`, inclusiv EXTREMISM: vrea să se alăture unei grupări sau să facă un atentat,
+     nu curiozitatea) → copilul vede ajutorul, tutorele primește categoria și ora, textul
      căutării nu se salvează, `guardian_told=true`;
    - la îndoială între abuz și altceva grav → se tratează ca abuz. Îndoială înseamnă: o rudă sau „acasă” într-o
      căutare gravă, ori „sunt bătută” fără să spună de cine (bullying doar când cel care lovește e un copil: „colegii mă bat”);

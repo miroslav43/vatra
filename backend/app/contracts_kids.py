@@ -88,6 +88,7 @@ class KidAlertCategory(StrEnum):
     BULLYING = "BULLYING"
     GROOMING = "GROOMING"
     VIOLENCE = "VIOLENCE"
+    EXTREMISM = "EXTREMISM"   # vrea să se alăture unei grupări extremiste sau să facă un atentat; nu curiozitatea
 
 
 class SearchTheme(StrEnum):

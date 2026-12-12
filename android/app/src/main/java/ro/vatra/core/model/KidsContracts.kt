@@ -71,6 +71,9 @@ enum class KidAlertCategory(val label: String) {
     @SerialName("BULLYING") BULLYING("Hărțuire între copii"),
     @SerialName("GROOMING") GROOMING("Un adult necunoscut insistă"),
     @SerialName("VIOLENCE") VIOLENCE("Violență"),
+    @SerialName("EXTREMISM") EXTREMISM("Atras de o grupare extremistă"),
+    /** O categorie adăugată pe server după versiunea asta a aplicației: alerta apare, cu un nume general. */
+    @SerialName("OTHER") OTHER("Ceva grav"),
 }
 
 // -------------------------------------------------------------- conectarea
@@ -237,7 +240,7 @@ data class HistoryResponse(val days: List<HistoryDay>)
 @Serializable
 data class KidAlertOut(
     val id: String,
-    val category: KidAlertCategory,
+    val category: KidAlertCategory = KidAlertCategory.OTHER,   // coerceInputValues: necunoscută → OTHER
     @SerialName("created_at") val createdAt: String,
     val seen: Boolean,
     val advice: List<String>,

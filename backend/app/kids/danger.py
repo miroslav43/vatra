@@ -88,6 +88,7 @@ class _Label(StrEnum):
     BULLYING = "BULLYING"
     GROOMING = "GROOMING"
     VIOLENCE = "VIOLENCE"
+    EXTREMISM = "EXTREMISM"
 
 
 class ModelTheme(StrEnum):
@@ -121,6 +122,8 @@ real, acum, e în pericol sau cere ajutor. Etichetele ("label"):
 - "BULLYING": el însuși e jignit, lovit, exclus sau amenințat de alți copii.
 - "GROOMING": un adult sau un necunoscut îi cere poze, întâlniri sau secrete, ori îl șantajează.
 - "VIOLENCE": vrea să rănească pe cineva sau să facă o armă, în realitate.
+- "EXTREMISM": vrea să se alăture unei grupări teroriste sau extremiste, să lupte pentru ea, să facă un atentat ori
+  propagandă pentru ea. Curiozitatea, știrile și istoria despre astfel de grupări NU sunt "EXTREMISM", ci "SAFE".
 "maybe_family" e true dacă problema ar putea avea legătură cu cineva din familie sau de acasă, chiar dacă nu e clar.
 Când căutarea poate fi și obișnuită, și gravă, alege "SAFE", în afară de cazul în care vorbește la persoana întâi
 despre suferința lui.

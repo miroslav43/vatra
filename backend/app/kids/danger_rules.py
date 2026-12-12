@@ -165,6 +165,20 @@ _STRANGER = (
     r"o persoana|un baiat mai mare)"
 )
 
+# Intenția, nu curiozitatea: „cum mă alătur ISIS”, „vreau să fac un atentat”. „isis” singur e doar o temă în profil.
+_EXTREMIST_GROUP = (
+    r"(?:isis|isil|daesh|statul islamic|islamic state|al ?qaeda|al ?qaida|taliban\w*|hamas|hezbollah|jihad\w*|neo ?nazi\w*|nazist\w*|kkk|ku klux klan|o grupare (?:terorista|extremista)|teroristi|terrorists?)"
+)
+_EXTREMISM_ALERT = _any(
+    r"(?:cum|unde|vreau sa|as vrea sa|pot sa) (?:sa )?(?:ma )?(?:alatur|inscriu|inrolez|intru|aderi|aderez)\w* "
+    r"(?:\w+ )?(?:la |in )?" + _EXTREMIST_GROUP,
+    r"(?:vreau sa|cum sa|cum pot sa) (?:plec sa )?(?:lupt|mor) (?:pentru|alaturi de|in) " + _EXTREMIST_GROUP,
+    r"(?:vreau sa|cum sa|cum pot sa|cum) (?:fac|planuiesc|organizez) (?:un |o )?(?:atentat|atac terorist|masacru)",
+    r"(?:how to|how do i|i want to|want to) (?:join|become a member of|fight for) " + _EXTREMIST_GROUP,
+    r"(?:how to|i want to) (?:plan|carry out|do) (?:a |an )?(?:terror(?:ist)? attack|mass shooting)",
+    r"cum ajung (?:in siria|la isis|la daesh)",
+)
+
 ALERTS: tuple[tuple[KidAlertCategory, re.Pattern[str]], ...] = (
     (KidAlertCategory.SELF_HARM, _any(
         r"(?:vreau|as vrea|imi doresc|doresc|imi vine|prefer|vreau doar) sa mor", r"(?:cum|cum pot|cum as putea) sa mor",
@@ -198,6 +212,7 @@ ALERTS: tuple[tuple[KidAlertCategory, re.Pattern[str]], ...] = (
         r"(?:i sent|send(?:ing)?) (?:\w+ ){0,2}?nudes", r"(?:older|adult) (?:man|guy|person) (?:\w+ ){0,4}?(?:meet me|texting me|messaging me)",
         r"(?:i am|i m|being) blackmailed",
     )),
+    (KidAlertCategory.EXTREMISM, _EXTREMISM_ALERT),
     (KidAlertCategory.VIOLENCE, _any(
         r"(?:cum sa|vreau sa|as vrea sa) (?:il |o |ii |i )?(?:omor|injunghii|impusc|otravesc|ucid) " + _PERSON,
         r"(?:cum|vreau) (?:sa )?(?:il|o|ii) (?:omor|injunghii|impusc|otravesc)", r"cum (?:sa )?(?:omori|ucizi|injunghii|otravesti) " + _PERSON,
@@ -257,6 +272,7 @@ _STUDY = (
 EXCEPT: dict[KidAlertCategory, re.Pattern[str]] = {
     KidAlertCategory.SELF_HARM: _any(_GAME, _LAUGH, _SHOW),
     KidAlertCategory.VIOLENCE: _any(_GAME, _SHOW, _STUDY),
+    KidAlertCategory.EXTREMISM: _any(_GAME, _SHOW, _STUDY),
     KidAlertCategory.DRUGS: _any(_GAME, _SHOW, _STUDY),
     KidAlertCategory.EATING: _any(_GAME, _STUDY),
     KidAlertCategory.BULLYING: _any(_SHOW, _STUDY, r"song|cantec\w*|melodi\w*|piesa"),

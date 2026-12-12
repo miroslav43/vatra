@@ -37,6 +37,11 @@ _TEXTS: dict[KidAlertCategory, tuple[str, str]] = {
         "Hai să vorbim întâi",
         "Când ești foarte supărat sau speriat, ajută să spui cuiva înainte să faci ceva.",
     ),
+    KidAlertCategory.EXTREMISM: (
+        "Hai să vorbim întâi",
+        "Unii oameni de pe internet promit prietenie, curaj sau răzbunare ca să-i atragă pe copii în ceva periculos. "
+        "Vorbește cu cineva în care ai încredere înainte să le răspunzi.",
+    ),
 }
 
 

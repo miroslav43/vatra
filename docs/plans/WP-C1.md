@@ -68,3 +68,33 @@ FCM, înlocuit cu polling cât aplicația e deschisă; escaladarea o arătăm di
 ## Note de la agent
 
 _Aici agentul notează ce lipsește din contracte, ce a rămas de verificat pe telefon și orice abatere._
+
+**Ce s-a făcut.** Pornirea fără token duce la onboarding. RolePicker rămâne doar intrare de dezvoltare: un link „Dezvoltare” sub onboarding, numai în debug, sau `adb shell am start -n ro.vatra/.app.MainActivity --es ro.vatra.route rolePicker`, tot numai în debug. Onboarding-ul are pașii: cod → `accept` → `Session.save` → `POST_NOTIFICATIONS` → token FCM (dacă `Push.isAvailable`) → numerele oamenilor de sprijin → „Pornește protecția la apeluri” (doar ELDER, 2 pași, fiecare cu „Mai târziu”) → numerele celor sprijiniți → `onDone`. Mai sunt făcute coada (Room + WorkManager), FCM, ecranele bunicii și cele ale omului de sprijin. Semnăturile din INTERFACES §3 au rămas neschimbate, inclusiv `HelpQueue.enqueue`.
+
+**Semnături noi:**
+- `ro.vatra.app`: `const val EXTRA_ROUTE = "ro.vatra.route"` și `MainActivity.intentFor(context, route): Intent` (flags NEW_TASK|CLEAR_TOP|SINGLE_TOP; ruta se tratează și în `onNewIntent`). **Rutele acceptate prin extra** sunt `helperInbox`, `elderHome`, `minorHome`, `journal`, `consents`, `request/{id}` și `block/{domain}/{category}`; `rolePicker` doar în debug. `helpNow` și `onboarding` se refuză, ca o aplicație străină să nu poată trimite o cerere de ajutor. Ruta se aplică doar dacă există sesiune. WP-C3 folosește `MainActivity.intentFor(ctx, Routes.block(domain, category.wire))` pentru notificarea de blocare.
+- `ro.vatra.core.queue`: `HelpQueue.observe(context, requestId): Flow<OutboxItem?>`, `HelpQueue.resumePending(context)` (chemată la pornire, cu sesiune), `HelpQueue.schedule(context, requestId)` și `class HelpSendWorker`. Lucrul e unic pe `help-send-<requestId>` (KEEP), cu constrângere CONNECTED, backoff exponențial de 10 s și expedited cu fallback la lucru obișnuit; pe API 29–30 arată notificarea „Trimit cererea de ajutor…”. 2xx → SENT + incidentId; 4xx în afară de 408/429 → FAILED; altfel retry, cel mult 30 de încercări, apoi FAILED.
+- `ro.vatra.core.push`: `object InboxEvents { val refresh: SharedFlow<Unit>; fun requestRefresh() }`, `object PushRegistration { suspend registerCurrentToken(context); suspend register(token); registerInBackground(context, token?) }`, `object HelpNotifications { show(context, kind) }` și `VatraMessagingService.KEY_KIND = "kind"`. Tokenul FCM se retrimite la fiecare pornire cu sesiune.
+- `ro.vatra.app.onboarding`: `ProtectionSetup(onFinished)` (refolosit pe ecranul bunicii, unde apare „Pornește protecția la apeluri” cât timp nu e pornită), `isAccessibilityEnabled`, `isCallScreeningHeld` și `isCallProtectionReady`.
+- `ro.vatra.ui.theme` (adăugiri): `VatraScreen`, `BigButton`, `SecondaryButton`, `SmallLink`, `HelpNowButton`, `MessageBox`/`MessageKind`, `InfoCard`, `LoadingBlock`, `BackLink`; `Texts.kt` (`signalTypeLabel`, `situationText`, `helpHeadline`, `urgencyText`, `incidentStateText`, `formatLocalTime`); `Phone.kt` (`openDialer` cu ACTION_DIAL, `PhoneDialog`, `PhoneField`, `savePhone`); `PollWhileVisible` (rulează doar cât ecranul e STARTED); `UiResult`/`uiCall` (erori → `NetErrors.userMessage`).
+
+**Ce lipsește din contract și abateri:**
+1. **`IncidentOut` nu are `subject_id`**, doar `subject_name`. `RequestScreen` află persoana în ordinea: nume unic în `Session.supported()` → `subject_id` din `GET /inbox` pentru incident → singura persoană sprijinită. Propun `subject_id` în `IncidentOut` (PR A+C). Până atunci rămâne `TODO(contract)` în `ui/helper/RequestSubject.kt`.
+2. **Un 2xx cu `decision=REJECT`** la `/companion/help` (poarta nu a găsit destinatar) trece în coadă ca **FAILED**, nu ca SENT. Altfel bunica ar vedea „Trimisă” pentru o cerere pe care nu o primește nimeni.
+3. **FCM în fundal:** un mesaj cu `notification` îl afișează sistemul pe canalul `help`. La atingere, MainActivity primește extra-ul `kind` și deschide inbox-ul. Un mesaj doar cu date, sau primit cu aplicația în prim-plan, trece prin `onMessageReceived`, care afișează notificarea generică și emite `InboxEvents`.
+4. Pentru orice `SHIELD_STATUS`, notificarea spune „O protecție s-a oprit”, chiar dacă `active=true`, cum cere §3.
+5. Bunica are și butonul „Sunt bine, închide cererea” (`close`), fiindcă ARCHITECTURE permite închiderea și celui sprijinit. Dacă serverul răspunde 403, apare mesajul de eroare.
+6. Pasul cu numerele oamenilor de sprijin apare pentru oricine are `helpers`, nu doar pentru ELDER, deci și „Ajutor acum” al minorului are numere. „Ajutor acum” arată mereu și „Sună la 112” (tot ACTION_DIAL).
+7. Textul `URGENT`/`HELP_NOW` devine „<nume> a apăsat Ajutor acum”, chiar și pentru un `HELP_REQUEST` cu situația `URGENT`, cum e cerut.
+8. **Pentru WP-C3:** Andrei (MINOR, start `minorHome`) ajunge la inbox din notificare. `MinorHomeScreen` are nevoie de o intrare „Cereri de ajutor” (`nav.navigate(Routes.helperInbox)`) când `Session.supported()` nu e gol, plus „Jurnal” și „Ce se trimite despre mine”.
+9. La un `accept` reușit se golește copia locală a jurnalului, care ar putea fi a altui om de pe același telefon.
+
+**Verificat efectiv:** `./gradlew assembleDebug lintDebug` → BUILD SUCCESSFUL, lint „No issues found”, compilarea Kotlin fără avertismente. `aapt2 dump permissions` arată aceleași permisiuni ca în INTERFACES §4, niciuna nouă. `adb devices` nu a arătat niciun dispozitiv, deci nu s-a instalat nimic.
+
+**De verificat pe telefon** (pe lângă pașii 1–6 de mai sus):
+- MARIA1: dialogul de notificări → numerele lui Andrei și ale Ioanei → protecția, pasul 1: setările de accesibilitate se deschid, iar la revenire scrie „Este pornit” → pasul 2: dialogul de sistem pentru filtrarea apelurilor → ecranul „Ești protejată”.
+- ANDREI1 și IOANA1: numărul Mariei → `minorHome` (stub C3) sau `helperInbox`.
+- „Ajutor acum”: contactele apar înainte de orice răspuns de la server. Starea trece prin În așteptare → Trimisă → Primită (după ce un om de sprijin deschide inbox-ul) → Preluată → Închisă. La rotirea ecranului nu apare un al doilea incident.
+- Atingerea notificării deschide inbox-ul, atât cu aplicația deschisă, cât și închisă. `adb shell am start -n ro.vatra/.app.MainActivity --es ro.vatra.route helpNow` NU trimite nicio cerere.
+- „Sun-o acum” fără număr salvat: dialogul cere numărul, apoi se deschide formarea lui. Un 409 la `accept` arată „Altcineva a preluat deja cererea.”
+- „Ascultă apelul” cere microfonul, apoi cheamă `CallListenService.start`, care e stub D și arată notificarea „Vatra ascultă apelul”.

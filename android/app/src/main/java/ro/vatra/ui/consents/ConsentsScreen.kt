@@ -1,14 +1,106 @@
 package ro.vatra.ui.consents
 
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.navigation.NavController
-import ro.vatra.ui.theme.StubScreen
+import kotlinx.coroutines.launch
+import ro.vatra.app.Routes
+import ro.vatra.core.model.ConsentOut
+import ro.vatra.core.model.ConsentUpdate
+import ro.vatra.core.net.Net
+import ro.vatra.ui.theme.LoadingBlock
+import ro.vatra.ui.theme.MessageBox
+import ro.vatra.ui.theme.MessageKind
+import ro.vatra.ui.theme.SmallLink
+import ro.vatra.ui.theme.UiResult
+import ro.vatra.ui.theme.VatraScreen
+import ro.vatra.ui.theme.signalTypeLabel
+import ro.vatra.ui.theme.uiCall
+
+private const val TAG = "VatraConsents"
 
 /**
- * Consimțămintele: comutatorul auto_send și „Oprește” pentru fiecare destinatar (GET/PUT /me/consents).
- * STUB din WP-00b; implementarea în WP-C2.
+ * Consimțămintele (`GET` / `PUT /me/consents`): pentru fiecare tip de semnal și destinatar,
+ * comutatorul „Trimite automat la risc mare” (auto_send) și „Oprește” (revoked=true, cu confirmare).
  */
 @Composable
 fun ConsentsScreen(nav: NavController) {
-    StubScreen(title = "Ce trimit familiei", owner = "WP-C2")
+    val scope = rememberCoroutineScope()
+    var consents by remember { mutableStateOf<List<ConsentOut>?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var busyId by remember { mutableStateOf<String?>(null) }
+    var confirmStop by remember { mutableStateOf<ConsentOut?>(null) }
+
+    LaunchedEffect(Unit) {
+        when (val result = uiCall(TAG, "consimțămintele") { Net.api().consents() }) {
+            is UiResult.Ok -> consents = result.value
+            is UiResult.Error -> error = result.message
+        }
+    }
+
+    val update: (ConsentUpdate) -> Unit = { body ->
+        scope.launch {
+            busyId = body.grantId
+            when (val result = uiCall(TAG, "schimbarea consimțământului") { Net.api().updateConsent(body) }) {
+                is UiResult.Ok -> {
+                    consents = consents?.map { if (it.id == result.value.id) result.value else it }
+                    error = null
+                }
+                is UiResult.Error -> error = result.message
+            }
+            busyId = null
+        }
+    }
+
+    VatraScreen(title = "Ce se trimite despre mine", onBack = { nav.popBackStack() }) {
+        Text(
+            "Tu alegi ce semnale pleacă despre tine. Conținutul nu pleacă niciodată.",
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Text(
+            "„Ajutor acum” ajunge mereu la toți oamenii tăi de sprijin.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        error?.let { MessageBox(it, MessageKind.ERROR) }
+        val list = consents
+        when {
+            list == null -> if (error == null) LoadingBlock()
+            list.isEmpty() -> Text("Nu pleacă niciun alt semnal despre tine.", style = MaterialTheme.typography.bodyLarge)
+            else -> list.forEach { consent ->
+                ConsentCard(
+                    consent = consent,
+                    busy = busyId == consent.id,
+                    onAutoSendChange = { value -> update(ConsentUpdate(grantId = consent.id, autoSend = value)) },
+                    onStop = { confirmStop = consent },
+                )
+            }
+        }
+        SmallLink("Jurnal: ce a plecat despre mine", onClick = { nav.navigate(Routes.journal) })
+    }
+
+    confirmStop?.let { consent ->
+        AlertDialog(
+            onDismissRequest = { confirmStop = null },
+            title = { Text("Oprești acest semnal?") },
+            text = {
+                Text("${signalTypeLabel(consent.signalType)} nu va mai pleca spre ${consent.recipientName}.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmStop = null
+                    update(ConsentUpdate(grantId = consent.id, revoked = true))
+                }) { Text("Oprește") }
+            },
+            dismissButton = { TextButton(onClick = { confirmStop = null }) { Text("Renunț") } },
+        )
+    }
 }

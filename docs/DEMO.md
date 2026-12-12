@@ -115,7 +115,7 @@ Verificat cu curl, după `seed --reset`, cu `PLAN_QUESTION_DAYS=0` dacă nu scri
 | Pagina web (Ioana, `/v1/web/`) | întrebarea, „Accept”, „Nu acum”, „Sar peste” merg; nicio eroare în consolă sau de CSP |
 | `seed --reset`, `gate_probe`, `eval.run_scenarios`, `./gradlew assembleDebug lintDebug` | 6/6 respinse; toate scenariile trec (9/9, 0/8, apelurile neschimbate); build reușit, lint „No issues found” |
 
-Neverificat: ecranul „Planurile noastre” și cardul de pe ecranul principal, pe emulator sau pe telefon.
+Ecranul „Planurile noastre” și cardul de pe ecranul principal au fost verificate pe emulator (vezi E, „Ecranele din coloana Țintă”).
 **DNS de familie (DoH, coloana „Țintă”).** Postgres 16 propriu, API pe 8224, `seed --reset`; cererile DoH construite cu dnspython (instalat doar în scratchpad, nu în backend). Upstream real: 9.9.9.9.
 
 | Ce | Rezultat |
@@ -141,7 +141,7 @@ Neverificat: ecranul „Planurile noastre” și cardul de pe ecranul principal,
 | `seed --reset`, `seed.gate_probe`, `eval.run_scenarios` (`LLM_ENABLED=false`) | `dns_tokens` golit; 6/6 respinse cu motivul corect; toate scenariile trec (9/9 fraude, 0/8 alarme false) |
 | Android: `./gradlew assembleDebug lintDebug` | build reușit, lint: „No issues found” |
 
-Neverificat: ecranul „Scutul și pe laptop” pe emulator sau telefon; Chrome, Edge și Firefox reale cu adresa (inclusiv dacă cer HTTP/2, care nu e pornit în config); certificatul real pe VM.
+Ecranul „Scutul și pe laptop” a fost verificat pe emulator (vezi E). Neverificat: Chrome, Edge și Firefox reale cu adresa (inclusiv dacă cer HTTP/2, care nu e pornit în config); certificatul real pe VM.
 
 **Scutul, coloana „Țintă”: lista ONJN la zi, recenzia contestațiilor, măsurile.** Postgres 16 propriu, API pe 8223 și worker, `LLM_ENABLED=false`, `seed --reset` la început și la sfârșit:
 
@@ -189,7 +189,7 @@ Verificat pe o stivă separată (Postgres, API, worker, mock-ul agenților), cu 
 | `seed --reset`, `seed.gate_probe`, `eval.run_scenarios` | 6/6 respinse cu motivul corect; „toate scenariile trec” |
 | Android: `./gradlew assembleDebug lintDebug` | build reușit, lint: „No issues found” |
 
-**De verificat pe telefon:** ecranul „Când pot fi anunțat” (lista de fusuri, `TimePicker`, „Salvează”), nota „Acum e noapte la Ioana (03:10)” în „Oamenii mei de sprijin”, „Exportă jurnalul” prin dialogul de salvare al sistemului (cu și fără rețea), fișierul deschis în Excel sau Sheets și notificarea amânată a scutului care sosește la sfârșitul orelor de liniște.
+Pe emulator (vezi E) au fost verificate ecranul „Când pot fi anunțat”, nota din „Oamenii mei de sprijin” și „Exportă jurnalul”, cu și fără rețea. **De verificat pe telefon:** fișierul deschis în Excel sau Sheets și notificarea amânată a scutului care sosește la sfârșitul orelor de liniște.
 
 ## B. De verificat cu telefoanele
 
@@ -320,6 +320,53 @@ Notă: `uiautomator dump` deconectează pentru o clipă serviciul de accesibilit
 
 **Nu se poate pe emulator; rămâne pentru telefoane:** corecția apăsată în timpul unui apel adevărat, cu ecranul de apel în prim-plan; codul de invitație trimis prin WhatsApp sau SMS și scris pe alt telefon fizic; „Sună-l acum” și numerele salvate, cu un apel real; sunetul real pe difuzor (dacă `VOICE_RECOGNITION` aude ambele voci) și transcrierea reală; overlay-ul peste ecranul de apel al Samsung/Xiaomi (aici dialer-ul nu a trecut în prim-plan); `app_foreground` cu o aplicație bancară reală; FCM și notificările push la Andrei/Ioana; escaladarea la Ioana (consimțământul ei fusese revocat la punctul 3); partajarea din WhatsApp/Mesaje și OCR pe capturi; pagina `casino-test.solemtrix.ro` în Chrome (punctul 9); un apel de la un coleg care citește `bank_legit.md` (punctul 7).
 
+### Ecranele din coloana Țintă
+
+Pe 12 decembrie, 10:18–10:56, pe un emulator Pixel 6 temporar (`android-36`, `google_apis`, arm64, fără ecran). APK-ul de debug a fost construit din `main` la `04038db`, apoi cu reparațiile de mai jos. Emulatorul a fost legat cu `adb reverse` de stiva din Docker (`LLM_ENABLED=false`, `ESCALATION_SECONDS=60`, `ISOLATION_DAYS` și `PLAN_QUESTION_DAYS` implicit 7). S-a rulat `seed --reset` la început și la sfârșit, iar notificările s-au dat cu `pm grant`. Omul de pe emulator s-a schimbat cu `pm clear` și alt cod; ce ține de ceilalți s-a făcut cu `curl`. În loc de `…_DAYS=0`, datele s-au mutat cu 8 zile în urmă prin SQL: `plans.accepted_at`, `members.created_at`, `suggestions.closed_at`.
+
+| Nr. | Ce s-a verificat | Rezultat |
+| --- | --- | --- |
+| 1 | „Planurile noastre”: Maria îi propune lui Andrei „Un telefon înainte de bani”; Andrei vede și acceptă (`curl`) | Apare „Am trimis propunerea…”, apoi cardul „I-ai propus lui Andrei:”. La Andrei, planul e `PROPOSED`, iar la Maria apare la „Planuri pornite”, cu „Cu Andrei · din azi, 10:22” |
+| 1 | Întrebarea datorată | Acasă apare cardul „O întrebare scurtă despre planul cu Andrei.”, apoi întrebarea, cu „Răspunsul tău îl vede și Andrei…”. „Da, a ajutat” → „Mulțumesc. Răspunsul tău îl vede și Andrei.” La Andrei, `partner_answer: HELPED`. Cardul de acasă dispare |
+| 1 | „Încheie planul” | Dialogul cere confirmare. „Renunț” lasă planul `ACTIVE`. „Da, încheie” → „L-ai încheiat tu, azi, 10:23.”, iar în bază `ENDED` |
+| 1 | Propunerea lui Andrei (`curl`) → „Nu acum” | Acasă: „Andrei îți propune un plan.” După „Nu acum”, rândul dispare din `plans` |
+| 2 | „Când pot fi anunțat” (Ioana): „Londra”, ore de liniște 07:00–10:30 alese pe cadranul `TimePicker`, „Salvează” | „Am salvat.”, „Acum la tine e 08:26: ești în orele de liniște.” `GET /me/availability`: `Europe/London`, `quiet_now: true` |
+| 2 | Maria, „Oamenii mei de sprijin” | „Ioana are acum ore de liniște (08:27)”. Cu fusul Chicago (`curl`): „Acum e noapte la Ioana (02:28)” |
+| 3 | „Exportă jurnalul” după o cerere de ajutor (`curl`) | Se deschide dialogul sistemului, cu `jurnal-vatra-2026-12-12.csv`, iar fișierul se salvează în Downloads. Fișierul (`adb pull`) are BOM `efbbbf`, separatorul `;`, CRLF și cele 7 coloane în română. Fără rețea: „…l-am luat din copia de pe telefon.”, cu un fișier identic octet cu octet |
+| 4 | „Scutul și pe laptop” (Andrei) | „Creează adresa” afișează URL-ul. „Copiază adresa” arată ••••••. „Trimite adresa” deschide o listă cu 8 aplicații, fără Vatra. „Fă o adresă nouă” cere confirmare și lasă un singur token activ |
+| 4 | DoH (`python` → `localhost:8000/v1/dns/<token>/dns-query`) | `example.com`, POST și GET: 200, cu 2 adrese. `1xbet.com`: NXDOMAIN. După „Oprește adresa” și confirmare: 404. Tokenul nu apare în logurile `api` și nici în logcat |
+| 4 | Ioana (adult) | Meniul nu are intrarea, iar `POST /shield/dns-token` dă 403 |
+| 5 | Sugestia Legăturii pe ecranul Mariei → „Anunță-l că vrei să vorbiți” | „L-am anunțat pe Andrei că vrei să vorbiți.” Andrei (`/signals`, `/inbox`) primește PROPOSAL `CALL_ME`. Jurnalul Mariei: PROPOSAL → Andrei, ALLOW |
+| 5 | „Sar peste” pe sugestia următoare | Sugestia trece pe `DISMISSED` și nu mai apare. Jurnalul și inbox-urile rămân la fel |
+| 5 | Comutatorul de rezumat pentru Ioana, apoi 2 mesaje partajate (unul suspect) și AllGoodWorker (vezi nota 1) | În bază apare acordul `ALL_GOOD` Maria → Ioana. Contoarele din Room arată `2\|1\|0`, iar logcat „Rezumat trimis: sent=1”. Ioana (`/inbox`) primește ALL_GOOD cu 2 mesaje verificate, 1 avertizare și 0 cereri. Jurnalul Mariei are intrarea ALL_GOOD. Niciun PUSH |
+| 5 | „Am vorbit” pe „Ioana ar vrea să vorbiți” (Maria) | Cardul dispare, livrarea devine ACKNOWLEDGED, iar contactul se înregistrează |
+| 6 | Ecranele principale, cu toate cardurile deodată | Nicio suprapunere. La Andrei, ecranul e lung, cam trei ecrane, aglomerat, dar ordonat. La Maria, după reparație, „Ajutor acum” și „Ascultă apelul” rămân în primul ecran: încă clar pentru o bunică. La Ioana, după reparație, cererea urgentă e prima |
+
+**Reparat pe drum** (commit-uri separate, reverificate pe emulator; `assembleDebug lintDebug`: „No issues found.”):
+- La Ioana, cererea urgentă stătea sub sugestie și sub rezumat, iar „Deschide cererea” era tăiat de marginea ecranului. Acum inbox-ul arată întâi cererile, apoi propunerile și rezumatele, iar sugestia la final. La bunica, sugestia și propunerile au trecut sub „Ascultă apelul”. Înainte, o sugestie și o propunere împingeau butonul sub primul ecran.
+- În „Când pot fi anunțat”, butonul radio era lipit de numele fusului.
+
+**Note:**
+1. AllGoodWorker se programează doar când pornește `MainActivity` cu o sesiune, nu și la finalul onboarding-ului. Prima rulare vine imediat, dacă e rețea, iar un job forțat după ea nu face nimic (WorkManager îl amână: „before schedule”). Pe emulator, ordinea care merge:
+   - `svc wifi` și `svc data` pe `disable`, apoi repornirea aplicației (backend-ul rămâne accesibil prin `adb reverse`);
+   - acordul și mesajele;
+   - `cmd jobscheduler run -f -n androidx.work.systemjobscheduler ro.vatra <id>`.
+
+   Pe Android 16, fără `-n`, comanda răspunde „Could not find job”.
+2. Lăsate așa:
+   - la Andrei, sugestia „Vrei s-o suni pe Bunica Maria?” apare lângă „Bunica Maria ar vrea să vorbiți”;
+   - nota „L-am anunțat…” rămâne deasupra unei sugestii noi dacă ecranul nu se recompune;
+   - ora din nota lui Ioana nu se reîmprospătează cât „Oamenii mei de sprijin” rămâne deschis.
+
+**Rămâne pentru telefoane reale:**
+- notificarea PROPOSAL prin FCM;
+- „Sună-l acum” cu un apel real;
+- rezumatul după 7 zile reale, fără job forțat;
+- CSV-ul deschis în Excel sau Sheets;
+- adresa DoH în Chrome, Edge și Firefox, prin HTTPS pe VM;
+- `TimePicker` cu degetul și cu textul mărit;
+- notificarea amânată a scutului la sfârșitul orelor de liniște.
+
 
 ## F. Coloana „Țintă”: propuneri, rezumatul săptămânal, agentul Legătură
 
@@ -355,7 +402,7 @@ Pe 12 decembrie, cu `curl`, pe o stivă separată:
 ### De verificat pe telefon
 
 1. Ca Maria, în „Oamenii mei de sprijin”, pornește „Trimite-i Ioanei un rezumat săptămânal (doar numere)”. În „Ce se trimite despre mine” apar acordul și explicația câmpurilor.
-2. Partajează două mesaje, din care unul suspect, și apasă „Ajutor acum”. Pornește apoi AllGoodWorker: `adb shell dumpsys jobscheduler | grep -A3 ro.vatra`, apoi `adb shell cmd jobscheduler run -f ro.vatra <id>`. Pe telefonul Ioanei, cardul trebuie să arate „Săptămâna bunicii Maria: 2 mesaje verificate, o avertizare, o cerere de ajutor”, fără nicio notificare.
+2. Partajează două mesaje, din care unul suspect, și apasă „Ajutor acum”. Pornește apoi AllGoodWorker: `adb shell dumpsys jobscheduler | grep -A3 ro.vatra`, apoi `adb shell cmd jobscheduler run -f -n androidx.work.systemjobscheduler ro.vatra <id>`. Merge doar înaintea primei rulări (vezi E, nota 1). Pe emulator au trecut punctele 1, 2 și 4, plus „Anunță-l” și „Am vorbit” de la punctul 3. Pe telefonul Ioanei, cardul trebuie să arate „Săptămâna bunicii Maria: 2 mesaje verificate, o avertizare, o cerere de ajutor”, fără nicio notificare.
 3. Cu `ISOLATION_DAYS=0`, pe ecranul Mariei: „N-ați mai vorbit de ceva vreme. Vrei s-o suni pe Ioana?”. Verifică:
    - „Sun-o acum” deschide formarea numărului (sau cere numărul), apoi sugestia dispare;
    - „Anunț-o că vrei să vorbiți” trimite Ioanei notificarea „Cineva din familie vrea să vorbiți”, iar în inbox apare „Bunica Maria ar vrea să vorbiți”;

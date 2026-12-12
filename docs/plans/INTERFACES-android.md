@@ -215,7 +215,7 @@ Ecranele au nume exacte și stau fiecare în fișierul pachetului lui:
 - **Cardul discret** (`PlansHomeCard`) pe ecranul bunicii, al omului de sprijin (inbox) și al minorului: apare doar dacă există o întrebare datorată sau o propunere primită („O întrebare scurtă despre planul cu Andrei.” / „Andrei îți propune un plan.”). Fără insigne și fără contoare. Lista se citește la `ON_RESUME`, fără polling și fără notificări (principiul 9).
 | `ro.vatra.ui.dns.FamilyDnsScreen(nav: NavController)` | `ui/dns/FamilyDnsScreen.kt` (+ `FamilyDnsParts.kt`) | DNS de familie |
 
-**„Scutul și pe laptop”** (`Routes.familyDns`): butonul „Scutul și pe laptop” pe ecranul minorului și legătura „Scutul pe laptopul meu” în meniul adultului (`HelperInboxScreen`; o vede și minorul care ajută pe cineva). Ecranul: ce face (2–3 propoziții, după rol), limita spusă deschis („Pe laptop, familia nu primește starea «protecția s-a oprit»…”), apoi după `GET /shield/dns-token`:
+**„Scutul și pe laptop”** (`Routes.familyDns`): butonul „Scutul și pe laptop” doar pe ecranul minorului. Legătura din meniul adultului a fost scoasă la merge, fiindcă serverul face adresa doar pentru minori (`POST /shield/dns-token` → 403 pentru alt rol; verificat pe emulator). `INTRO_ADULT` din `FamilyDnsScreen` nu se mai vede. Ecranul: ce face (2–3 propoziții, după rol), limita spusă deschis („Pe laptop, familia nu primește starea «protecția s-a oprit»…”), apoi după `GET /shield/dns-token`:
 - fără adresă: „Creează adresa” → URL-ul (monospace, selectabil), „Copiază adresa” (clipboard marcat sensibil pe Android 13+), „Trimite adresa” (`ACTION_SEND`, cu `ShareActivity` exclusă, ca la „Trimite codul”), pașii scurți pentru Chrome/Edge și Firefox, „Oprește adresa”;
 - cu adresă pornită: data creării, „Fă o adresă nouă” și „Oprește adresa”, fiecare cu confirmare (browserele cu adresa veche nu mai deschid site-uri până nu o scoți sau nu o înlocuiești).
 URL-ul stă doar în memoria ecranului (`remember`, nu `rememberSaveable`), nu se salvează și nu se loghează. Fără permisiuni noi.
@@ -345,7 +345,7 @@ Toate schimbările de aici sunt aditive. Nu există permisiuni noi și nici modi
 | `sensors/share/RomanianNames.kt` | `wantToCall` („Vrei să-l suni pe X?” / „Vrei s-o suni pe X?”), `letKnowYouWantToTalk`, `notifiedWantToTalk` |
 
 **Unde apar.**
-- `ConnectionSuggestion` stă pe ecranul principal al fiecărui rol: `ElderHome`, `MinorHome` și `HelperInbox`.
+- `ConnectionSuggestion` stă pe ecranul principal al fiecărui rol: `ElderHome`, `MinorHome` și `HelperInbox`. În inbox, ordinea e: cererile de ajutor, PROPOSAL/ALL_GOOD, „Protecții”, apoi sugestia. La bunica, sugestia și propunerile stau sub „Ascultă apelul”.
 - Cardurile PROPOSAL/ALL_GOOD apar în inbox-ul omului de sprijin și pe ecranele bunicii și ale minorului, fiindcă oricine poate primi o propunere.
 - Comutatorul „Trimite-i lui X un rezumat săptămânal (doar numere)” stă pe `HelperCard`. La minori lipsește.
 - „Ce se trimite despre mine” explică ce câmpuri are fiecare semnal.
@@ -357,4 +357,4 @@ Toate schimbările de aici sunt aditive. Nu există permisiuni noi și nici modi
 - `CallAlerts`: +1 avertizare pe apel, la primul `warning` cu risc, și +1 cerere de ajutor la `help_sent`.
 - `HelpQueue.enqueue`: +1 cerere de ajutor, doar pentru o cerere nouă în coadă.
 
-**Pe telefon**, rezumatul se poate porni fără să aștepți 7 zile. Caută jobul cu `adb shell dumpsys jobscheduler | grep -A3 ro.vatra`, apoi rulează `adb shell cmd jobscheduler run -f ro.vatra <id>`.
+**Pe telefon**, rezumatul se poate porni fără să aștepți 7 zile. Caută jobul cu `adb shell dumpsys jobscheduler | grep -A3 ro.vatra`, apoi rulează `adb shell cmd jobscheduler run -f -n androidx.work.systemjobscheduler ro.vatra <id>` (pe Android 16 jobul are acest spațiu de nume). Jobul există abia după prima pornire a `MainActivity` cu sesiune, nu imediat după onboarding. Prima rulare vine imediat ce e rețea, iar după ea un job forțat e amânat de WorkManager („before schedule”). De aceea, pe emulator rețeaua se oprește (`svc wifi`/`svc data`) înainte de repornire; `adb reverse` ține backend-ul accesibil (DEMO, E, nota 1).

@@ -24,7 +24,7 @@ from app.family.deliveries import add_deliveries, all_recipients
 from app.family.helpers import names_in_order
 from app.family.journal import add_entries
 from app.family.records import request_id_of
-from app.gate.candidates import allowed_candidates
+from app.gate.candidates import allowed_candidates, confirm_choice
 from app.gate.context import GrantInfo, load_context
 from app.gate.result import GateResult
 
@@ -43,20 +43,25 @@ def escalate(db: Session, incident_id: str, now: datetime | None = None) -> Gate
         return None
 
     ctx = load_context(db, signal.subject_id)
+    already = all_recipients(db, signal.signal_id)
     allowed = allowed_candidates(
-        ctx,
-        lambda grant: _signal_for(signal, grant),
-        now,
-        auto=False,
-        exclude=all_recipients(db, signal.signal_id),
+        ctx, lambda grant: _signal_for(signal, grant), now, auto=False, exclude=already
     )
     if not allowed:
         log.info("gate.escalate_no_candidate incident_id=%s", incident_id)
         return None
 
     brief = SignalBrief(signal.type, signal.situation, signal.urgency)
-    helper_id = coordinate(db, signal.subject_id, brief, tuple(allowed), now=now)
-    evaluation = allowed[helper_id].evaluation
+    chosen = coordinate(db, signal.subject_id, brief, tuple(allowed), now=now)
+    # modelul poate dura: consimțământul celui ales se blochează și se reevaluează acum
+    confirmed = confirm_choice(
+        db, signal.subject_id, chosen, lambda grant: _signal_for(signal, grant),
+        auto=False, exclude=already,
+    )
+    if confirmed is None:
+        log.info("gate.escalate_no_candidate incident_id=%s after=coordinator", incident_id)
+        return None
+    helper_id, evaluation, now = confirmed.helper_id, confirmed.candidate.evaluation, confirmed.now
     add_deliveries(
         db,
         signal_id=signal.signal_id,

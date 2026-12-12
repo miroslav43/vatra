@@ -22,7 +22,7 @@ from app.contracts import GateDecision, Situation, SignalType, Urgency
 from app.db import Signal, utcnow
 from app.family.coordinator import SignalBrief, coordinate
 from app.family.records import signal_id_for
-from app.gate.candidates import allowed_candidates
+from app.gate.candidates import allowed_candidates, confirm_choice
 from app.gate.context import GateContext, GrantInfo, load_context
 from app.gate.result import GateResult, Reason
 from app.gate.submit import submit
@@ -81,7 +81,12 @@ def request_help(
         allowed = allowed_candidates(ctx, signal_for, now, auto=auto)
         if grant.recipient_id in allowed:
             brief = SignalBrief(SignalType.HELP_REQUEST.value, situation_value, Urgency.HIGH.value)
-            grant = allowed[coordinate(db, subject_id, brief, tuple(allowed), now=now)].grant
+            chosen = coordinate(db, subject_id, brief, tuple(allowed), now=now)
+            # modelul poate dura: blocăm și reverificăm consimțământul celui ales înainte de submit
+            confirmed = confirm_choice(db, subject_id, chosen, signal_for, auto=auto)
+            grant = confirmed.candidate.grant if confirmed else _grant_for_request(
+                load_context(db, subject_id), utcnow()
+            )
     return submit(db, signal_for(grant), auto=auto)
 
 

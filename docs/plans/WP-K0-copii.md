@@ -20,8 +20,9 @@ Serverul ține doar treapta, nu data nașterii. Limita zilnică se măsoară în
 
 **Cine hotărăște dacă un video pornește** (aceeași regulă pe server, TV și extensie):
 1. DENY pe video → nu. 2. ALLOW pe video → da. 3. DENY pe canal → nu. 4. ALLOW pe canal → da.
-5. Altfel: treapta 3 → da, treptele 1–2 → nu. Peste limita de minute → nu, la nicio treaptă.
-În „Pauză pentru adulți” nu se aplică nimic și nu se trimite nimic.
+5. Canal necunoscut, dar există canale blocate → nu. 6. Altfel: treapta 3 → da, treptele 1–2 → nu. Peste limita de minute → nu, la nicio treaptă.
+În „Pauză pentru adulți” nu se aplică nimic și nu se trimite nimic. Clienții iau ora și ziua din răspunsurile
+serverului, nu din ceasul aparatului, pe care copilul îl poate muta.
 
 ## Reguli care nu se negociază
 

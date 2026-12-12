@@ -1,7 +1,7 @@
 """Cine hotărăște dacă un video pornește: aceeași regulă pe server, TV și extensie (WP-K0).
 
 1. DENY pe video → nu. 2. ALLOW pe video → da. 3. DENY pe canal → nu. 4. ALLOW pe canal → da.
-5. Altfel: treapta 3 → da, treptele 1–2 → nu. Limita de minute se verifică separat (`usage.py`).
+5. Canal necunoscut, dar există canale blocate → nu. 6. Altfel: treapta 3 → da, treptele 1–2 → nu. Limita de minute se verifică separat (`usage.py`).
 """
 
 from __future__ import annotations
@@ -39,6 +39,8 @@ class Rules:
         decision = self.decision(TargetKind.VIDEO, video_id) or self.decision(TargetKind.CHANNEL, channel_id)
         if decision is not None:
             return decision is Decision.ALLOW
+        if not channel_id and self.targets(TargetKind.CHANNEL, Decision.DENY):
+            return False   # poate fi chiar unul dintre canalele blocate
         return self.tier >= OPEN_TIER
 
     def topic_for(self, video_id: str | None, channel_id: str | None) -> str | None:

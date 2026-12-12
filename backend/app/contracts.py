@@ -321,6 +321,7 @@ class HelpResponse(Model):
 
 class IncidentOut(Model):
     incident_id: str
+    subject_id: str
     state: IncidentState
     situation: Situation | None = None
     urgency: Urgency

@@ -163,7 +163,7 @@ Toate rutele stau sub `/v1`, cer `Authorization: Bearer <token>` (în afară de 
 | `GET /me/journal` | — | `[{id, signal_type, recipient_name, fields[], grant_version, decision, reason, created_at}]` |
 | `POST /companion/check` | `{text, sender?, source: "share_text"\|"share_image"}` | `{check_id, risk, patterns[], headline, detail, button_label}` |
 | `POST /companion/help` | `{request_id, kind: "HELP_NOW"\|"HELP_REQUEST", situation?}` | `{incident_id, state, delivery_status, decision}` |
-| `GET /incidents/{id}` | — | `{incident_id, state, situation, urgency, subject_name, helper_name, delivery_status}` |
+| `GET /incidents/{id}` | — | `{incident_id, subject_id, state, situation, urgency, subject_name, helper_name, delivery_status}` |
 | `GET /inbox` | — | `[{kind, incident_id?, subject_id, subject_name, situation?, urgency?, active?, state?, created_at}]` |
 | `POST /incidents/{id}/accept` și `/close` | `{}` | `{state}` |
 | `GET /shield/lists?since=N` | — | `{version, add[{domain,category}], remove[domain]}` |

@@ -165,6 +165,8 @@ data class HelpResponse(
 @Serializable
 data class IncidentOut(
     @SerialName("incident_id") val incidentId: String,
+    // nullabil pe telefon, ca un server mai vechi să nu strice citirea
+    @SerialName("subject_id") val subjectId: String? = null,
     val state: IncidentState,
     val situation: Situation? = null,
     val urgency: Urgency,

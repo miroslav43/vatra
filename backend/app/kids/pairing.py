@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.api.auth import hash_token, issue_device_token
 from app.api.ratelimit import ClientLimit, SlidingWindowLimiter
+from app.contracts_accounts import PairPreview
 from app.contracts_kids import (
     PAIR_CODE_LENGTH,
     PAIR_TTL_MINUTES,
@@ -108,12 +109,7 @@ def claim(db: Session, access: KidAccess, raw_code: str, now: datetime) -> None:
 
     Repetarea de către același tutore nu strică nimic, cât dispozitivul nu și-a luat încă tokenul.
     """
-    code = _SEPARATORS.sub("", raw_code).upper()
-    row = None
-    if _CODE.fullmatch(code):
-        row = db.scalar(select(PairCode).where(PairCode.code_hash == hash_token(code)).with_for_update())
-    if row is None:
-        raise errors.not_found(_UNKNOWN_CODE)
+    row = _by_code(db, raw_code)
     if row.used_at is None and row.kid_id == access.kid.id and row.claimed_by == access.caller.id:
         return
     if row.used_at is not None or row.kid_id is not None:
@@ -125,6 +121,26 @@ def claim(db: Session, access: KidAccess, raw_code: str, now: datetime) -> None:
     row.expires_at = max(row.expires_at, now + CLAIMED_GRACE)
     db.flush()
     log.info("kids.pair_claimed pair_id=%s kid_id=%s by=%s", row.id, access.kid.id, access.caller.id)
+
+
+def preview(db: Session, raw_code: str, now: datetime) -> PairPreview:
+    """Ce dispozitiv arată codul, ca tutorele să confirme că e al lui; aceleași erori ca la `claim`."""
+    row = _by_code(db, raw_code)
+    if row.used_at is not None or row.kid_id is not None:
+        raise PairGone(_USED)
+    if row.expires_at <= now:
+        raise PairGone(_EXPIRED)
+    return PairPreview(kind=KidDeviceKind(row.kind), label=row.label)
+
+
+def _by_code(db: Session, raw_code: str) -> PairCode:
+    code = _SEPARATORS.sub("", raw_code).upper()
+    row = None
+    if _CODE.fullmatch(code):
+        row = db.scalar(select(PairCode).where(PairCode.code_hash == hash_token(code)).with_for_update())
+    if row is None:
+        raise errors.not_found(_UNKNOWN_CODE)
+    return row
 
 
 def poll(db: Session, poll_secret: str, now: datetime) -> PairPollResponse:

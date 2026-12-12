@@ -114,21 +114,23 @@ def create_account(
     return AccountCreated(username=account.username, recovery_code=code)
 
 
-@router.post("/me/account/password", response_model=OkResponse)
+@router.post("/me/account/password", response_model=RecoveryCodeOut)
 def change_password(
     body: PasswordChange,
     _member: Member = Depends(adult_or_elder),
     device: Device = Depends(current_device),
     db: Session = Depends(get_db),
-) -> OkResponse:
-    def action() -> None:
+) -> RecoveryCodeOut:
+    """Întoarce și un cod de recuperare nou; cel vechi nu mai merge."""
+
+    def action() -> str:
         now = utcnow()
-        service.change_password(db, device.member_id, body.current_password, body.new_password, now)
+        code = service.change_password(db, device.member_id, body.current_password, body.new_password, now)
         if body.logout_others:
             devices.disconnect_others(db, device.member_id, device.id, now)
+        return code
 
-    run(db, action)
-    return OkResponse()
+    return RecoveryCodeOut(recovery_code=run(db, action))
 
 
 @router.post("/me/account/recovery-code", response_model=RecoveryCodeOut)

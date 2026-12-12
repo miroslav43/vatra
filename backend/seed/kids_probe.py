@@ -276,6 +276,12 @@ def probe_delete(parent: Caller, kid_id: str) -> None:
 def clean_up(families: list[str], kids: list[str]) -> None:
     """Șterge familiile sondei, cu tot ce ține de ele, și notificările (outbox nu are chei străine)."""
     with session_scope() as db:
+        members = db.scalars(select(Member.id).where(Member.family_id.in_(families))).all()
+        db.execute(
+            delete(Outbox).where(
+                Outbox.kind == OutboxKind.FAMILY_PUSH.value, Outbox.payload["member_id"].astext.in_(members)
+            )
+        )
         db.execute(
             delete(Outbox).where(
                 Outbox.kind == OutboxKind.KID_PUSH.value, Outbox.payload["kid_id"].astext.in_(kids)

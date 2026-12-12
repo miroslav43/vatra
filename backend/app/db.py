@@ -59,6 +59,7 @@ class OutboxKind(StrEnum):
     PUSH = "PUSH"
     ESCALATE = "ESCALATE"
     KID_PUSH = "KID_PUSH"  # zona copilului: notificare generică unui tutore, fără Delivery
+    FAMILY_PUSH = "FAMILY_PUSH"  # ceva s-a schimbat în familie: notificare generică unui om, fără Delivery
 
 
 class OutboxStatus(StrEnum):

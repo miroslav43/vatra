@@ -17,6 +17,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.api import (
@@ -26,9 +27,11 @@ from app.api import (
     routes_dns_token,
     routes_doh,
     routes_family,
+    routes_family_manage,
     routes_help,
     routes_incidents,
     routes_journal_export,
+    routes_kid_account,
     routes_kid_agent,
     routes_kid_profile,
     routes_kids,
@@ -51,6 +54,7 @@ API_PREFIX = "/v1"
 LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s"
 # httpx loghează URL-urile cerute la INFO (ar scăpa domeniile din scut): le ridicăm la WARNING.
 _QUIET_LOGGERS = ("httpx", "httpcore")
+_BAD_REQUEST = "Ceva din ce ai scris lipsește sau nu are forma bună. Verifică și încearcă din nou."
 _SERVER_ERROR = "A apărut o eroare pe server. Încearcă din nou peste câteva secunde."
 
 logging.basicConfig(level=logging.INFO, format=LOG_FORMAT)
@@ -119,6 +123,7 @@ app = FastAPI(
 for _module in (
     routes_account,      # conturile: intrarea, parola, dispozitivele mele
     routes_family,
+    routes_family_manage,  # invitațiile trimise, numele și rolul meu, ieșirea din familie
     routes_help,
     routes_incidents,
     routes_me,
@@ -134,12 +139,22 @@ for _module in (
     routes_doh,
     routes_review,
     routes_pair,         # zona copilului: codul de pe TV sau din extensie
+    routes_kid_account,  # zona copilului: contul lui, propunerea de tutore, ieșirea cu PIN
     routes_kid_agent,    # zona copilului: agentul, cele două profiluri, jurnalul
     routes_kid_profile,  # zona copilului: profilul, propunerea de treaptă
     routes_kids,         # zona copilului: tutorele
     routes_me_kid,       # zona copilului: TV, extensie, telefonul copilului
 ):
     app.include_router(_module.router, prefix=API_PREFIX)
+
+
+@app.exception_handler(RequestValidationError)
+async def explain_bad_request(_request: Request, exc: RequestValidationError) -> JSONResponse:
+    """Un 422 pe care omul îl poate citi. `fields` spune unde e greșeala, fără valoarea trimisă (poate fi o parolă)."""
+    fields = [".".join(str(part) for part in error["loc"]) for error in exc.errors()]
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, content={"detail": _BAD_REQUEST, "fields": fields}
+    )
 
 
 @app.middleware("http")

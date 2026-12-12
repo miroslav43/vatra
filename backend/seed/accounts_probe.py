@@ -100,15 +100,19 @@ def probe_devices(http: httpx.Client, parent: Caller, stranger: Caller, name: st
     check("telefonul pierdut, deconectat → 401", after == UNAUTHORIZED, after)
 
 
-def probe_password(http: httpx.Client, parent: Caller, name: str) -> None:
+def probe_password(http: httpx.Client, parent: Caller, name: str, code: str) -> str:
+    """Întoarce codul de recuperare venit cu parola nouă."""
     phone = entered(http, name, PASSWORD)
     change = {"current_password": "nu e asta", "new_password": NEW_PASSWORD, "logout_others": True}
     refused = parent.status("POST", "me/account/password", change)
-    parent.ask("POST", "me/account/password", {**change, "current_password": PASSWORD})
+    fresh = parent.ask("POST", "me/account/password", {**change, "current_password": PASSWORD})["recovery_code"]
     old, new = login(http, name, PASSWORD).status_code, login(http, name, NEW_PASSWORD).status_code
     check("parola se schimbă doar cu cea de acum", (refused, old, new) == (FORBIDDEN, INVALID, 200), (refused, old, new))
     others, me = phone.status("GET", "me/family"), parent.status("GET", "me/family")
     check("„deconectează celelalte”: ele 401, eu rămân", (others, me) == (UNAUTHORIZED, 200), (others, me))
+    stale = post(http, "account/recover", {"username": name, "recovery_code": code, "new_password": THIRD_PASSWORD})
+    check("parola nouă anulează codul vechi", stale.status_code == INVALID and fresh != code, stale.status_code)
+    return fresh
 
 
 def probe_recovery(http: httpx.Client, parent: Caller, name: str, code: str) -> None:
@@ -146,8 +150,7 @@ def run(http: httpx.Client, families: list[str]) -> None:
     name, code = probe_create(parent, other_adult)
     probe_login(http, parent, name)
     probe_devices(http, parent, stranger, name)
-    probe_password(http, parent, name)
-    probe_recovery(http, parent, name, code)
+    probe_recovery(http, parent, name, probe_password(http, parent, name, code))
     probe_limits(http, name)
 
 

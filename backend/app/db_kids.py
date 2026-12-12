@@ -55,6 +55,17 @@ class KidGuardian(Base):
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
 
+class KidGuardianOffer(Base):
+    """Un tutore îi propune altui adult să fie și el tutore. Până acceptă singur, după acord, nu vede nimic."""
+
+    __tablename__ = "kid_guardian_offers"
+
+    kid_id: Mapped[str] = _member_fk(primary_key=True)
+    member_id: Mapped[str] = _member_fk(primary_key=True)
+    offered_by: Mapped[str] = _member_fk(index=False)      # nu mai e tutore: propunerea nu mai e valabilă
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
 class KidSettings(Base):
     __tablename__ = "kid_settings"
 

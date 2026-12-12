@@ -9,6 +9,7 @@ from enum import StrEnum
 from pydantic import Field
 
 from app.contracts import AcceptResponse, Model
+from app.contracts_kids import KidDeviceKind
 
 LABEL_MAX_LENGTH = 60
 _USERNAME_MAX = 64
@@ -91,3 +92,33 @@ class MyDeviceOut(Model):
     current: bool                # dispozitivul care întreabă
     last_seen_at: datetime | None = None
     created_at: datetime
+
+
+# ------------------------------------------------------------- contul copilului
+
+
+class KidAccountUpdate(Model):
+    """`PUT /kids/{kid_id}/account`: tutorele pune sau schimbă contul copilului. Fără `username`, rămâne cel vechi."""
+
+    username: str | None = Field(default=None, min_length=1, max_length=_USERNAME_MAX)
+    password: str = Field(min_length=1, max_length=_PASSWORD_MAX)
+    logout_devices: bool = False          # telefonul, TV-ul și browserul copilului cer din nou să intre
+
+
+class KidLogoutRequest(Model):
+    """`POST /me/kid/logout`: de pe telefonul copilului se iese doar cu PIN-ul părintelui."""
+
+    pin: str = Field(pattern=r"^\d{4,8}$")
+
+
+class PairPreview(Model):
+    """`POST /kids/{kid_id}/devices/preview`: ce dispozitiv arată codul, înainte să fie conectat."""
+
+    kind: KidDeviceKind
+    label: str
+
+
+class GuardianAccept(Model):
+    """`POST /kids/{kid_id}/guardian-offer`: am citit acordul și vreau să fiu tutore."""
+
+    consent_version: int = Field(ge=1)

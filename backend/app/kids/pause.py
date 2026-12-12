@@ -34,20 +34,24 @@ def is_paused(device: KidDevice | None, now: datetime) -> bool:
 
 
 def start(db: Session, access: KidAccess, device: KidDevice, pin: str, now: datetime) -> datetime:
-    """409 fără PIN setat, 403 la PIN greșit, 429 după 5 greșeli în 15 minute pe dispozitiv."""
-    if not access.settings.pin_hash:
-        raise errors.conflict(_NO_PIN)
-    with _verify_lock:
-        if _failures.blocked(device.device_id):
-            raise errors.too_many(_TOO_MANY)
-        if not verify_pin(pin, access.settings.pin_hash):
-            _failures.hit(device.device_id)
-            log.info("kids.pause_refused device_id=%s", device.device_id)
-            raise errors.forbidden(_WRONG_PIN)
+    check_pin(access, device.device_id, pin)
     device.paused_until = now + timedelta(minutes=ADULT_PAUSE_MINUTES)
     db.flush()
     log.info("kids.pause_started kid_id=%s device_id=%s", access.kid.id, device.device_id)
     return device.paused_until
+
+
+def check_pin(access: KidAccess, device_id: str, pin: str) -> None:
+    """409 fără PIN setat, 403 la PIN greșit, 429 după 5 greșeli în 15 minute pe dispozitiv."""
+    if not access.settings.pin_hash:
+        raise errors.conflict(_NO_PIN)
+    with _verify_lock:
+        if _failures.blocked(device_id):
+            raise errors.too_many(_TOO_MANY)
+        if not verify_pin(pin, access.settings.pin_hash):
+            _failures.hit(device_id)
+            log.info("kids.pin_refused device_id=%s", device_id)
+            raise errors.forbidden(_WRONG_PIN)
 
 
 def end(db: Session, device: KidDevice) -> None:

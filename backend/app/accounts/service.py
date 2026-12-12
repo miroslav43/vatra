@@ -1,7 +1,7 @@
 """Contul unui membru: crearea, intrarea, recuperarea și parola. Apelantul face commit.
 
 La intrare, un nume inexistent și o parolă greșită dau același răspuns, după aceeași muncă: altfel s-ar afla
-ce nume există.
+ce nume există. Ordinea blocărilor: Member → Account → Device.
 """
 
 from __future__ import annotations
@@ -35,6 +35,7 @@ _WRONG_PASSWORD = "Parola de acum nu este corectă."
 _TAKEN = "Numele acesta de utilizator e deja luat. Alege altul."
 _HAS_ACCOUNT = "Ai deja un cont. Intră cu el sau schimbă-i parola din Setări."
 _NO_ACCOUNT = "Încă nu ai un cont."
+_NEEDS_USERNAME = "Alege și un nume de utilizator pentru copil."
 
 # Greșelile se numără pe client și pe nume: nici un loc nu încearcă multe parole, nici mai multe locuri același nume.
 _client_failures = ClientLimit(
@@ -68,9 +69,12 @@ def create(db: Session, member: Member, username: str, password: str, now: datet
     return account, code
 
 
-def set_for_kid(db: Session, kid: Member, username: str, password: str, by: str, now: datetime) -> Account:
+def set_for_kid(db: Session, kid: Member, username: str | None, password: str, by: str, now: datetime) -> Account:
     """Contul copilului, pus sau schimbat de tutore. Fără cod de recuperare: parola uitată o schimbă tot el."""
-    account = _save(db, kid.id, username, password, now)
+    existing = _locked(db, kid.id)
+    if username is None and existing is None:
+        raise errors.invalid(_NEEDS_USERNAME)
+    account = _save(db, kid.id, username or existing.username, password, now)
     log.info("accounts.kid_account_set kid_id=%s by=%s", kid.id, by)
     return account
 
@@ -86,7 +90,11 @@ def login(db: Session, client: ClientKeys, username: str, password: str) -> Acco
         if account is None or not matches:
             _failed(client, name)
             raise errors.invalid(_WRONG_LOGIN)
-    return account
+    # Parola s-a putut schimba cât o verificam pe cea veche: fără asta, dispozitivul nou ar scăpa de deconectare.
+    current = _locked(db, account.member_id)
+    if current is None or current.password_hash != stored:
+        raise errors.invalid(_WRONG_LOGIN)
+    return current
 
 
 def recover(
@@ -95,7 +103,8 @@ def recover(
     """Parolă nouă cu ajutorul codului; codul folosit nu mai merge, primește altul."""
     name = _open_attempt(client, username)
     given = _recovery_hash(rules.normalize_recovery_code(code))
-    account = db.scalar(select(Account).where(Account.username == name).with_for_update())
+    member_id = db.scalar(select(Account.member_id).where(Account.username == name))
+    account = _locked(db, member_id) if member_id is not None else None
     stored = (account.recovery_hash if account is not None else None) or ""
     if account is None or not hmac.compare_digest(stored, given):
         _failed(client, name)
@@ -108,11 +117,15 @@ def recover(
     return account, fresh
 
 
-def change_password(db: Session, member_id: str, current: str, new: str, now: datetime) -> None:
+def change_password(db: Session, member_id: str, current: str, new: str, now: datetime) -> str:
+    """Vine cu un cod de recuperare nou: cine știa parola veche și-ar fi putut face unul al lui."""
     account = _confirmed(db, member_id, current)
     _set_password(account, new, now)
+    code = rules.new_recovery_code()
+    account.recovery_hash = _recovery_hash(code)
     db.flush()
     log.info("accounts.password_changed member_id=%s", member_id)
+    return code
 
 
 def renew_recovery_code(db: Session, member_id: str, current: str) -> str:
@@ -129,6 +142,17 @@ def renew_recovery_code(db: Session, member_id: str, current: str) -> str:
 
 def _recovery_hash(code: str) -> str:
     return hash_token(_RECOVERY_LABEL + rules.normalize_recovery_code(code))
+
+
+def _locked(db: Session, member_id: str) -> Account | None:
+    """Contul, recitit și blocat până la commit. Membrul întâi, ca la ștergerea lui sau a zonei copilului."""
+    db.execute(select(Member.id).where(Member.id == member_id).with_for_update(read=True))
+    return db.scalar(
+        select(Account)
+        .where(Account.member_id == member_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
 
 
 def _by_username(db: Session, username: str) -> Account | None:
@@ -169,7 +193,7 @@ def _set_password(account: Account, raw: str, now: datetime) -> None:
 
 def _confirmed(db: Session, member_id: str, current: str) -> Account:
     """Contul meu, după ce am scris parola de acum."""
-    account = of_member(db, member_id)
+    account = _locked(db, member_id)
     if account is None:
         raise errors.not_found(_NO_ACCOUNT)
     with _hash_slots:

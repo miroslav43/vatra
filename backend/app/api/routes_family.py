@@ -30,7 +30,9 @@ from app.db import Device, Family, Invite, Member, get_db, new_id, utcnow
 from app.family.errors import FamilyError
 from app.family.membership import create_family as create_family_rows
 from app.family.membership import create_invite as create_invite_row
+from app.family.push import FamilyPush, notify_members
 from app.family.session import accept_response
+from app.kids.devices import PHONE_NEEDS_PIN, is_zone_phone
 from app.kids.policy import device_removed
 
 log = logging.getLogger(__name__)
@@ -147,7 +149,12 @@ def logout_device(
     device: Device = Depends(current_device),
     db: Session = Depends(get_db),
 ) -> OkResponse:
-    """„Ieși”: revocă doar dispozitivul din spatele tokenului; după asta tokenul primește 401."""
+    """„Ieși”: revocă doar dispozitivul din spatele tokenului; după asta tokenul primește 401.
+
+    403 pe telefonul unui copil cu zona pornită: de acolo se iese cu PIN (`POST /me/kid/logout`).
+    """
+    if is_zone_phone(db, device):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, PHONE_NEEDS_PIN)
     now = utcnow()
     device_removed(db, device.id, now)  # un TV sau o extensie de copil: tutorii află că a ieșit
     device.revoked_at = now
@@ -204,4 +211,8 @@ def _member_for_invite(db: Session, invite: Invite) -> Member:
     db.add(member)
     db.flush()
     invite.member_id = member.id
+    adults = select(Member.id).where(
+        Member.family_id == invite.family_id, Member.role == Role.ADULT.value, Member.id != member.id
+    )
+    notify_members(db, db.scalars(adults).all(), FamilyPush.FAMILY_JOINED, utcnow())
     return member

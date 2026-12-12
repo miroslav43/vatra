@@ -21,14 +21,18 @@ class KidPush(StrEnum):
 
     KID_REQUEST = "KID_REQUEST"    # „Cineva din familie îți cere voie”
     KID_ALERT = "KID_ALERT"        # pleacă imediat, și în orele de liniște
-    KID_REMOVED = "KID_REMOVED"    # extensia a fost scoasă
+    KID_REMOVED = "KID_REMOVED"    # un dispozitiv a fost scos sau a ieșit din cont
+    KID_TIER = "KID_TIER"          # o propunere de treaptă așteaptă răspuns
     KID_DEVICE = "KID_DEVICE"      # copilul a intrat cu contul lui pe un dispozitiv nou
     KID_AGENT = "KID_AGENT"        # ce a hotărât agentul, cel mult una pe zi, seara
 
 
-def notify_guardians(db: Session, kid_id: str, kind: KidPush, now: datetime) -> int:
-    """Pune câte o notificare pentru fiecare tutore; cele neurgente așteaptă sfârșitul orelor de liniște."""
-    guardians = guardian_ids(db, kid_id)
+def notify_guardians(db: Session, kid_id: str, kind: KidPush, now: datetime, *, skip: str | None = None) -> int:
+    """Câte o notificare pentru fiecare tutore, în afară de `skip` (cel care tocmai a făcut schimbarea).
+
+    Cele neurgente așteaptă sfârșitul orelor de liniște.
+    """
+    guardians = tuple(guardian for guardian in guardian_ids(db, kid_id) if guardian != skip)
     later = {} if kind is KidPush.KID_ALERT else quiet_push_times(db, guardians, now)
     for guardian_id in guardians:
         db.add(

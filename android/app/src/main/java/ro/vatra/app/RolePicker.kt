@@ -17,8 +17,10 @@ import ro.vatra.core.model.Role
 import ro.vatra.ui.theme.VatraDimens
 
 /**
- * Alegerea rolului (etapa 0): trei butoane mari care duc la ecranul de start al rolului.
- * În WP-C1 rolul vine din codul de invitație (onboarding); butonul de jos duce deja acolo.
+ * Alegerea rolului: DOAR intrare de dezvoltare (ecranele fără server și fără sesiune). Se ajunge aici
+ * din onboarding, cu linkul „Dezvoltare” (doar în debug), sau cu
+ * `adb shell am start -n ro.vatra/.app.MainActivity --es ro.vatra.route rolePicker` (doar în debug).
+ * Pornirea reală e onboarding-ul: rolul vine din codul de invitație.
  */
 @Composable
 fun RolePickerScreen(nav: NavController) {

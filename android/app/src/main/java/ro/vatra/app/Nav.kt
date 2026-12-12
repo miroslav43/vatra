@@ -1,10 +1,18 @@
 package ro.vatra.app
 
 import android.net.Uri
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
+import ro.vatra.BuildConfig
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -64,13 +72,13 @@ fun VatraNavHost(nav: NavHostController, startDestination: String, modifier: Mod
     NavHost(navController = nav, startDestination = startDestination, modifier = modifier) {
         composable(Routes.rolePicker) { RolePickerScreen(nav) }
         composable(Routes.onboarding) {
-            OnboardingScreen(onDone = {
+            OnboardingWithDevEntry(nav) {
                 scope.launch {
                     val role = Session.member()?.role
-                    val target = if (role != null) Routes.startFor(role) else Routes.rolePicker
+                    val target = if (role != null) Routes.startFor(role) else Routes.onboarding
                     nav.navigate(target) { popUpTo(nav.graph.id) { inclusive = true } }
                 }
-            })
+            }
         }
         composable(Routes.elderHome) { ElderHomeScreen(nav) }
         composable(Routes.helpNow) { HelpNowScreen(nav) }
@@ -97,5 +105,23 @@ fun VatraNavHost(nav: NavHostController, startDestination: String, modifier: Mod
         }
         composable(Routes.journal) { JournalScreen(nav) }
         composable(Routes.consents) { ConsentsScreen(nav) }
+    }
+}
+
+/**
+ * Onboarding-ul real (codul de invitație). În build-urile de debug, sub el apare o intrare mică spre
+ * RolePicker, ca să se poată vedea ecranele fără server; în release nu există.
+ */
+@Composable
+private fun OnboardingWithDevEntry(nav: NavHostController, onDone: () -> Unit) {
+    if (!BuildConfig.DEBUG) {
+        OnboardingScreen(onDone = onDone)
+        return
+    }
+    Column(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.weight(1f)) { OnboardingScreen(onDone = onDone) }
+        TextButton(onClick = { nav.navigate(Routes.rolePicker) }, modifier = Modifier.fillMaxWidth()) {
+            Text("Dezvoltare: alege rolul fără cod", style = MaterialTheme.typography.labelMedium)
+        }
     }
 }

@@ -3,25 +3,38 @@ package ro.vatra.core.push
 import android.util.Log
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
+import ro.vatra.core.model.SignalType
 
 /**
- * Notificările FCM. STUB din WP-00b; implementarea în WP-C1.
- * Notificarea e generică: `{title:"Vatra", body:"Ai o cerere de ajutor" | "O protecție s-a oprit"}`,
- * `data{kind}`; detaliile se citesc din aplicație, după autentificare.
+ * Notificările FCM. Mesajul e generic: `{title:"Vatra", body:"Ai o cerere de ajutor" | "O protecție
+ * s-a oprit"}`, `data{kind}`; detaliile se citesc din aplicație, după autentificare.
+ *
+ * - token nou → `POST /devices/push-token`, doar dacă există sesiune;
+ * - mesaj primit (aplicația în prim-plan sau mesaj doar cu date) → notificarea generică pe canalul
+ *   HELP și reîmprospătarea imediată a inbox-ului (InboxEvents).
+ *
+ * Când aplicația e în fundal și mesajul are `notification`, îl afișează sistemul pe canalul implicit
+ * (help); atingerea deschide MainActivity cu extra-ul `kind`, pe care MainActivity îl duce la inbox.
  */
 class VatraMessagingService : FirebaseMessagingService() {
 
     override fun onNewToken(token: String) {
-        // TODO(WP-C1): POST /devices/push-token cu PushTokenRequest(token), doar dacă există sesiune.
         Log.i(TAG, "Token FCM nou (nu îl logăm)")
+        PushRegistration.registerInBackground(applicationContext, token)
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
-        // TODO(WP-C1): notificare pe canalul NotificationChannels.HELP + reîmprospătarea inbox-ului.
-        Log.i(TAG, "Mesaj FCM primit, kind=${message.data["kind"]}")
+        val kind = message.data[KEY_KIND]
+        val known = SignalType.entries.any { it.wire == kind }
+        Log.i(TAG, "Mesaj FCM primit, kind=${if (known) kind else "necunoscut"}")
+        InboxEvents.requestRefresh()
+        HelpNotifications.show(applicationContext, kind)
     }
 
-    private companion object {
-        const val TAG = "VatraPush"
+    companion object {
+        private const val TAG = "VatraPush"
+
+        /** Cheia din `data` a mesajului FCM; apare și ca extra în intent-ul de deschidere. */
+        const val KEY_KIND = "kind"
     }
 }

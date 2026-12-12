@@ -61,3 +61,13 @@ def merge_reports(old: VerifierReport, new: VerifierReport) -> VerifierReport:
     return VerifierReport(
         matches=matches, number_known=old.number_known or new.number_known, link_risk=link_risk
     )
+
+
+# „Vă sun de la bancă” spus singur: un apel obișnuit de la bancă începe la fel. Avertizarea vine abia
+# cu o cerere (cod, bani, cont sigur, acces la telefon), cu aplicația bancară deschisă sau cu dovezi
+# externe (număr raportat, link periculos).
+IDENTITY_ONLY: frozenset[Pattern] = frozenset({Pattern.BANK_IMPERSONATION})
+
+
+def identity_claim_only(patterns: list[Pattern], banking_open: bool, external: bool) -> bool:
+    return bool(patterns) and set(patterns) <= IDENTITY_ONLY and not banking_open and not external

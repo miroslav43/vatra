@@ -12,15 +12,17 @@ import java.time.format.DateTimeParseException
 /*
  * Jurnalul ca CSV, din copia de pe telefon (Room), când serverul nu se poate întreba. Aceleași
  * coloane, etichete și reguli ca `GET /me/journal/export` (backend/app/family/journal_export.py):
- * UTF-8 cu BOM, separator „;”, rânduri CRLF, cele mai vechi primele, iar o celulă care începe cu
- * = + - @ (sau tab, CR) primește un apostrof în față, ca Excel să nu o execute ca formulă.
+ * UTF-8 cu BOM, separator „;”, rânduri CRLF, cele mai vechi primele. Fiecare celulă stă între
+ * ghilimele; caracterele de control devin spații, iar un = + - @ de la începutul celulei sau de după
+ * orice „,”, „;” ori spațiu din ea primește un apostrof în față, ca nicio bucată să nu devină formulă.
  */
 object JournalCsv {
     private const val BOM = "\uFEFF"
     private const val DELIMITER = ";"
     private const val LINE_END = "\r\n"
     private const val NO_RECIPIENT = "nimeni"
-    private val FORMULA_STARTS = charArrayOf('=', '+', '-', '@', '\t', '\r')
+    private val CONTROL_CHARS = Regex("[\\u0000-\\u001F\\u007F]")
+    private val FORMULA_START = Regex("(^|[,; \\u00A0])([=+\\-@])")
     private val DATE_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 
     fun build(entries: List<JournalEntryEntity>, zone: ZoneId = ZoneId.systemDefault()): ByteArray {
@@ -50,16 +52,11 @@ object JournalCsv {
 
     private fun line(cells: List<String>): String = cells.joinToString(DELIMITER) { quote(safe(it)) }
 
-    /** Neutralizează formulele: apostroful face din celulă text simplu. */
-    fun safe(value: String): String = if (value.isNotEmpty() && value[0] in FORMULA_STARTS) "'$value" else value
+    /** Ca `safe_cell` pe server: apostroful din fața formulei face din bucată text simplu. */
+    fun safe(value: String): String = value.replace(CONTROL_CHARS, " ").replace(FORMULA_START, "\$1'\$2")
 
-    /** Ghilimele doar când e nevoie (separator, ghilimele, rând nou), ca modulul csv din Python. */
-    private fun quote(value: String): String =
-        if (value.any { it == ';' || it == '"' || it == '\n' || it == '\r' }) {
-            "\"" + value.replace("\"", "\"\"") + "\""
-        } else {
-            value
-        }
+    /** Mereu între ghilimele, cu ghilimelele din interior dublate (`csv.QUOTE_ALL` pe server). */
+    private fun quote(value: String): String = "\"" + value.replace("\"", "\"\"") + "\""
 
     private fun instantOf(iso: String): Instant? = try {
         OffsetDateTime.parse(iso.trim()).toInstant()

@@ -5,7 +5,10 @@ ora locală (fusul lui, din `availability`, altfel al familiei), semnalul pe în
 numele câmpurilor trimise (niciodată valori), versiunea acordului, decizia și motivul.
 
 - UTF-8 cu BOM și separatorul „;”, ca Excel-ul în română să deschidă direct coloanele și diacriticele.
-- Injecția de formule: o celulă care începe cu = + - @ (sau tab, CR) primește un apostrof în față.
+- Injecția de formule: fiecare celulă stă între ghilimele; caracterele de control (tab, CR, LF…) devin
+  spații, iar un = + - @ de la începutul celulei sau de după orice „,”, „;” ori spațiu din ea
+  primește un apostrof în față. Așa nici un program care taie rândul după alt separator (virgulă,
+  tab, spațiu) nu găsește o bucată care să înceapă cu o formulă.
 - Aceleași coloane și etichete ca exportul din copia locală de pe telefon (`ui/journal/JournalCsv.kt`).
 """
 
@@ -13,6 +16,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -28,7 +32,8 @@ from app.family.availability_store import member_time_zone
 BOM = "\ufeff"
 DELIMITER = ";"
 LINE_END = "\r\n"
-FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
+FORMULA_START = re.compile(r"(^|[,; \u00a0])([=+\-@])")
 DATE_FORMAT = "%Y-%m-%d %H:%M"
 FILE_NAME = "jurnal-vatra-{day}.csv"
 NO_RECIPIENT = "nimeni"
@@ -85,8 +90,12 @@ def header(time_zone: str) -> tuple[str, ...]:
 
 
 def safe_cell(value: str) -> str:
-    """Neutralizează formulele: Excel/LibreOffice nu execută o celulă care începe cu apostrof."""
-    return "'" + value if value.startswith(FORMULA_PREFIXES) else value
+    """Neutralizează formulele la începutul celulei și al oricărei bucăți de după „,”, „;” sau spațiu.
+
+    Excel/LibreOffice nu execută o celulă care începe cu apostrof; caracterele de control devin
+    spații, ca să nu poată despărți celula în rânduri sau coloane noi.
+    """
+    return FORMULA_START.sub(r"\1'\2", CONTROL_CHARS.sub(" ", value))
 
 
 def fields_text(fields: Iterable[str]) -> str:
@@ -101,7 +110,7 @@ def reason_text(decision: str, reason: str | None) -> str:
 
 def to_csv(rows: Sequence[Sequence[str]]) -> bytes:
     buffer = io.StringIO()
-    writer = csv.writer(buffer, delimiter=DELIMITER, lineterminator=LINE_END, quoting=csv.QUOTE_MINIMAL)
+    writer = csv.writer(buffer, delimiter=DELIMITER, lineterminator=LINE_END, quoting=csv.QUOTE_ALL)
     writer.writerows([[safe_cell(cell) for cell in row] for row in rows])
     return (BOM + buffer.getvalue()).encode("utf-8")
 

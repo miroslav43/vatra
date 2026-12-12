@@ -90,6 +90,31 @@ Neverificat încă, fiindcă lipsesc cheile sau accesul: apelul real la `claude-
 
 Butonul de corecție a fost apăsat pe emulator, în overlay și pe ecranul de rezervă (vezi E, „Ecranele noi”). Neverificat: apăsat pe un telefon, în timpul unui apel adevărat.
 
+### Disponibilitatea pe fus orar și exportul jurnalului (Țintă)
+
+Verificat pe o stivă separată (Postgres, API, worker, mock-ul agenților), cu `curl`, SQL și pagina web în Chrome. Ora „în liniște” s-a pus cu `PUT /v1/me/availability`, cu un interval în jurul orei de acum.
+
+| Ce | Rezultat |
+| --- | --- |
+| `PUT /me/availability`: fus inexistent, `../../etc/passwd`, fus gol, o singură oră, `25:00`, `8:00`, aceeași oră la ambele capete | 422 cu mesaj în română. Un câmp în plus: 422 de la Pydantic. Fără token: 401 |
+| `HELP_REQUEST`, Ioana și Andrei, cu `LLM_ENABLED=false` | Ioana în liniște → Andrei. Andrei în liniște → Ioana. Amândoi în liniște → primul după prioritate. Amândoi disponibili → primul după prioritate |
+| Escaladarea cu trei oameni de sprijin, al doilea în liniște | trece peste el și ajunge la al treilea; cu doi în liniște, ordinea e disponibil, apoi liniște |
+| `HELP_NOW` cu Ioana în liniște | 3 livrări, PUSH-uri fără întârziere |
+| `SHIELD_STATUS` `active=false`, Ioana în liniște (Londra) | inbox imediat; PUSH-ul ei are `run_after` = sfârșitul liniștii și `deferred=quiet_hours`; al celorlalți pleacă imediat |
+| Apoi `active=true` | PUSH-ul amânat pentru oprire rămâne `PENDING` (familia află oricum că scutul a fost oprit) |
+| Încă două `active=false` | un singur PUSH amânat; cele vechi sunt `CANCELLED` |
+| Un PUSH în reîncercare (`attempts=2`, fără marcaj, scris prin SQL) | neatins de un „oprit” nou |
+| Coordonatorul cu mock (`LLM_ENABLED=true`) | candidații au în plus doar `available` și `local_time`; ordinea e disponibilii, apoi ceilalți; un răspuns din afara listei → rezerva ia primul din noua ordine |
+| `GET /me/family` | fiecare om de sprijin are `local_time` și `quiet_now` |
+| `GET /me/journal/export` | `text/csv`, `attachment; filename="jurnal-vatra-AAAA-LL-ZZ.csv"`, BOM `efbbbf`, coloanele în română, ora în fusul omului; fără token: 401 |
+| Numele „Ana,=1+1” și „Dan<tab>=2+2” (scrise prin SQL), CSV-ul de pe server și cel construit de `JournalCsv` (codul din aplicație, rulat pe JVM) | fiecare celulă e între ghilimele; citit cu `;`, `,`, tab sau spațiu, nicio celulă nu începe cu `= + - @` |
+| Nume cu tab, rând nou sau alt caracter de control la familie nouă sau invitație | 422 cu mesaj în română |
+| Pagina web, „Când pot fi anunțat” (Ioana: Londra, liniște 07:00–09:00) | „Am salvat.”, „Acum la tine e 07:44: ești în orele de liniște.”, nicio eroare în consolă; Maria vede la Ioana `quiet_now=true` |
+| `seed --reset`, `seed.gate_probe`, `eval.run_scenarios` | 6/6 respinse cu motivul corect; „toate scenariile trec” |
+| Android: `./gradlew assembleDebug lintDebug` | build reușit, lint: „No issues found” |
+
+**De verificat pe telefon:** ecranul „Când pot fi anunțat” (lista de fusuri, `TimePicker`, „Salvează”), nota „Acum e noapte la Ioana (03:10)” în „Oamenii mei de sprijin”, „Exportă jurnalul” prin dialogul de salvare al sistemului (cu și fără rețea), fișierul deschis în Excel sau Sheets și notificarea amânată a scutului care sosește la sfârșitul orelor de liniște.
+
 ## B. De verificat cu telefoanele
 
 **Pregătire:**

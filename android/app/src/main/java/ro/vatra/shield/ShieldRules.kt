@@ -18,12 +18,14 @@ import java.util.Locale
  *
  * @property listed numele (sau un domeniu-părinte) este într-o listă: din assets sau din Room.
  * @property suspicious numele trece filtrul local de cuvinte; contează doar dacă nu e în liste.
+ * @property matched intrarea din listă care s-a potrivit (ex. `exemplu.com`), dacă există.
  */
 data class ShieldDecision(
     val action: ShieldAction,
     val category: Category,
     val listed: Boolean,
     val suspicious: Boolean,
+    val matched: String? = null,
 ) {
     /** Domeniu necunoscut, dar suspect: PERMIS acum, clasificat în fundal (o singură dată pe sesiune). */
     val shouldClassify: Boolean get() = action == ShieldAction.ALLOW && !listed && suspicious
@@ -38,7 +40,9 @@ data class ShieldDecision(
  *
  * AI-ul clasifică, regulile blochează: aici nu ajunge niciun model, doar liste. Blocăm numai
  * categoriile din MINOR_BLOCKED_CATEGORIES (pariuri, adulți). Potrivirea se face pe domeniu și pe sufix:
- * `m.casino.exemplu.com` se potrivește cu `exemplu.com`.
+ * `m.casino.exemplu.com` se potrivește cu `exemplu.com`. Sufixele se formează din etichetele citite din
+ * pachet, nu dintr-un șir despărțit după „.”: o etichetă cu „.” sau cu alți octeți în ea nu intră în
+ * potrivire, iar `\x01.exemplu.com` se blochează tot ca `exemplu.com`.
  *
  * Stare imutabilă: fiecare schimbare pune un [Snapshot] nou, citit fără lock de pe firul tunelului.
  */
@@ -114,23 +118,33 @@ object ShieldRules {
         snapshot = Snapshot(current.staticLists, current.dynamic + (normalize(domain.domain) to domain))
     }
 
-    /** Decizia pentru un nume întrebat; rapidă (câteva căutări în hărți), fără I/O. */
-    fun decide(rawName: String): ShieldDecision {
-        val name = normalize(rawName)
-        if (!name.contains('.')) return ShieldDecision.ALLOW_UNKNOWN
+    /**
+     * Decizia pentru etichetele unei întrebări DNS (DnsQuery.labels); rapidă, fără I/O. Se potrivesc doar
+     * sufixele formate din etichete valide (DnsPacket.isHostLabel), de la cel mai lung la cel mai scurt,
+     * fără TLD-ul simplu. Numele invalid care nu e în liste primește ALLOW aici; tunelul îl refuză apoi.
+     */
+    fun decide(labels: List<String>): ShieldDecision {
+        var start = labels.size
+        while (start > 0 && DnsPacket.isHostLabel(labels[start - 1])) start--
+        val suffixes = (start until labels.size - 1).map { labels.subList(it, labels.size).joinToString(".") }
+        if (suffixes.isEmpty()) return ShieldDecision.ALLOW_UNKNOWN
         val current = snapshot
 
-        val dynamicHit = lookup(name, current.dynamic)
+        val dynamicKey = suffixes.firstOrNull { current.dynamic.containsKey(it) }
+        val dynamicHit = dynamicKey?.let { current.dynamic[it] }
         if (dynamicHit != null && dynamicHit.action == ShieldAction.BLOCK && dynamicHit.category in MINOR_BLOCKED_CATEGORIES) {
-            return ShieldDecision(ShieldAction.BLOCK, dynamicHit.category, listed = true, suspicious = false)
+            return ShieldDecision(ShieldAction.BLOCK, dynamicHit.category, listed = true, suspicious = false, matched = dynamicKey)
         }
-        val staticHit = lookup(name, current.staticLists)
+        val staticKey = suffixes.firstOrNull { current.staticLists.containsKey(it) }
+        val staticHit = staticKey?.let { current.staticLists[it] }
         if (staticHit != null && staticHit in MINOR_BLOCKED_CATEGORIES) {
-            return ShieldDecision(ShieldAction.BLOCK, staticHit, listed = true, suspicious = false)
+            return ShieldDecision(ShieldAction.BLOCK, staticHit, listed = true, suspicious = false, matched = staticKey)
         }
         val listed = dynamicHit != null || staticHit != null
         val category = dynamicHit?.category ?: staticHit ?: Category.NONE
-        return ShieldDecision(ShieldAction.ALLOW, category, listed, suspicious = isSuspiciousName(name))
+        // Filtrul pe nume doar pentru un nume complet valid (start == 0); altfel tunelul răspunde NXDOMAIN.
+        val suspicious = start == 0 && isSuspiciousName(suffixes.first())
+        return ShieldDecision(ShieldAction.ALLOW, category, listed, suspicious, matched = dynamicKey ?: staticKey)
     }
 
     /** Filtrul local pe nume: true dacă domeniul merită întrebat serverul. */
@@ -143,19 +157,6 @@ object ShieldRules {
     /** Litere mici, fără spații, fără punct final și fără `www.` la început (regulile din shield-lists.md). */
     fun normalize(raw: String): String =
         raw.trim().trimEnd('.').lowercase(Locale.ROOT).removePrefix("www.")
-
-    /** Caută numele și apoi fiecare domeniu-părinte, fără să coboare la TLD-ul simplu (`com`). */
-    private fun <T> lookup(name: String, map: Map<String, T>): T? {
-        if (map.isEmpty()) return null
-        var candidate = name
-        while (true) {
-            map[candidate]?.let { return it }
-            val dot = candidate.indexOf('.')
-            if (dot < 0) return null
-            candidate = candidate.substring(dot + 1)
-            if (!candidate.contains('.')) return null
-        }
-    }
 
     private fun readAssetLists(context: Context): Map<String, Category> {
         val result = HashMap<String, Category>(4096)

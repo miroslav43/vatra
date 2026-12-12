@@ -77,7 +77,7 @@ Fișierele sunt în `android/app/src/main/java/ro/vatra/shield/` și `ui/minor/`
 | `ShieldRules.kt` | Listele din assets plus Room, cu potrivire pe sufix. Decizia: BLOCK doar pentru `MINOR_BLOCKED_CATEGORIES`, altfel ALLOW, cu marcaj „suspect” |
 | `DnsTunnel.kt` | Bucla pe un fir dedicat (`Os.poll` 500 ms, apoi `read`). BLOCK primește NXDOMAIN pe loc, ALLOW pleacă la serverul real pe IO |
 | `DnsForwarder.kt` | Un `DatagramSocket` cu `protect()`. Întâi DNS-ul rețelei de dedesubt, apoi 1.1.1.1, câte 1,5 s fiecare (≈3 s). Fără răspuns → SERVFAIL |
-| `ShieldClassifier.kt` | `classify` în fundal, o dată pe domeniu și pe sesiune; după o eroare reîncearcă peste 60 s. BLOCK cu `source` nenul se salvează în Room; WARN dă o notificare |
+| `ShieldClassifier.kt` | `classify` în fundal, cu limitele de mai jos („Reparații după revizia de securitate”). BLOCK cu `source` nenul se salvează în Room; WARN dă o notificare |
 | `ShieldVpnService.kt` | Configurează Builder-ul și prim-planul, tratează `onRevoke`/`onDestroy` și deduplică blocările (30 s pe domeniu) |
 | `ShieldNotifications.kt`, `ShieldTexts.kt`, `ShieldStats.kt` | Notificările, textele în română și contorul zilnic |
 | `ShieldStatusWorker.kt`, `ShieldSyncWorker.kt` | Starea scutului (`APPEND_OR_REPLACE`, fără retrimiterea aceleiași stări) și lista dinamică (acum și la fiecare 15 min) |
@@ -93,6 +93,9 @@ Fișierele sunt în `android/app/src/main/java/ro/vatra/shield/` și `ui/minor/`
 ### Convenții noi (pentru integrator)
 
 1. **Extra-ul de rută:** notificarea de blocare deschide `MainActivity` cu extra-ul String `"ro.vatra.route"`, cu valoarea `Routes.block(domain, category.wire)`. Constanta este `ShieldNotifications.EXTRA_ROUTE`. Intent-ul are flagurile `NEW_TASK | CLEAR_TOP | SINGLE_TOP`, iar PendingIntent-ul are `FLAG_IMMUTABLE | FLAG_UPDATE_CURRENT` și un requestCode diferit pe domeniu. MainActivity îl citește în `onCreate` și în `onNewIntent`. Textul notificării nu conține domeniul.
+   - Pe main există deja `ro.vatra.app.EXTRA_ROUTE` și `MainActivity.intentFor(context, route)`, cu aceeași valoare; la merge, `ShieldNotifications` poate trece pe ele.
+   - Am încercat local un merge al lui main peste acest branch (într-un branch temporar, apoi șters): fără conflicte, iar `assembleDebug lintDebug` trec.
+   - Pe main, MainActivity ignoră rutele externe fără sesiune, deci atingerea notificării duce la `BlockScreen` doar pe un telefon intrat în familie.
 2. **`ShieldController.lastError`:** `StateFlow<String?>`, adăugat fără să schimbe semnăturile existente. Ține motivul ultimei porniri eșuate, în română.
 3. **Chei noi în `ShieldMetaKeys`:**
    - `BLOCKED_TODAY`, cu valoarea `aaaa-ll-zz|n`: contorul zilnic, singura urmă locală, fără domenii;
@@ -121,12 +124,33 @@ Fișierele sunt în `android/app/src/main/java/ro/vatra/shield/` și `ui/minor/`
 - **Pictograma notificărilor:** `android.R.drawable.ic_lock_lock`, din sistem, fiindcă `res/drawable` nu e al acestui WP.
 - **`Session.member()` fără `isMinor`:** pe telefonul pornit cu „Sunt minor, am scutul”, fără invitație, scutul merge local, dar starea și lista dinamică nu pleacă.
 
+### Reparații după revizia de securitate (commit separat „fix: …”)
+
+1. **Nume care nu sunt nume de gazdă.** `DnsQuery.labels` păstrează etichetele exact cum au venit, iar `ShieldRules.decide(labels)` potrivește doar sufixele formate din etichete valide (`DnsPacket.isHostLabel`).
+   - Un „.” din interiorul unei etichete nu devine separator, deci `\x01.superbet.ro` e blocat ca `superbet.ro`.
+   - Un nume invalid care nu e în liste primește NXDOMAIN și nu mai pleacă la upstream: octeți ciudați, spații, „.” într-o etichetă, peste 253 de caractere.
+   - La fel o întrebare trunchiată sau cu compresie.
+   - Rădăcina („.”) se trimite mai departe.
+2. **Limitele clasificării.**
+   - Harta e LRU, cu cel mult 512 intrări, iar intrările expiră: un verdict după 30 min, o eroare după 60 s, o cerere agățată după 60 s.
+   - Pe un domeniu înregistrabil (ultimele două etichete) se clasifică cel mult 4 nume; după aceea se clasifică domeniul înregistrabil însuși, iar un BLOCK pe el acoperă toate subdomeniile.
+   - Cel mult 4 cereri simultane și o găleată de 10 jetoane (10 pe minut). Peste limită, domeniul rămâne permis până la o interogare ulterioară.
+   - Logul spune o dată pe minut câte domenii au fost amânate, fără să le numească.
+
+Verificat pe emulator, cu pachete DNS brute trimise prin `nc` la `10.111.222.2:53`:
+- `\x01.superbet.ro`, `a.superbet|ro` (punct în etichetă), `\x01.example.com`, `no.such host.example.com` → NXDOMAIN de la noi (`nscount=0`, nu de la upstream);
+- doar primul a numărat ca blocare și a dat notificarea;
+- întrebarea trunchiată → NXDOMAIN de 12 octeți;
+- `example.com` → răspunsul real;
+- `a1`…`a6.casino-zz.example` → 4 cereri pentru nume, una pentru `casino-zz.example`, apoi nimic;
+- 9 domenii `bet-qN` → încă 5 cereri până s-a golit găleata, apoi „Limita de clasificări atinsă”.
+
 ### Ce am verificat efectiv
 
 - `cd android && ./gradlew assembleDebug lintDebug`: trec, lint fără nicio problemă (din `local.properties` local).
 - **`DnsPacket`** pe JVM, într-un proiect separat din scratchpad, nu în repo. Pachetele de test le-a construit Python, iar ieșirea am verificat-o cu dnspython și cu sume de control calculate independent:
-  - citirea id/nume/tip, cu litere mici;
-  - respinse: fragment, TCP, portul 853, QR=1, pachet scurt; pointer de compresie și caractere invalide → nume null;
+  - citirea id/nume/tip/etichete, cu litere mici;
+  - respinse: fragment, TCP, portul 853, QR=1, pachet scurt; pointer de compresie → `questionReadable=false`; caractere invalide → nume null, etichetele păstrate;
   - NXDOMAIN și SERVFAIL, cu întrebarea copiată și flagurile RD/RA;
   - sumele de control IP și UDP;
   - un răspuns real de la 1.1.1.1 reîmpachetat identic;

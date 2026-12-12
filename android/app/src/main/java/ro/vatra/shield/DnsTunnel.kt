@@ -21,7 +21,9 @@ import java.io.IOException
  *  - BLOCK → NXDOMAIN scris imediat, pe același fir (fără rețea, mult sub 50 ms);
  *  - ALLOW → interogarea pleacă pe [scope] (IO) la serverul real prin [forwarder]; răspunsul se scrie
  *    înapoi în tunel. Dacă niciun server nu răspunde, aplicația primește SERVFAIL;
- *  - domeniu necunoscut, dar suspect → ALLOW ca mai sus, cu TTL scurt, plus [onSuspicious].
+ *  - domeniu necunoscut, dar suspect → ALLOW ca mai sus, cu TTL scurt, plus [onSuspicious];
+ *  - întrebare care nu se citește sau nume care nu e nume de gazdă (și nu e în liste) → NXDOMAIN, fără
+ *    upstream: ce nu putem verifica nu trece.
  *
  * Oprirea: [stop] pune un semn, iar bucla (care așteaptă cu `poll` cel mult [POLL_TIMEOUT_MS]) iese și
  * închide ea descriptorul, ca să nu citească niciodată dintr-un descriptor închis de alt fir.
@@ -90,20 +92,31 @@ internal class DnsTunnel(
 
     private fun handle(buffer: ByteArray, length: Int) {
         val query = DnsPacket.parse(buffer, length) ?: return     // nu e DNS pe UDP/IPv4: se aruncă
-        val name = query.name
-        if (name == null) {
-            // Întrebare care nu se poate citi ca nume de gazdă: nu avem ce potrivi, o trimitem mai departe.
+        if (!query.questionReadable) {
+            // Întrebare trunchiată sau cu compresie: nu se poate verifica, deci nu pleacă la upstream.
+            write(DnsPacket.nxdomain(query))
+            return
+        }
+        if (query.labels.isEmpty()) {
+            // Rădăcina („.”): nu e un domeniu de blocat.
             scope.launch { forward(query, pending = false) }
             return
         }
-        val decision = ShieldRules.decide(name)
-        val domain = ShieldRules.normalize(name)
+        val decision = ShieldRules.decide(query.labels)
         if (decision.action == ShieldAction.BLOCK) {
             write(DnsPacket.nxdomain(query))
-            onBlocked(domain, decision.category)
+            val reported = query.name?.let(ShieldRules::normalize) ?: decision.matched
+            if (reported != null) onBlocked(reported, decision.category)
             return
         }
-        if (decision.shouldClassify) onSuspicious(domain)
+        val name = query.name
+        if (name == null) {
+            // Nume care nu e nume de gazdă (octeți ciudați, „.” într-o etichetă, prea lung) și nu e în liste:
+            // NXDOMAIN, fără upstream, ca un wildcard de sub un domeniu blocat să nu treacă neverificat.
+            write(DnsPacket.nxdomain(query))
+            return
+        }
+        if (decision.shouldClassify) onSuspicious(ShieldRules.normalize(name))
         scope.launch { forward(query, pending = decision.shouldClassify) }
     }
 

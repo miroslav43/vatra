@@ -15,9 +15,11 @@ import java.util.concurrent.atomic.AtomicInteger
 /**
  * O interogare DNS citită din tunel. Tablourile se copiază la citire și nu se mai modifică.
  *
- * @property name numele întrebat, cu litere mici și fără punct final; null dacă întrebarea nu se poate
- *   citi sau are caractere care nu apar într-un nume de gazdă (interogarea se trimite atunci mai departe
- *   fără decizie).
+ * @property labels etichetele întrebării, cu litere mici, exact cum au venit: o etichetă poate conține orice
+ *   octet, inclusiv „.”, care NU devine separator. Goală pentru rădăcină sau dacă întrebarea nu se citește.
+ * @property questionReadable prima întrebare s-a putut citi (netrunchiată, fără pointer de compresie).
+ * @property name numele întrebat, fără punct final, doar dacă e un nume de gazdă valid (toate etichetele
+ *   din [a-z0-9-_], cel mult 253 de caractere); altfel null, iar tunelul nu îl trimite la upstream.
  * @property type tipul întrebat (1 = A, 28 = AAAA, 65 = HTTPS…); 0 dacă întrebarea nu se poate citi.
  */
 class DnsQuery internal constructor(
@@ -27,6 +29,8 @@ class DnsQuery internal constructor(
     val destinationPort: Int,
     val id: Int,
     internal val flags: Int,
+    val labels: List<String>,
+    val questionReadable: Boolean,
     val name: String?,
     val type: Int,
     internal val message: ByteArray,
@@ -95,6 +99,8 @@ object DnsPacket {
             destinationPort = destinationPort,
             id = u16(message, 0),
             flags = flags,
+            labels = question?.labels.orEmpty(),
+            questionReadable = question != null,
             name = question?.name,
             type = question?.type ?: 0,
             message = message,
@@ -169,31 +175,32 @@ object DnsPacket {
         return out
     }
 
+    /** O etichetă de nume de gazdă: 1–63 de caractere din [a-z0-9-_] (fără „.”, spații sau alți octeți). */
+    fun isHostLabel(label: String): Boolean =
+        label.isNotEmpty() && label.length <= MAX_LABEL && label.all { isHostChar(it) }
+
     // ------------------------------------------------------------------ interne
 
-    private class Question(val name: String?, val type: Int, val end: Int)
+    private class Question(val labels: List<String>, val name: String?, val type: Int, val end: Int)
 
     /** Prima întrebare. null dacă e trunchiată sau folosește compresie (o întrebare nu o folosește). */
     private fun readQuestion(message: ByteArray): Question? {
         var pos = DNS_HEADER
-        val name = StringBuilder()
-        var valid = true
+        val labels = ArrayList<String>()
         while (true) {
             if (pos >= message.size) return null
             val len = u8(message, pos++)
             if (len == 0) break
             if (len > MAX_LABEL || pos + len > message.size) return null
-            if (name.isNotEmpty()) name.append('.')
-            for (i in pos until pos + len) {
-                val c = Char(u8(message, i)).lowercaseChar()
-                if (!isHostChar(c)) valid = false
-                name.append(c)
-            }
+            val label = StringBuilder(len)
+            for (i in pos until pos + len) label.append(Char(u8(message, i)).lowercaseChar())
+            labels.add(label.toString())
             pos += len
         }
         if (pos + 4 > message.size) return null
-        val usable = valid && name.isNotEmpty() && name.length <= MAX_NAME
-        return Question(if (usable) name.toString() else null, u16(message, pos), pos + 4)
+        val joined = labels.joinToString(".")
+        val valid = labels.isNotEmpty() && labels.all { isHostLabel(it) } && joined.length <= MAX_NAME
+        return Question(labels, if (valid) joined else null, u16(message, pos), pos + 4)
     }
 
     private fun isHostChar(c: Char): Boolean = c in 'a'..'z' || c in '0'..'9' || c == '-' || c == '_'

@@ -13,13 +13,14 @@
     "https://cluj.solemtrix.ro/*",
     "*://*.youtube.com/*",
     "*://*.youtube-nocookie.com/*",
-    "*://youtubei.googleapis.com/*"
+    "*://youtubei.googleapis.com/*",
+    "*://youtube.googleapis.com/*"
   ],
   "content_scripts": [
     {
       "matches": [
         "*://youtube.com/*", "*://www.youtube.com/*", "*://m.youtube.com/*", "*://music.youtube.com/*",
-        "*://youtube-nocookie.com/*", "*://www.youtube-nocookie.com/*"
+        "*://youtube-nocookie.com/*", "*://www.youtube-nocookie.com/*", "*://youtube.googleapis.com/*"
       ],
       "css": ["youtube.css"],
       "js": ["rules.js", "youtube-ui.js", "youtube.js"],
@@ -29,7 +30,7 @@
     {
       "matches": [
         "*://youtube.com/*", "*://www.youtube.com/*", "*://m.youtube.com/*", "*://music.youtube.com/*",
-        "*://youtube-nocookie.com/*", "*://www.youtube-nocookie.com/*"
+        "*://youtube-nocookie.com/*", "*://www.youtube-nocookie.com/*", "*://youtube.googleapis.com/*"
       ],
       "js": ["youtube-page.js"],
       "run_at": "document_start",

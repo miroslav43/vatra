@@ -29,6 +29,15 @@ class TvStore(context: Context) {
         putString(KEY_POLICY, Net.json.encodeToString(KidPolicy.serializer(), policy))
     }
 
+    /** Informarea a fost citită pe televizorul ACESTA, la treapta de acum sau la una mai mare. */
+    fun noticeShown(policy: KidPolicy): Boolean =
+        prefs.getInt(KEY_NOTICE_VERSION, 0) >= policy.noticeVersion && prefs.getInt(KEY_NOTICE_TIER, 0) >= policy.tier
+
+    fun saveNoticeShown(policy: KidPolicy) = prefs.edit {
+        putInt(KEY_NOTICE_VERSION, policy.noticeVersion)
+        putInt(KEY_NOTICE_TIER, policy.tier)
+    }
+
     /** Întrebarea despre blocarea YouTube-ului obișnuit apare singură o dată; apoi e în „Setări”. */
     var shieldAsked: Boolean
         get() = prefs.getBoolean(KEY_SHIELD_ASKED, false)
@@ -39,6 +48,8 @@ class TvStore(context: Context) {
     companion object {
         private const val NAME = "vatra_tv"
         private const val KEY_POLICY = "policy"
+        private const val KEY_NOTICE_VERSION = "notice_version"
+        private const val KEY_NOTICE_TIER = "notice_tier"
         private const val KEY_SHIELD_ASKED = "shield_asked"
     }
 }

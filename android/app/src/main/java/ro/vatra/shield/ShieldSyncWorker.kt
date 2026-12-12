@@ -44,7 +44,8 @@ import java.util.concurrent.TimeUnit
  * `since=0` întoarce instantaneul complet: atunci rândurile cu source AI/REVIEW se șterg toate și se pun
  * cele din `add`. Dacă serverul răspunde cu o versiune mai mică decât cea salvată (baza lui a fost
  * refăcută, de exemplu după `seed --reset`), se cere din nou instantaneul complet. Ruta cere `is_minor`:
- * pe alt rol nu se cheamă, iar un 403 se trece în liniște, fără reîncercări.
+ * pe alt rol nu se cheamă, iar un 403 se trece în liniște, fără reîncercări. La 401, [onSessionLost]: pe televizor
+ * se șterge tot și se redeschide YouTube-ul, pe telefon nu se schimbă nimic.
  */
 class ShieldSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
@@ -54,7 +55,13 @@ class ShieldSyncWorker(context: Context, params: WorkerParameters) : CoroutineWo
             Log.i(TAG, "Telefonul nu e al unui minor din familie; lista dinamică nu se sincronizează")
             Result.success()
         } else {
-            sync()
+            val token = Session.token()
+            try {
+                sync()
+            } catch (e: HttpException) {
+                if (e.code() == UNAUTHORIZED && Session.token() == token) onSessionLost(applicationContext)
+                throw e
+            }
             Result.success()
         }
     } catch (e: CancellationException) {
@@ -132,6 +139,7 @@ class ShieldSyncWorker(context: Context, params: WorkerParameters) : CoroutineWo
         private const val PERIOD_MINUTES = 15L          // minimul permis de WorkManager
         private const val BACKOFF_SECONDS = 30L
         private const val SERVER_ERROR = 500
+        private const val UNAUTHORIZED = 401
         private const val FORBIDDEN = 403
         private const val SQL_CHUNK = 500               // sub limita de variabile SQLite
 

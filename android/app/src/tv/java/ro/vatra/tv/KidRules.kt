@@ -46,6 +46,10 @@ object KidRules {
     fun limitReached(policy: KidPolicy, usedSeconds: Int): Boolean =
         policy.dailyMinutes?.let { usedSeconds >= it * SECONDS_PER_MINUTE } ?: false
 
+    /** Cu peste un minut sub limită: nu mai e doar rotunjirea minutelor de pe server. */
+    fun clearlyUnderLimit(policy: KidPolicy, usedSeconds: Int): Boolean =
+        policy.dailyMinutes?.let { usedSeconds < (it - 1) * SECONDS_PER_MINUTE } ?: true
+
     /** Minutele rămase azi, rotunjite în sus; null fără limită. */
     fun minutesLeft(policy: KidPolicy, usedSeconds: Int): Int? = policy.dailyMinutes?.let {
         val left = (it * SECONDS_PER_MINUTE - usedSeconds).coerceAtLeast(0)

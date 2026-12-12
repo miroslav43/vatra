@@ -50,6 +50,19 @@ private val YOUTUBE_LINK = Regex(
 internal fun youTubeLink(text: String): String? =
     YOUTUBE_LINK.find(text)?.value?.trimEnd('.', ',', ';', '!', ')', '”')
 
+/** Titlul, cum îl pune lângă link aplicația YouTube („Urmărește „…” pe YouTube”) sau un browser („… - YouTube”). */
+private val YOUTUBE_TITLE = Regex(
+    """(?:[^"„“\n]{0,24}["„“].{1,120}["”“] (?:on|pe) YouTube|.{1,120} [-–|] YouTube)[.:]?""",
+    RegexOption.IGNORE_CASE,
+)
+
+/** Textul e doar linkul, eventual cu titlul lui. Orice altceva în jur e un mesaj: se verifică întâi. */
+internal fun isOnlyYouTubeLink(text: String): Boolean {
+    val link = YOUTUBE_LINK.find(text) ?: return false
+    val rest = text.removeRange(link.range).trim()
+    return rest.isEmpty() || YOUTUBE_TITLE.matches(rest)
+}
+
 /**
  * Starea „Aprobă pentru …”, sau null când se aplică verificarea obișnuită: nu e link YouTube, omul nu e adult,
  * nu e tutorele nimănui ori serverul nu răspunde. Spre server pleacă aici doar `GET /kids`, fără mesaj.
@@ -92,7 +105,7 @@ internal fun ShareForKidsScreen(state: ShareUiState.ForKids, onCheckMessage: () 
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(VatraDimens.ScreenPadding),
         verticalArrangement = Arrangement.spacedBy(VatraDimens.Gap),
     ) {
-        Text("Aprobă pentru ${names(state.kids)}", style = MaterialTheme.typography.headlineMedium)
+        Text(approveLabel(state.kids), style = MaterialTheme.typography.headlineMedium)
         val current = found
         when {
             current != null -> LookupPanel(current) { target, topic ->
@@ -125,8 +138,8 @@ internal fun ShareForKidsScreen(state: ShareUiState.ForKids, onCheckMessage: () 
     }
 }
 
-/** „Andrei”, „Andrei sau Ana”, „Andrei, Ana sau Luca”. */
-private fun names(kids: List<KidOut>): String {
+/** „Aprobă pentru Andrei”, „… Andrei sau Ana”, „… Andrei, Ana sau Luca”. */
+internal fun approveLabel(kids: List<KidOut>): String {
     val all = kids.map { it.displayName }
-    return if (all.size < 2) all.joinToString() else all.dropLast(1).joinToString(", ") + " sau " + all.last()
+    return "Aprobă pentru " + if (all.size < 2) all.joinToString() else all.dropLast(1).joinToString(", ") + " sau " + all.last()
 }

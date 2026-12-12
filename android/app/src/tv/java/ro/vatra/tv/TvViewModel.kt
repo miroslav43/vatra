@@ -28,6 +28,7 @@ import ro.vatra.core.net.Net
 import ro.vatra.core.net.TrustedClock
 import ro.vatra.shield.ShieldController
 import ro.vatra.shield.ShieldRules
+import ro.vatra.shield.onSessionLost
 import ro.vatra.ui.theme.UiResult
 import ro.vatra.ui.theme.uiCall
 import java.time.Duration
@@ -62,6 +63,9 @@ class TvViewModel : ViewModel() {
 
     var phase by mutableStateOf(TvPhase.LOADING); private set
     var policy by mutableStateOf<KidPolicy?>(null); private set
+
+    /** Informarea a fost citită pe televizorul acesta, la treapta de acum. Până atunci nu pleacă nimic. */
+    var noticeRead by mutableStateOf(false); private set
     var offline by mutableStateOf(false); private set
     var wasDisconnected by mutableStateOf(false); private set
     var problem by mutableStateOf<String?>(null); private set
@@ -80,7 +84,7 @@ class TvViewModel : ViewModel() {
     private var shieldTried = false
 
     /** Ziua și limita la care s-a ajuns: serverul rotunjește minutele, iar „Gata pe azi” nu trebuie să pâlpâie. */
-    private var limitHit by mutableStateOf<Pair<String?, Int?>?>(null)
+    private var limitHit by mutableStateOf<Pair<Instant?, Int?>?>(null)
     val limitReached: Boolean get() = limitHit != null
 
     private val pages = mutableStateListOf<TvPage>(TvPage.Home)
@@ -90,6 +94,7 @@ class TvViewModel : ViewModel() {
     init {
         viewModelScope.launch {
             policy = store.policy()
+            checkNotice()
             refreshClock()
             phase = if (Session.token().isNullOrBlank()) TvPhase.PAIRING else TvPhase.CONNECTED
             sync()
@@ -137,15 +142,13 @@ class TvViewModel : ViewModel() {
 
     /** 401: tutorele a deconectat televizorul. Nu rămâne nimic local, nici YouTube-ul blocat. */
     private suspend fun disconnect() {
-        ShieldController.stop(app)
-        ShieldRules.pauseUntil(app, 0)
+        onSessionLost(app)
         goHome()
         meter.finish()
-        queue.clear()
-        store.clear()
-        Session.clear()
+        queue.clear()      // copia din memorie; fișierul l-a golit onSessionLost
         browse.clear()
         policy = null
+        noticeRead = false
         pausedUntil = null
         limitHit = null
         help = null
@@ -189,6 +192,7 @@ class TvViewModel : ViewModel() {
         offline = false
         problem = null
         policy = next
+        checkNotice()
         store.savePolicy(next)
         val playing = (page as? TvPage.Player)?.item
         if (playing != null && !KidRules.allowed(next, playing)) {
@@ -198,8 +202,12 @@ class TvViewModel : ViewModel() {
         if (next.noticeSeen) startShield()
     }
 
+    private fun checkNotice() {
+        noticeRead = policy?.let { it.noticeSeen && store.noticeShown(it) } == true
+    }
+
     private suspend fun sendWatched() {
-        while (phase == TvPhase.CONNECTED && pausedUntil == null) {
+        while (phase == TvPhase.CONNECTED && pausedUntil == null && noticeRead) {
             val batch = queue.nextBatch()
             if (batch.isEmpty()) return
             when (val result = uiCall(TAG, "minutele") { Net.kids().sendEvents(KidEventsRequest(batch)) }) {
@@ -241,23 +249,33 @@ class TvViewModel : ViewModel() {
         pausedUntil = until?.takeIf { it > now }
         ShieldRules.pauseUntil(app, pausedUntil?.toEpochMilli() ?: 0)
 
-        // O zi nouă începe doar când o spune serverul; până atunci rămân minutele ultimei zile știute.
-        val unsent = queue.secondsSince(current.dayStart?.let(::instantOrNull))
-        usedSeconds = current.minutesToday * 60 + unsent + meter.liveSeconds
+        // O zi nouă începe când o spune serverul. Dacă el nu răspunde, la 24 de ore măsurate după ora lui; după o
+        // repornire fără internet nu știm ora exactă, deci rămân minutele ultimei zile știute.
+        val dayStart = current.dayStart?.let(::instantOrNull)
+        val daysPast = if (dayStart != null && TrustedClock.isExact) Duration.between(dayStart, now).toDays().coerceAtLeast(0) else 0
+        val today = dayStart?.plus(Duration.ofDays(daysPast))
+        val counted = if (daysPast == 0L) current.minutesToday * 60 else 0
+        usedSeconds = counted + queue.secondsSince(today) + meter.liveSeconds
         val hit = limitHit
         if (KidRules.limitReached(current, usedSeconds)) {
             if (hit == null) goHome()
-            limitHit = current.dayStart to current.dailyMinutes
-        } else if (hit != null && hit != current.dayStart to current.dailyMinutes) {
+            limitHit = today to current.dailyMinutes
+        } else if (hit != null && (hit != today to current.dailyMinutes || KidRules.clearlyUnderLimit(current, usedSeconds))) {
             limitHit = null
         }
     }
 
     // ------------------------------------------------ ce apasă copilul
 
-    fun confirmNotice() = act("informarea", { Net.kids().noticeSeen(NoticeSeen(policy?.noticeVersion ?: 1)) }) {
-        policy = policy?.copy(noticeSeen = true)
-        startShield()
+    /** Se ține minte treapta citită: dacă a crescut între timp, informarea apare din nou. */
+    fun confirmNotice() {
+        val read = policy ?: return
+        act("informarea", { Net.kids().noticeSeen(NoticeSeen(read.noticeVersion)) }) {
+            store.saveNoticeShown(read)
+            policy = policy?.copy(noticeSeen = true)
+            checkNotice()
+            startShield()
+        }
     }
 
     /** Pornește ce e permis; altfel cere voie. */

@@ -40,6 +40,9 @@ function minutes(count) {
 const watchUrl = (videoId) => `https://www.youtube.com/watch?v=${videoId}`;
 const httpsImage = (url) => (/^https:\/\//.test(url ?? "") ? url : null);
 
+/** Limita atinsă, dar serverul nu răspunde: poate a început deja altă zi și nu avem de unde ști. */
+const LIMIT_OFFLINE = "Ultimele minute știute sunt terminate, dar nu pot afla dacă s-au schimbat. Încerc din nou singur.";
+
 /** Câte minute mai sunt azi; null = fără limită. */
 function minutesLeft(view) {
   if (view.policy.daily_minutes === null) return null;

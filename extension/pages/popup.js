@@ -28,6 +28,8 @@ function draw(view) {
     el("div", { class: "actions" },
       el("button", { onclick: () => open(local(policy.notice_seen ? "home" : "pair")) },
         policy.notice_seen ? "Pagina mea" : "Citește acum"),
+      policy.notice_seen && policy.tier === 3
+        ? el("button", { class: "quiet", onclick: () => open(local("profile")) }, "Profilul meu") : null,
       policy.notice_seen ? el("button", { class: "quiet", onclick: () => open(local("pair")) }, "Ce se vede") : null),
     el("hr"),
     ...(view.paused ? pausePart(policy) : pinPart(policy)));

@@ -72,7 +72,8 @@
     const { policy } = state;
     if (!policy.notice_seen) return { to: "pair", text: "Deschide Vatra și citește întâi ce se vede." };
     if (Rules.overLimit(policy, state.spent + watch.seconds)) {
-      return { to: "blocked", params: { kind: "VIDEO", why: "LIMIT" }, text: "Gata pe azi. Video-urile te așteaptă mâine." };
+      return { to: "blocked", params: { kind: "VIDEO", why: "LIMIT" }, text: state.online
+        ? "Gata pe azi. Video-urile te așteaptă mâine." : "Nu am legătură cu Vatra și nu știu încă minutele de azi." };
     }
     const ids = route.page === "embed"
       ? [player.current ?? route.videoId]

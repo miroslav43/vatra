@@ -66,7 +66,14 @@ sealed interface ShareUiState {
 
     /** Un link YouTube partajat de un tutore; [askFirst]: linkul pleacă la server doar după o apăsare. */
     data class ForKids(val link: String, val kids: List<KidOut>, val askFirst: Boolean) : ShareUiState
-    data class Done(val outcome: CheckOutcome, val helperName: String?, val help: HelpState) : ShareUiState
+
+    /** [forKids]: mesajul conține și un link YouTube, iar omul e tutore; aprobarea vine după verificare. */
+    data class Done(
+        val outcome: CheckOutcome,
+        val helperName: String?,
+        val help: HelpState,
+        val forKids: ForKids? = null,
+    ) : ShareUiState
 }
 
 /**
@@ -84,6 +91,9 @@ class ShareViewModel(application: Application) : AndroidViewModel(application) {
     private var helpJob: Job? = null
     private var shared: ShareInput? = null
 
+    /** Verificarea deja făcută, cât e deschis „Aprobă pentru …”. */
+    private var checked: ShareUiState.Done? = null
+
     /** Textul verificat, doar pentru request_id-ul de la „Cere părerea” (nu pleacă nicăieri). */
     private var checkedText: String? = null
 
@@ -92,7 +102,9 @@ class ShareViewModel(application: Application) : AndroidViewModel(application) {
         started = true
         shared = input
         viewModelScope.launch {
-            val forKids = approvalFor(getApplication(), input)
+            // Doar un link singur merge direct la aprobare; un mesaj cu link în el se verifică întâi, ca oricare altul.
+            val onlyLink = input is ShareInput.Text && isOnlyYouTubeLink(input.text)
+            val forKids = if (onlyLink) approvalFor(getApplication(), input) else null
             if (forKids != null) _state.value = forKids else check(input)
         }
     }
@@ -100,14 +112,29 @@ class ShareViewModel(application: Application) : AndroidViewModel(application) {
     /** „Verifică mesajul” de pe ecranul „Aprobă pentru …”: aceeași verificare ca pentru orice mesaj. */
     fun checkMessage() {
         if (_state.value !is ShareUiState.ForKids) return
+        checked?.let { done ->
+            _state.value = done
+            return
+        }
         _state.value = ShareUiState.Working
         viewModelScope.launch { check(shared) }
+    }
+
+    /** „Aprobă pentru …” de pe ecranul cu rezultatul verificării. */
+    fun showApproval() {
+        val done = _state.value as? ShareUiState.Done ?: return
+        val forKids = done.forKids ?: return
+        checked = done
+        _state.value = forKids
     }
 
     private suspend fun check(input: ShareInput?) {
         val result = run(input)
         _state.value = result
-        if (result is ShareUiState.Done) CheckEvents.onCheckShown(getApplication(), result.outcome.risk, result.outcome.origin)
+        if (result !is ShareUiState.Done) return
+        CheckEvents.onCheckShown(getApplication(), result.outcome.risk, result.outcome.origin)
+        val forKids = approvalFor(getApplication(), input) ?: return
+        _state.update { current -> if (current is ShareUiState.Done) current.copy(forKids = forKids) else current }
     }
 
     /**
@@ -141,6 +168,7 @@ class ShareViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun setHelp(help: HelpState) {
+        checked = checked?.copy(help = help)
         _state.update { current -> if (current is ShareUiState.Done) current.copy(help = help) else current }
     }
 

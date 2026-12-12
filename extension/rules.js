@@ -4,8 +4,10 @@
 globalThis.VatraRules = (() => {
   // Paginile pe care le hotărăște youtube.js, nu regula site-urilor (youtu.be doar trimite la ele).
   const YOUTUBE_HOSTS = new Set([
-    "youtube.com", "m.youtube.com", "music.youtube.com", "youtube-nocookie.com", "youtu.be",
+    "youtube.com", "m.youtube.com", "music.youtube.com", "youtube-nocookie.com", "youtube.googleapis.com", "youtu.be",
   ]);
+  // YouTube Kids are alt player, pe care paznicul nu-l vede: închis la orice treaptă, chiar dacă e pe o listă.
+  const YOUTUBE_KIDS = "youtubekids.com";
   // Pagina de acord pentru cookie-uri: fără ea YouTube nu se deschide deloc.
   const CONSENT_HOSTS = new Set(["consent.youtube.com", "consent.google.com"]);
   // Categoriile pe care nici lista aprobată nu le deschide.
@@ -69,6 +71,7 @@ globalThis.VatraRules = (() => {
 
   /** Se deschide site-ul? `shield` = { blocked, category }, din listele scutului. */
   function decideSite(policy, domain, shield) {
+    if (suffixes(domain).includes(YOUTUBE_KIDS)) return deny("YOUTUBE_KIDS");
     if (shield.blocked && ALWAYS_BLOCKED.has(shield.category)) return deny("SHIELD");
     if (inList(domain, policy.sites_denied)) return deny("DENIED");
     if (inList(domain, policy.sites_allowed)) return allow("SITE");

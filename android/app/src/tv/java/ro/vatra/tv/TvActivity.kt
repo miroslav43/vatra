@@ -67,7 +67,7 @@ private fun TvRoot(vm: TvViewModel) {
         vm.phase == TvPhase.PAIRING -> PairScreen(vm)
         help != null -> HelpScreen(help, vm::closeHelp)
         policy == null -> LoadingScreen(vm.problem)
-        !policy.noticeSeen -> NoticeScreen(vm, policy)
+        !vm.noticeRead -> NoticeScreen(vm, policy)
         pausedUntil != null -> PausedScreen(vm, pausedUntil)
         vm.shieldStep -> ShieldScreen(vm)
         else -> {

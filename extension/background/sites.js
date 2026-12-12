@@ -123,7 +123,7 @@ async function setStrictSearch(on) {
       requestHeaders: [{ header: "YouTube-Restrict", operation: "set", value: "Strict" }],
     },
     condition: {
-      requestDomains: ["youtube.com", "youtube-nocookie.com", "youtubei.googleapis.com"],
+      requestDomains: ["youtube.com", "youtube-nocookie.com", "youtubei.googleapis.com", "youtube.googleapis.com"],
       resourceTypes: ["main_frame", "sub_frame", "xmlhttprequest", "other"],
     },
   };

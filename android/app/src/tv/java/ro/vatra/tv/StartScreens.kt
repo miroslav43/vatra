@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
+import ro.vatra.core.KidNotice
 import ro.vatra.core.model.KidPolicy
 import ro.vatra.shield.ShieldController
 
@@ -74,10 +75,11 @@ fun PairScreen(vm: TvViewModel) {
             if (vm.wasDisconnected) TvNote("Televizorul a fost deconectat. Îl poți conecta din nou cu un cod.")
             Text("Pentru părinte, în 3 pași:", style = MaterialTheme.typography.bodyLarge, color = TvColors.TextSoft)
             Text("1.  Deschide Vatra pe telefon", style = MaterialTheme.typography.headlineSmall)
-            Text("2.  Copiii mei → Conectează un televizor", style = MaterialTheme.typography.headlineSmall)
-            Text("3.  Scrie codul din dreapta", style = MaterialTheme.typography.headlineSmall)
+            Text("2.  Copiii mei → copilul tău → Televizor și browser", style = MaterialTheme.typography.headlineSmall)
+            Text("3.  La „Conectează cu un cod”, scrie codul din dreapta", style = MaterialTheme.typography.headlineSmall)
             Text(
-                "Televizorul se conectează singur după ce scrii codul. Un cod ține 10 minute, apoi apare altul.",
+                "Dacă nu ai încă un copil în listă, adaugă-l întâi din „Copiii mei”. Televizorul se conectează singur după " +
+                    "ce scrii codul. Un cod ține 10 minute, apoi apare altul.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = TvColors.TextSoft,
             )
@@ -109,7 +111,7 @@ fun PairScreen(vm: TvViewModel) {
     }
 }
 
-/** Salutul și informarea. [onClose] e null la prima citire: atunci se apasă „Am înțeles”. */
+/** Salutul și informarea. [onClose] e null până se citește, și din nou când crește treapta: se apasă „Am înțeles”. */
 @Composable
 fun NoticeScreen(vm: TvViewModel, policy: KidPolicy, onClose: (() -> Unit)? = null) {
     TvReadScreen(
@@ -122,8 +124,13 @@ fun NoticeScreen(vm: TvViewModel, policy: KidPolicy, onClose: (() -> Unit)? = nu
             }
         },
     ) {
-        TvTexts.notice(policy.tier).forEach { TvBullet(it) }
         TvNote(vm.note)
+        Text(TvTexts.howItWorks(policy.tier), style = MaterialTheme.typography.bodyLarge)
+        Text("Cu săgeata în jos citești tot.", style = MaterialTheme.typography.bodyMedium, color = TvColors.TextSoft)
+        KidNotice.sections(policy.tier).forEach { section ->
+            Text(section.title, style = MaterialTheme.typography.headlineSmall)
+            section.lines.forEach { TvBullet(it) }
+        }
     }
 }
 

@@ -46,7 +46,7 @@ button.quiet:hover { color: var(--ember-dark); background: var(--ember-container
 button:disabled { opacity: 0.6; cursor: default; }
 :focus-visible { outline: 3px solid #0b3d91; outline-offset: 2px; }
 
-input {
+input, textarea {
   font: inherit;
   width: 100%;
   padding: 0.6rem 0.9rem;
@@ -59,6 +59,7 @@ input {
 .sheet { max-width: 40rem; margin: 0 auto; padding: 12vh 1.5rem 3rem; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.5rem; }
 .soft { color: var(--ink-soft); }
+.small { font-size: 0.9rem; }
 .error { color: var(--danger); font-weight: 600; }
 
 /* Codul de conectare */

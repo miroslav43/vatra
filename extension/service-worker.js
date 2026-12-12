@@ -54,8 +54,10 @@ const HANDLERS = {
     if (result.state === "READY") await connect(result.session);
     return { state: result.state, view: view() };
   },
-  notice: async () => {
-    await api("POST", "/me/kid/notice", { version: S.policy.notice_version });
+  notice: async ({ version, tier }) => {
+    await api("POST", "/me/kid/notice", { version });
+    S.noticeShown = { version, tier };     // treapta citită; dacă a crescut între timp, o arătăm din nou
+    await save("noticeShown");
     await refreshPolicy();
     return view();
   },
@@ -68,11 +70,16 @@ const HANDLERS = {
     return view();
   },
   search: async (message, tabId) => {
+    if (!view().policy?.notice_seen) throw new ApiError(409, "Citește întâi ce se vede, apoi poți căuta.");
     const result = await api("POST", "/me/kid/search", { query: message.query.trim().slice(0, 200) });
     if (result.help) await showHelp(tabId, result.help);
     return result;
   },
   channel: (message) => api("POST", "/me/kid/channel", { channel_id: message.channelId }),
+
+  // profile.html
+  profile: () => api("GET", "/me/kid/profile"),
+  "profile-reply": (message) => api("POST", "/me/kid/profile/reply", { text: message.text }),
 
   // help.html
   help: () => T.help,

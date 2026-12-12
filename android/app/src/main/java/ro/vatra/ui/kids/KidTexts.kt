@@ -28,8 +28,8 @@ object KidTexts {
 
     fun tierDetail(tier: Int): String = when (tier) {
         1 -> "YouTube: doar video-urile și canalele aprobate de tine, fără căutare. Site-uri: doar cele de pe lista ta."
-        2 -> "YouTube: ce ai aprobat tu, plus căutare cu „Cer voie”. Site-uri: scutul blochează ce nu e potrivit, " +
-            "iar copilul îți poate cere voie."
+        2 -> "YouTube: ce ai aprobat tu, plus căutare cu „Cer voie”. Site-uri: cele de pariuri și pentru " +
+            "adulți rămân închise, fără cerere. Pentru un site blocat de tine, copilul îți poate cere voie."
         else -> "YouTube: caută singur, cu filtru strict, în afară de ce blochezi tu. Site-uri: scutul. " +
             "Copilul vede același profil ca tine și poate răspunde."
     }

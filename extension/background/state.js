@@ -10,6 +10,7 @@ const S = {
   session: null,        // { token, name }
   policy: null,         // ultima KidPolicy, bună și fără rețea
   policyAt: 0,          // când a venit
+  noticeShown: null,    // { version, tier }: informarea citită în browserul ACESTA
   clockOffset: 0,       // ora serverului minus ceasul calculatorului
   serverAt: 0,          // ultima oră primită de la server; ceasul nostru nu coboară sub ea
   queue: [],            // KidEventIn netrimise
@@ -92,16 +93,17 @@ async function connect(session) {
   S.link = LINK.CONNECTED;
   S.session = { token: session.device_token, name: session.member.display_name };
   S.policy = null;
+  S.noticeShown = null;
   S.queue = [];
   S.shield = { version: 0, entries: {}, at: 0 };
   Object.assign(T, { seen: {}, lastSearch: null, classified: [] });
   await Promise.all([
-    save("link", "session", "policy", "queue", "shield"), saveSession("seen", "lastSearch", "classified"),
+    save("link", "session", "policy", "noticeShown", "queue", "shield"), saveSession("seen", "lastSearch", "classified"),
   ]);
   await refreshPolicy();
   syncShield();
   // Filele YouTube deschise înainte nu au încă scriptul paznic.
-  const tabs = await chrome.tabs.query({ url: ["*://*.youtube.com/*", "*://*.youtube-nocookie.com/*"] });
+  const tabs = await chrome.tabs.query({ url: ["*://*.youtube.com/*", "*://*.youtube-nocookie.com/*", "*://youtube.googleapis.com/*"] });
   for (const tab of tabs) chrome.tabs.reload(tab.id).catch(() => {});
 }
 
@@ -110,9 +112,10 @@ async function disconnect() {
   S.link = LINK.DISCONNECTED;
   S.session = null;
   S.policy = null;
+  S.noticeShown = null;
   S.queue = [];
   Object.assign(T, { seen: {}, lastSearch: null });
-  await Promise.all([save("link", "session", "policy", "queue"), saveSession("seen", "lastSearch")]);
+  await Promise.all([save("link", "session", "policy", "noticeShown", "queue"), saveSession("seen", "lastSearch")]);
   await applyMode();
   chrome.tabs.create({ url: page("pair") }).catch(() => {});
 }
@@ -139,7 +142,8 @@ async function loadPolicy() {
     // 409: niciun tutore nu a pornit zona copilului, deci nu avem ce reguli aplica.
     if (error.status !== 409) return;
     S.policy = null;
-    await save("policy");
+    S.noticeShown = null;
+    await save("policy", "noticeShown");
   }
   await applyMode();
 }
@@ -163,8 +167,13 @@ function spentToday() {
     .reduce((sum, event) => sum + event.seconds, S.policy.minutes_today * 60);
 }
 
+/** Confirmarea de pe televizor sau de la o treaptă mai mică nu ajunge: aici nu s-a arătat încă ce se vede acum. */
+const noticeRead = (policy) => policy.notice_seen
+  && (S.noticeShown?.version ?? 0) >= policy.notice_version && (S.noticeShown?.tier ?? 0) >= policy.tier;
+
+/** `policy.notice_seen` spune aici dacă informarea a fost citită în browserul acesta, la treapta de acum. */
 function view() {
-  const policy = S.policy;
+  const policy = S.policy && { ...S.policy, notice_seen: noticeRead(S.policy) };
   const paused = Boolean(policy) && VatraRules.isPaused(policy, serverNow());
   return {
     link: S.link,

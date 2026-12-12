@@ -10,33 +10,13 @@ object TvTexts {
 
     private val HOUR = DateTimeFormatter.ofPattern("HH:mm")
 
-    /** Tot ce se adună, spus înainte să se adune ceva (regula 2 din WP-K0). */
-    fun notice(tier: Int): List<String> = when (tier) {
-        1 -> listOf(
-            "Aici găsești video-urile alese pentru tine de părintele tău.",
-            "Părintele vede ce video-uri ai văzut și câte minute. O dată pe săptămână primește și un rezumat.",
-            "Vrei un video nou? Cere-i unui om mare: îl adaugă de pe telefon.",
-            "Dacă ceva de pe ecran te sperie, oprește și spune-i unui om mare în care ai încredere.",
-        )
-        2 -> listOf(
-            "Vezi video-urile și canalele de pe lista ta. Poți căuta, iar pentru ceva nou apeși „Cer voie”.",
-            "Părintele vede ce ai văzut, câte minute, ce ai căutat și ce ai cerut, din ultimele 30 de zile.",
-            "O dată pe săptămână primește un rezumat: ce îți place și despre ce ați putea vorbi.",
-            HELP,
-        )
-        else -> listOf(
-            "Poți căuta și vedea ce vrei, cu filtrul strict al YouTube, mai puțin ce a blocat părintele.",
-            "Părintele vede ce ai văzut, câte minute și ce ai căutat, din ultimele 30 de zile.",
-            "O dată pe săptămână se face un profil. Îl poți citi și tu în Vatra, pe telefon, și poți răspunde.",
-            HELP,
-        )
+    /** Cum merge televizorul la treapta asta; ce se vede despre copil e în KidNotice. */
+    fun howItWorks(tier: Int): String = when (tier) {
+        1 -> "Aici găsești video-urile alese pentru tine de părintele tău. Vrei unul nou? Cere-i unui om mare: îl adaugă " +
+            "de pe telefon. Dacă ceva de pe ecran te sperie, oprește și spune-i unui om mare în care ai încredere."
+        2 -> "Vezi video-urile și canalele de pe lista ta. Poți căuta, iar pentru ceva nou apeși „Cer voie”."
+        else -> "Poți căuta și vedea ce vrei, cu filtrul strict al YouTube, mai puțin ce a blocat părintele."
     }
-
-    /** Pe măsura regulii 3 din WP-K0: la abuz în familie și la liniile de ajutor nu află niciun tutore. */
-    private const val HELP =
-        "Dacă ce cauți arată că treci prin ceva greu, îți spunem pe loc cine te poate ajuta. Uneori primește un " +
-            "semn și părintele, fără cuvintele tale. Dacă e vorba de ceva rău acasă sau cauți un număr de ajutor, " +
-            "nu îl anunțăm. Poți suna gratuit la 116 111, Telefonul Copilului, iar în pericol la 112."
 
     /** „un minut”, „12 minute”, „25 de minute”. */
     fun minutes(count: Int): String {

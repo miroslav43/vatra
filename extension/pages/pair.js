@@ -39,7 +39,7 @@ function showCode(pair) {
   const until = new Date(pair.expires_at).toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit" });
   sheet(
     el("h1", {}, "Scrie codul în aplicația Vatra"),
-    el("p", {}, "Pe telefonul părintelui: „Copiii mei”, apoi copilul, apoi conectarea unui dispozitiv."),
+    el("p", {}, "Pe telefonul părintelui: „Copiii mei” → copilul tău → „Televizor și browser” → „Conectează cu un cod”. Dacă nu e încă un copil în listă, se adaugă întâi."),
     el("div", { class: "code", "aria-live": "polite" }, pair.code),
     el("p", { class: "soft" }, `Codul merge până la ${until}. Pagina continuă singură după ce îl scrii.`),
   );
@@ -84,7 +84,7 @@ function showNotice(view) {
     onclick: async () => {
       button.disabled = true;
       try {
-        showDone(await call("notice"));
+        showDone(await call("notice", { version: view.policy.notice_version, tier: view.policy.tier }));
       } catch (error) {
         problem.textContent = error.message;
         button.disabled = false;
@@ -93,7 +93,7 @@ function showNotice(view) {
   }, "Am înțeles");
   sheet(
     el("h1", {}, NOTICE_TITLE),
-    el("p", {}, `Salut, ${view.name}! Citește asta înainte să începi. Până nu apeși „Am înțeles”, nu se notează nimic.`),
+    el("p", {}, `Salut, ${view.name}! Citește asta înainte să continui. Până nu apeși „Am înțeles”, de aici nu se trimite nimic.`),
     ...noticeBlocks(view.policy.tier),
     problem,
     el("div", { class: "actions" }, button),

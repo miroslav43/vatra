@@ -9,7 +9,7 @@ async function refresh() {
   view = await call("state");
   if (view.link !== "CONNECTED" || !view.policy) return renderMessage("Browserul nu e conectat la Vatra.", "pair.html", "Conectează");
   if (!view.policy.notice_seen && !view.paused) return location.replace("pair.html");
-  const key = JSON.stringify([view.paused, view.policy, minutesLeft(view)]);
+  const key = JSON.stringify([view.paused, view.online, view.policy, minutesLeft(view)]);
   if (key === shown || place.name !== "start") return;
   shown = key;
   renderStart();
@@ -23,7 +23,7 @@ function header() {
   const left = minutesLeft(view);
   const time = view.paused ? "Pauză pentru adulți"
     : left === null ? `Azi: ${minutes(Math.floor(view.spent / 60))}`
-    : left === 0 ? "Gata pe azi" : `Mai ai ${minutes(left)} azi`;
+    : left === 0 ? (view.online ? "Gata pe azi" : "Fără legătură") : `Mai ai ${minutes(left)} azi`;
   return el("header", { class: "bar" }, el("strong", {}, `Salut, ${view.name}!`), el("span", {}, time));
 }
 
@@ -31,11 +31,13 @@ function renderStart() {
   const { policy } = view;
   const children = [];
   if (minutesLeft(view) === 0) {
-    children.push(el("h1", {}, "Gata pe azi"), el("p", {}, "Video-urile te așteaptă mâine."));
+    children.push(el("h1", {}, view.online ? "Gata pe azi" : "Nu am legătură cu Vatra"),
+      el("p", {}, view.online ? "Video-urile te așteaptă mâine." : LIMIT_OFFLINE));
   } else {
     if (policy.tier === 2) children.push(searchForm(""));
     if (policy.tier === 3) {
       children.push(el("p", {}, el("a", { class: "button", href: "https://www.youtube.com/" }, "Deschide YouTube")));
+      children.push(el("p", {}, el("a", { href: "profile.html" }, "Profilul meu")));
     }
     if (policy.channels.length) children.push(el("h2", {}, "Canalele tale"), grid(policy.channels.map(channelTile)));
     if (policy.videos.length) children.push(el("h2", {}, "Video-urile tale"), grid(policy.videos.map(videoTile)));

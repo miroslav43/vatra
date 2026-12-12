@@ -11,6 +11,7 @@ let drawn = "";
 const TEXTS = {
   LIMIT: ["Gata pe azi", "Minutele de YouTube de azi s-au terminat. Video-urile te așteaptă mâine."],
   SHIELD: ["Site-ul acesta rămâne închis", "E un site pentru adulți sau cu jocuri pe bani. Vatra îl oprește pentru toți copiii."],
+  YOUTUBE_KIDS: ["YouTube Kids rămâne închis", "Video-urile de acolo nu trec prin lista ta. Cele aprobate sunt pe pagina ta."],
   DENIED: {
     SITE: ["Site-ul acesta e oprit", "Un părinte a ales să rămână închis. Dacă ai nevoie de el, vorbiți împreună."],
     VIDEO: ["Video-ul acesta e oprit", "Un părinte a ales să nu pornească. Dacă vrei să știi de ce, întreabă-l."],
@@ -41,19 +42,19 @@ async function refresh(source = "state") {
   const view = await call(source);
   const open = opensNow(view);
   const pending = asked || Boolean(view.policy?.pending.includes(target));
-  const key = JSON.stringify([open, pending, view.active, view.policy?.tier]);
+  const key = JSON.stringify([open, pending, view.active, view.online, view.policy?.tier]);
   if (key === drawn) return;
   drawn = key;
   draw(view, open, pending);
 }
 
 function draw(view, open, pending) {
-  const texts = TEXTS[why] ?? TEXTS.NOT_APPROVED;
+  const texts = why === "LIMIT" && !view.online ? ["Nu am legătură cu Vatra", LIMIT_OFFLINE] : TEXTS[why] ?? TEXTS.NOT_APPROVED;
   const [title, text] = open ? ["Acum se poate deschide", ""] : Array.isArray(texts) ? texts : texts[kind];
   const tier = view.policy?.tier ?? 3;
   const canAsk = !open && target && tier < 3 && (why === "NOT_APPROVED" || why === "DENIED");
   const problem = el("p", { class: "error", role: "alert" });
-  const home = tier < 3 ? ["home.html", "Video-urile mele"] : ["https://www.youtube.com/", "Deschide YouTube"];
+  const home = tier < 3 || why === "YOUTUBE_KIDS" ? ["home.html", "Video-urile mele"] : ["https://www.youtube.com/", "Deschide YouTube"];
 
   render(el("div", { class: "sheet" },
     el("h1", {}, title),

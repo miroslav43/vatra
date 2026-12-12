@@ -50,17 +50,13 @@ private val YOUTUBE_LINK = Regex(
 internal fun youTubeLink(text: String): String? =
     YOUTUBE_LINK.find(text)?.value?.trimEnd('.', ',', ';', '!', ')', '”')
 
-/** Titlul, cum îl pune lângă link aplicația YouTube („Urmărește „…” pe YouTube”) sau un browser („… - YouTube”). */
-private val YOUTUBE_TITLE = Regex(
-    """(?:[^"„“\n]{0,24}["„“].{1,120}["”“] (?:on|pe) YouTube|.{1,120} [-–|] YouTube)[.:]?""",
-    RegexOption.IGNORE_CASE,
-)
-
-/** Textul e doar linkul, eventual cu titlul lui. Orice altceva în jur e un mesaj: se verifică întâi. */
+/**
+ * Textul e doar linkul. Orice altceva în jur, și ce arată ca un titlu, se verifică întâi: oricine poate scrie
+ * „… - YouTube” la capătul unui mesaj. Aprobarea apare atunci sub rezultat.
+ */
 internal fun isOnlyYouTubeLink(text: String): Boolean {
     val link = YOUTUBE_LINK.find(text) ?: return false
-    val rest = text.removeRange(link.range).trim()
-    return rest.isEmpty() || YOUTUBE_TITLE.matches(rest)
+    return text.removeRange(link.range).isBlank()
 }
 
 /**

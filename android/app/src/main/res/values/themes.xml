@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tema ferestrei; culorile și textul mare vin din ro.vatra.ui.theme.VatraTheme (Compose). -->
+    <style name="Theme.Vatra" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@android:color/white</item>
+    </style>
+</resources>

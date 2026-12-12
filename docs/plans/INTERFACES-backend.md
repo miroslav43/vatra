@@ -531,6 +531,8 @@ def member_time_zone(db, member_id) -> str
 
 ### Abateri (disponibilitate și export)
 
+- Legătura cu disponibilitatea (după merge): notificarea unei propuneri `PROPOSAL` se amână, ca la `SHIELD_STATUS`, până la sfârșitul orelor de liniște ale destinatarului (`DEFERRABLE_PUSH_SIGNALS`); cardul apare imediat. Agentul Legătură alege doar dintre cei treji acum, dacă există (`preferred_candidates`).
+
 - Separatorul CSV e `;`, nu `,`: Excel cu setări regionale românești deschide direct coloanele.
 - Coordonatorul alege doar dintre candidații disponibili acum, dacă există cel puțin unul
   (`availability_store.preferred_candidates`, cum cere specificația: „candidații dați de reguli … disponibilitate”);

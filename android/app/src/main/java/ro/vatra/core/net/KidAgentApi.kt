@@ -8,6 +8,7 @@ import retrofit2.http.Path
 import ro.vatra.core.model.AgentActionsOut
 import ro.vatra.core.model.AgentSettingsOut
 import ro.vatra.core.model.AgentSettingsUpdate
+import ro.vatra.core.model.EmptyRequest
 import ro.vatra.core.model.KidProfilesOut
 import ro.vatra.core.model.OkResponse
 import ro.vatra.core.model.ParentProfile
@@ -33,9 +34,13 @@ interface KidAgentApi {
     suspend fun agentActions(@Path("id") kidId: String): AgentActionsOut
 
     @POST("kids/{id}/agent/actions/seen")
-    suspend fun agentActionsSeen(@Path("id") kidId: String): OkResponse
+    suspend fun agentActionsSeen(@Path("id") kidId: String, @Body body: EmptyRequest = EmptyRequest()): OkResponse
 
     /** Starea veche revine și agentul nu se mai atinge de ținta aceea; 409 dacă nu se mai poate. */
     @POST("kids/{id}/agent/actions/{actionId}/undo")
-    suspend fun undoAgentAction(@Path("id") kidId: String, @Path("actionId") actionId: String): OkResponse
+    suspend fun undoAgentAction(
+        @Path("id") kidId: String,
+        @Path("actionId") actionId: String,
+        @Body body: EmptyRequest = EmptyRequest(),
+    ): OkResponse
 }

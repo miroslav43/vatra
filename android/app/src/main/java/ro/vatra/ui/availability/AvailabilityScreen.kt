@@ -97,7 +97,7 @@ fun AvailabilityScreen(nav: NavController) {
             return@VatraScreen
         }
         Text("Fusul orar", style = MaterialTheme.typography.titleLarge)
-        ZonePicker(zoneOptions(phoneZone, saved?.timeZone), current.zone, enabled = !saving) { zone ->
+        ZonePicker(zoneOptions(phoneZone, saved?.takeIf { it.configured }?.timeZone), current.zone, enabled = !saving) { zone ->
             change(current.copy(zone = zone))
         }
         QuietSwitch(checked = current.quiet, enabled = !saving) { quiet -> change(current.copy(quiet = quiet)) }
@@ -108,7 +108,7 @@ fun AvailabilityScreen(nav: NavController) {
         }
         if (saving) LoadingBlock("Salvez…") else BigButton(text = "Salvează", onClick = { save(current) })
         Text(
-            "Cei pe care îi ajuți văd doar ora ta de acum și dacă e liniște la tine, nu și ce oră ai ales.",
+            "Cei pe care îi ajuți văd doar ora ta de acum și dacă e liniște la tine, nu și orele pe care le-ai ales.",
             style = MaterialTheme.typography.bodyMedium,
         )
     }

@@ -6,6 +6,7 @@ Logurile conțin doar identificatori și durate, niciodată text, transcrieri sa
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 import time
@@ -27,6 +28,7 @@ from app.api import (
 from app.config import settings
 from app.contracts import HealthResponse
 from app.db import init_db
+from app.stt.client import warm_up
 
 API_PREFIX = "/v1"
 LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s"
@@ -67,9 +69,12 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     settings.require_api()
     started = time.monotonic()
     init_db()
+    init_db_ms = (time.monotonic() - started) * 1000
+    # whisper_local: modelul se încarcă înainte de primul apel (blochează doar pornirea)
+    await asyncio.to_thread(warm_up)
     log.info(
         "api.started init_db_ms=%d llm_enabled=%s stt_provider=%s",
-        (time.monotonic() - started) * 1000,
+        init_db_ms,
         settings.llm_enabled,
         settings.stt_provider,
     )

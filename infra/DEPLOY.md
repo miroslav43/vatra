@@ -31,7 +31,8 @@ cp .env.example .env && chmod 600 .env
 - `POSTGRES_PASSWORD` și aceeași parolă în `DATABASE_URL` (doar litere și cifre: `openssl rand -hex 16`);
 - `DEVICE_TOKEN_SECRET` (`openssl rand -hex 32`); dacă îl schimbi, toate telefoanele trebuie să reintre cu codul de invitație;
 - `ANTHROPIC_API_KEY` (sau `LLM_ENABLED=false` pentru doar regulile de rezervă);
-- restul rămân ca în exemplu, până la decizia STT.
+- transcrierea: `STT_PROVIDER=fake` (scenariu redat) sau, fără cheie, `STT_EXTRAS=1` + `STT_PROVIDER=whisper_local` (imaginea include faster-whisper; prima pornire descarcă modelul `small`, ~0,5 GB, în volumul `models`, înainte ca `/health` să răspundă); cu cheie, `STT_PROVIDER=speechmatics` sau `assemblyai` + `STT_API_KEY` și tot `STT_EXTRAS=1`;
+- restul rămân ca în exemplu.
 
 Contul de serviciu FCM (dat de la om la om, niciodată prin git):
 

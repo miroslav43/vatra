@@ -10,12 +10,19 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-COPY backend/requirements.txt /app/requirements.txt
-RUN pip install -r /app/requirements.txt
+# STT_EXTRAS=1 adaugă furnizorii reali de transcriere (requirements-stt.txt), inclusiv
+# faster-whisper pentru STT_PROVIDER=whisper_local (planul C, fără cheie). Implicit nu.
+ARG STT_EXTRAS=0
+COPY backend/requirements.txt backend/requirements-stt.txt /app/
+RUN pip install -r /app/requirements.txt \
+    && if [ "$STT_EXTRAS" = "1" ]; then pip install -r /app/requirements-stt.txt; fi
 
 COPY backend/ /app/
 
-RUN useradd --system --uid 10001 --no-create-home vatra
+RUN useradd --system --uid 10001 --no-create-home vatra \
+    && mkdir -p /models && chown vatra /models
+# Modelul faster-whisper se descarcă la prima pornire în /models (volum în compose).
+ENV HF_HOME=/models
 USER vatra
 
 EXPOSE 8000

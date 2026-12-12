@@ -23,7 +23,17 @@ Pe stiva completă (`docker compose up -d --build`, `seed --reset`), din `main`:
 | Logurile serverului | niciun cuvânt din transcrieri sau din mesaje; domeniile apar doar ca hash |
 | Android | `./gradlew assembleDebug lintDebug`: build reușit, „No issues found” |
 
-Neverificat încă, fiindcă lipsesc cheile: apelul real la `claude-haiku-5-5`, transcrierea reală (Speechmatics/AssemblyAI), FCM real, deploy-ul pe VM.
+**Transcriere reală, fără cheie (`STT_PROVIDER=whisper_local`, model `small`, în containerul construit cu `STT_EXTRAS=1`).** Sunetul e vocea românească „Ioana” de pe macOS, care citește replicile scenariilor; `scripts/stream_wav.py` îl trimite pe WebSocket în timp real, ca telefonul:
+
+| Scenariu | Rezultat |
+| --- | --- |
+| `bank_fraud` (44 s de sunet) | avertizare fermă și `help_sent` către Andrei la ~26 s; „cont sigur” se aude la ~24 s, deci întârzierea e de ~2 s (ferestre de 4 s) |
+| `bank_legit` | nicio avertizare |
+| `relative_in_trouble` | avertizare fermă și `help_sent` la 13,8 s |
+
+Prima pornire descarcă modelul (~0,5 GB) înainte ca serverul să răspundă la `/health`; apoi stă în volumul `models`.
+
+Neverificat încă, fiindcă lipsesc cheile sau accesul: apelul real la `claude-haiku-5-5`, Speechmatics/AssemblyAI, FCM real, deploy-ul pe VM, sunetul unui apel adevărat pe difuzor.
 
 ## B. De verificat cu telefoanele
 
@@ -67,11 +77,11 @@ Neverificat încă, fiindcă lipsesc cheile: apelul real la `claude-haiku-5-5`, 
 3. La „mutați banii într-un cont sigur”, pe ecranul bunicii apare avertizarea fermă; cererea pleacă automat la Andrei.
 4. Andrei apasă notificarea, apoi „Sun-o acum”.
 
-Cu `STT_PROVIDER=fake`, serverul redă scenariul în ritmul lui, oricum ar suna vocea; spunem deschis juriului că transcrierea e simulată. Cu o cheie STT, se pune `STT_PROVIDER=speechmatics` (sau `assemblyai`) și `STT_API_KEY` în `infra/.env`.
+Cu `STT_PROVIDER=fake`, serverul redă scenariul în ritmul lui, oricum ar suna vocea; spunem deschis juriului că transcrierea e simulată. Transcriere reală fără cheie: `STT_EXTRAS=1` și `STT_PROVIDER=whisper_local` în `infra/.env`, apoi `docker compose up -d --build` (verificat pe scenarii, vezi A; pe VM, 4 nuclee de CPU sunt de ajuns pentru modelul `small`). Cu o cheie, se pune `STT_PROVIDER=speechmatics` (sau `assemblyai`) și `STT_API_KEY`.
 
 **Rezervele, în ordine:**
 
-1. Sunet real și transcriere simulată (`STT_PROVIDER=fake`).
+1. Sunet real și transcriere simulată (`STT_PROVIDER=fake`), dacă transcrierea reală (`whisper_local` sau cu cheie) nu prinde vocea de pe difuzor.
 2. Al doilea dispozitiv: `python -m scripts.laptop_listener` pe laptop, lângă telefonul pus pe difuzor, cu tokenul unui al doilea dispozitiv al bunicii. Avertizarea ajunge tot pe telefonul ei, care stă în modul „Ascultă” (`listen`).
 3. Demo-ul pornește cu F2: un jurat dictează un mesaj suspect și îl partajează către Vatra.
 

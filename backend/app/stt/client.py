@@ -117,6 +117,16 @@ def make_stt(options: SttOptions | None = None) -> SttEngine:
     )
 
 
+def warm_up(options: SttOptions | None = None) -> None:
+    """Pregătește furnizorul la pornirea serverului. Doar whisper_local are ceva de pregătit
+    (modelul local); furnizorii din cloud se conectează la fiecare apel."""
+    opts = options or stt_options()
+    if opts.provider == "whisper_local":
+        from app.stt.whisper_local import preload
+
+        preload(opts)
+
+
 def require_key(options: SttOptions, provider_label: str) -> str:
     if not options.api_key:
         raise SttError(

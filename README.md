@@ -49,7 +49,7 @@ Structura repo-ului:
 | `android/` | Aplicația (un singur modul `app`, package `ro.vatra`): `core`, `ui.*`, `sensors.share`, `sensors.call`, `sensors.context`, `shield` |
 | `backend/app/` | `api/` (rute), `gate/`, `family/`, `companions/`, `stt/`, `shield/`, `worker/`, `llm.py`, `contracts.py` |
 | `backend/seed/` | Familia de demo, listele scutului, scenariile de apel și mesaj, alertele DNSC parafrazate |
-| `backend/scripts/` | `fake_call.py` (apel simulat), `laptop_listener.py` (rezerva cu microfonul laptopului), `check_message.py`, `haiku_smoke.py` |
+| `backend/scripts/` | `fake_call.py` (apel simulat), `stream_wav.py` (un fișier de sunet prin transcrierea reală), `laptop_listener.py` (rezerva cu microfonul laptopului), `check_message.py`, `haiku_smoke.py` |
 | `backend/eval/` | `run_scenarios.py`: măsurile de mai jos |
 | `infra/` | Docker Compose, Dockerfile, nginx, `DEPLOY.md` |
 | `docs/` | Specificația, planurile pe pachete de lucru, interfețele, cercetarea |
@@ -83,7 +83,7 @@ adb reverse tcp:8000 tcp:8000 && ./gradlew installDebug
 
 ## Ce este simulat, spus deschis
 
-- **Transcrierea apelului:** în modul `STT_PROVIDER=fake`, serverul redă un scenariu scris (`backend/seed/scenarios/calls/`) cu timpii reali. Clienții pentru Speechmatics și AssemblyAI (în flux) și faster-whisper (local) sunt scriși în spatele aceleiași interfețe și se pornesc cu o cheie, dar nu au rulat încă pe un apel real.
+- **Transcrierea apelului:** în modul `STT_PROVIDER=fake`, serverul redă un scenariu scris (`backend/seed/scenarios/calls/`) cu timpii reali. Transcrierea reală locală, fără cheie (`STT_PROVIDER=whisper_local`, faster-whisper), a rulat pe scenariile citite de o voce sintetizată: frauda bancară e prinsă la ~2 s după „cont sigur”, apelul legitim nu dă nimic. Speechmatics și AssemblyAI (în flux) sunt scrise în spatele aceleiași interfețe, dar fără cheie n-au rulat. Pe un apel adevărat, pus pe difuzor, nimic n-a rulat încă.
 - **Datele de demo:** familia Pop, alertele DNSC (parafrazate, marcate ca atare) și numerele raportate (`+40 700 000 1xx`, fictive) sunt în `backend/seed/`.
 - **Lista pentru adulți** e o listă scurtă de test; lista de jocuri de noroc e o copie a listei ONJN.
 - **Pagina `casino-test.solemtrix.ro`** e o pagină de test, marcată ca atare, pentru clasificarea unui domeniu necunoscut.

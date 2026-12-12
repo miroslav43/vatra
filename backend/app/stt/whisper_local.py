@@ -108,6 +108,26 @@ class WhisperLocalSession(QueuedSession):
         await super().close()
 
 
+def preload(options: SttOptions) -> None:
+    """Încarcă (și la prima pornire descarcă) modelul înainte ca serverul să primească apeluri.
+
+    Fără asta, primul apel ar aștepta descărcarea (~0,5 GB) și conexiunea ar cădea.
+    O eroare aici nu oprește serverul: sesiunile de apel vor închide atunci cu 4503.
+    """
+    try:
+        import faster_whisper  # noqa: F401
+    except ImportError:
+        logger.warning("stt.preload_skipped provider=whisper_local reason=missing_sdk")
+        return
+    size = options.model or DEFAULT_MODEL
+    try:
+        _load_model(size)
+    except Exception as exc:  # noqa: BLE001 - descărcarea sau încărcarea a eșuat
+        logger.warning("stt.preload_failed provider=whisper_local error=%s", type(exc).__name__)
+        return
+    logger.info("stt.preloaded provider=whisper_local model=%s", size)
+
+
 class WhisperLocalEngine:
     name = "whisper_local"
 

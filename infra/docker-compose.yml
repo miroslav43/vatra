@@ -9,10 +9,15 @@ x-backend: &backend
   build:
     context: ..
     dockerfile: infra/Dockerfile
+    args:
+      # STT_EXTRAS=1 în infra/.env: imaginea include și faster-whisper (STT_PROVIDER=whisper_local)
+      STT_EXTRAS: ${STT_EXTRAS:-0}
   env_file: .env
   volumes:
     # Contul de serviciu FCM (FCM_CREDENTIALS=/run/secrets/fcm.json), doar citire.
     - ./secrets:/run/secrets:ro
+    # Modelul de transcriere locală, descărcat o singură dată
+    - models:/models
   depends_on:
     postgres:
       condition: service_healthy
@@ -47,7 +52,8 @@ services:
       interval: 10s
       timeout: 3s
       retries: 3
-      start_period: 10s
+      # whisper_local descarcă modelul la prima pornire, înainte să răspundă la /health
+      start_period: 120s
 
   worker:
     <<: *backend
@@ -55,3 +61,4 @@ services:
 
 volumes:
   pgdata:
+  models:

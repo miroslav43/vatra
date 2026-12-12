@@ -14,9 +14,10 @@ Regula de context (fără sunet): o aplicație bancară deschisă (`app_foregrou
   diferite în același apel”; Judecătorul nu îl mai poate coborî (2 indicii).
 
 Corecția omului („Îl cunosc, nu e fraudă”, cadrul `correction`): constatările de până acum se
-șterg din memorie, iar aceleași dovezi (tipar + citat) nu mai pot reapărea din aceleași replici
-(`corrections.py`); nivelul trimis și dovezile externe se resetează, ca o dovadă nouă, diferită,
-să poată avertiza din nou. O cerere de ajutor deja trimisă rămâne (omul o închide din aplicație).
+șterg din memorie, iar dovezile din replicile primite înainte de corecție nu mai pot reapărea
+(`corrections.py`, după numărul de ordine al replicilor, nu după text); nivelul trimis și dovezile
+externe se resetează, ca o replică nouă (chiar cu aceeași frază) să poată avertiza din nou. O
+cerere de ajutor deja trimisă rămâne (omul o închide din aplicație).
 
 Segmentele care sosesc cât timp lanțul lucrează se analizează împreună, pe fereastra cea
 mai nouă (fereastra de 6 replici le cuprinde). Textul stă doar în `memory` (cheia
@@ -47,7 +48,7 @@ from app.companions.call_logic import (
     strong_patterns,
 )
 from app.companions.calls import WINDOW, analyze_call, window_text
-from app.companions.corrections import CorrectionKey, keys_of, rule_keys, uncorrected
+from app.companions.corrections import after_correction, drop_predating, numbered, quoted_hits, rule_hits
 from app.companions.evidence import filter_findings
 from app.companions.judge import judge
 from app.companions.triage import triage, triage_rules
@@ -83,10 +84,8 @@ _RESERVE_AFTER_SPECIALISTS = 1.6  # Judecătorul ∥ Explicatorul + marjă
 _RESERVE_AFTER_JUDGE = 0.2  # construirea mesajului
 
 # Reexportate pentru importurile vechi (eval/run_scenarios.py, documentația WP-B2).
-__all__ = [
-    "CallSession", "CallState", "context_risk", "merge_by_pattern", "merge_reports",
-    "situation_for", "strong_patterns",
-]
+__all__ = ["CallSession", "CallState", "context_risk", "merge_by_pattern", "merge_reports",
+           "situation_for", "strong_patterns"]
 
 
 @dataclass(frozen=True)
@@ -155,12 +154,11 @@ class CallSession:
         self._started = time.monotonic()
         self._wake = asyncio.Event()
         self._pending_since: float | None = None  # sosirea celui mai vechi segment neanalizat
-        self._rules_upto = 0  # câte segmente au trecut deja prin regulile deterministe
+        self._rules_from = 0  # numărul primei replici care n-a trecut încă prin reguli
         self._context_at: float | None = None
         self._worker: asyncio.Task[None] | None = None
         self._closed = False
-        self._corrected: frozenset[CorrectionKey] = frozenset()  # dovezile anulate de om
-        self._corrected_upto = 0  # câte replici existau la ultima corecție
+        self._corrected_before = 0  # replicile cu număr mai mic au fost corectate de om
 
     @property
     def state(self) -> CallState:
@@ -175,8 +173,9 @@ class CallSession:
         clean = text.strip()[:MAX_SEGMENT_CHARS]
         if self._closed or not clean:
             return
-        memory.append_segment(self.key, speaker if speaker in _SPEAKERS else "unknown", clean)
-        self._state = replace(self._state, segments=self._state.segments + 1)
+        seq = self._state.segments  # contor monoton al sesiunii; nu depinde de memorie
+        memory.append_segment(self.key, speaker if speaker in _SPEAKERS else "unknown", clean, seq=seq)
+        self._state = replace(self._state, segments=seq + 1)
         if self._pending_since is None:
             self._pending_since = time.monotonic()
         self._ensure_worker()
@@ -201,10 +200,7 @@ class CallSession:
         if self._closed:
             return 0
         removed = memory.clear_findings(self.key)
-        entry = memory.get(self.key)
-        segments = list(entry.segments) if entry else []
-        self._corrected = self._corrected | keys_of(removed) | rule_keys(segments)
-        self._corrected_upto = len(segments)
+        self._corrected_before = self._state.segments  # toate replicile primite până acum
         self._state = replace(
             self._state, sent_risk=Risk.NONE, report=EMPTY_REPORT,
             corrections=self._state.corrections + 1,
@@ -265,18 +261,22 @@ class CallSession:
         started = time.monotonic()
         budget = _Budget.from_now()
         entry = memory.get(self.key)
-        all_segments = list(entry.segments) if entry else []
+        all_segments = numbered(entry.seqs, entry.segments) if entry else []
         if not all_segments:
             return
-        analyzed_upto = len(all_segments)
-        segments = all_segments[-WINDOW:]
+        corrections = self._state.corrections
+        window = all_segments[-WINDOW:]
+        segments = [segment for _, segment in window]
         analyzed = window_text(segments)
         # Prag minim: regulile deterministe trec peste FIECARE segment sosit de la ultima analiză
         # (cu puțin context), nu doar peste fereastra modelului: o rafală de replici nu le ocolește.
-        span = all_segments[max(0, self._rules_upto - WINDOW + 1):]
-        self._rules_upto = len(all_segments)
-        span_text = "\n".join(text for _, text in span)  # tot șirul, nu doar fereastra de 6
-        span_hints = filter_findings(rules.detect_segments(span), span_text)
+        # Pozițiile sunt numere de ordine (nu indici în memorie), deci nu derivă dacă memoria expiră.
+        first_new = next((i for i, (seq, _) in enumerate(all_segments) if seq >= self._rules_from),
+                         len(all_segments))
+        span = all_segments[max(0, first_new - WINDOW + 1):]
+        self._rules_from = all_segments[-1][0] + 1
+        span_text = "\n".join(text for _, (_, text) in span)  # tot șirul, nu doar fereastra de 6
+        span_hits = quoted_hits(rule_hits(span), span_text)
         specialists, triage_mode = await self._specialists(analyzed, budget)
         triage_ms = _ms(started)
         hints = rules.detect_segments(segments)  # prag minim + tipare pentru Verificator
@@ -288,20 +288,21 @@ class CallSession:
             if "verifier" in specialists else _no_report(),
         )
         specialists_ms = _ms(started) - triage_ms
-        # întâi dovezile (o constatare fără citat exact se aruncă), apoi unirea pe tipar
-        quoted = [
-            *filter_findings([*found, *hints, *findings_from_report(report, analyzed, None)], analyzed),
-            *span_hints,
-        ]
-        if analyzed_upto <= self._corrected_upto:
-            # o corecție a venit între timp și acoperă toate replicile analizate aici
-            self._corrected = self._corrected | keys_of(quoted)
-            return
-        window_findings = merge_by_pattern(uncorrected(quoted, self._corrected))
+        # întâi dovezile (citat exact; nimic din replicile corectate), apoi unirea pe tipar;
+        # pragul corecției se citește după așteptări: o corecție venită între timp contează
+        marker = self._corrected_before
+        model = filter_findings([*found, *findings_from_report(report, analyzed, None)], analyzed)
+        window_findings = merge_by_pattern([
+            *after_correction(quoted_hits(rule_hits(window), analyzed), marker),
+            *after_correction(span_hits, marker),
+            *drop_predating(model, window, marker),
+        ])
         self._remember(window_findings)
+        corrected_meanwhile = self._state.corrections != corrections
         self._state = replace(
             self._state,
-            report=merge_reports(self._state.report, report),
+            # dovezile externe ale unei ferestre de dinainte de corecție nu se mai adună
+            report=self._state.report if corrected_meanwhile else merge_reports(self._state.report, report),
             analyses=self._state.analyses + 1,
         )
         decide_started = time.monotonic()
@@ -325,7 +326,7 @@ class CallSession:
 
     async def _decide(self, trigger_at: float, budget: _Budget) -> None:
         entry = memory.get(self.key)
-        findings = merge_by_pattern(uncorrected(entry.findings, self._corrected)) if entry else []
+        findings = merge_by_pattern(list(entry.findings)) if entry else []
         patterns = strong_patterns(findings)
         state = self._state
         base = context_risk(thresholds.risk_from_findings(findings), state.banking_open)

@@ -20,6 +20,8 @@ from app.contracts import Finding
 class MemoryEntry:
     # repr=False: conținutul nu ajunge niciodată într-un log sau într-un mesaj de eroare
     segments: tuple[tuple[str, str], ...] = field(default=(), repr=False)
+    # numărul de ordine al fiecărei replici, aliniat cu `segments` (contorul sesiunii, monoton)
+    seqs: tuple[int, ...] = ()
     findings: tuple[Finding, ...] = field(default=(), repr=False)
     response: BaseModel | None = field(default=None, repr=False)
     touched_at: float = 0.0
@@ -62,11 +64,15 @@ def peek(key: str) -> MemoryEntry | None:
     return _store.get(key)
 
 
-def append_segment(key: str, speaker: str, text: str) -> MemoryEntry:
+def append_segment(key: str, speaker: str, text: str, *, seq: int | None = None) -> MemoryEntry:
+    """Adaugă o replică; `seq` (opțional) e numărul ei de ordine dat de apelant (sesiunea)."""
     now = _now()
     _purge(now)
     entry = _store.get(key, MemoryEntry())
-    return _put(key, replace(entry, segments=(*entry.segments, (speaker, text)), touched_at=now))
+    number = seq if seq is not None else (entry.seqs[-1] + 1 if entry.seqs else 0)
+    return _put(key, replace(
+        entry, segments=(*entry.segments, (speaker, text)), seqs=(*entry.seqs, number), touched_at=now
+    ))
 
 
 def last_segments(key: str, count: int = 6) -> list[tuple[str, str]]:

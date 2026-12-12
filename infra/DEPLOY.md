@@ -88,6 +88,30 @@ docker compose exec api python -m seed.seed --reset --codes random   # pe VM: co
 docker compose logs -f --tail=100 api worker       # doar identificatori și durate
 ```
 
+## 8. Opțional: pagina de test a scutului, `casino-test.solemtrix.ro`
+
+O pagină statică ce imită un cazinou (scrie sus, clar, că e pagină de test), ca serverul să aibă ce clasifica la demo: prima vizită se deschide, a doua e blocată. DNS: încă o înregistrare `A` `casino-test` → același IP. Pe VM:
+
+```bash
+sudo mkdir -p /var/www/casino-test && sudo cp ~/vatra/infra/casino-test/index.html /var/www/casino-test/
+sudo cp ~/vatra/infra/nginx/casino-test.conf /etc/nginx/sites-available/casino-test.solemtrix.ro
+sudo ln -s /etc/nginx/sites-available/casino-test.solemtrix.ro /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d casino-test.solemtrix.ro
+curl -s https://casino-test.solemtrix.ro/ | grep -o '<title>.*</title>'
+```
+
+Verificarea din API (cere `LLM_ENABLED=true` și cheia; cu modelul oprit răspunsul rămâne `ALLOW`, `source: null`):
+
+```bash
+TA_C(){ curl -s -XPOST https://cluj.solemtrix.ro/v1/shield/classify -H "authorization: Bearer $TA" -H 'content-type: application/json' -d "{\"domain\":\"$1\"}"; }
+TA_C casino-test.solemtrix.ro; TA_C casino-test.solemtrix.ro      # a doua oară: source "AI", din bază
+docker compose logs api | grep 'shield\.'                         # o singură linie shield.fetch cu acea etichetă dom=
+docker compose exec postgres psql -U vatra -c "select domain,category,confidence,source from domain_verdicts where source<>'LIST'"
+```
+
+Containerul `api` deschide pagina prin IP-ul public al VM-ului (adresele private sunt refuzate de scut); dacă furnizorul nu permite conexiunea spre propriul IP public (hairpin NAT), fetch-ul eșuează, iar domeniul rămâne permis.
+
 ## Verificări de securitate înainte de demo
 
 ```bash

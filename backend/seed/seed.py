@@ -12,17 +12,19 @@ import argparse
 import secrets
 from collections.abc import Sequence
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import delete, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.contracts import Role, SignalType
+from app.contracts import Role, SignalType, VerdictSource
 from app.db import (
     Base,
     ConsentGrant,
     Device,
+    DomainVerdict,
     Family,
     Invite,
     Member,
@@ -31,6 +33,7 @@ from app.db import (
     session_scope,
     utcnow,
 )
+from app.shield.lists import LIST_SOURCES, read_domain_file
 
 FAMILY_ID = "fam_pop"
 
@@ -129,6 +132,51 @@ def seed_family(db: Session, codes: Sequence[str] = DEMO_CODES) -> dict[str, int
     return inserted
 
 
+SHIELD_DIR = Path(__file__).resolve().parent / "shield"
+_SHIELD_BATCH = 1000
+
+
+def _shield_rows(now: datetime) -> list[dict[str, Any]]:
+    """Domeniile din seed/shield/*.txt; un domeniu aflat în două liste intră o singură dată."""
+    rows: dict[str, dict[str, Any]] = {}
+    for file_name, category in LIST_SOURCES:
+        domains, rejected = read_domain_file(SHIELD_DIR / file_name)
+        if rejected:
+            print(f"seed: {file_name}: {rejected} linii respinse (nu sunt domenii valide)")
+        for domain in domains:
+            rows.setdefault(domain, {
+                "domain": domain,
+                "category": category.value,
+                "confidence": 1.0,
+                "source": VerdictSource.LIST.value,
+                "decided_at": now,
+                "expires_at": None,
+            })
+    return list(rows.values())
+
+
+def seed_shield(db: Session) -> int:
+    """Listele scutului în domain_verdicts (source=LIST, încredere 1,0, fără expirare).
+
+    Idempotent: un rând LIST existent rămâne neatins; un verdict AI/REVIEW pentru un domeniu
+    aflat acum într-o listă devine LIST (regula bate modelul). Întoarce câte rânduri au intrat.
+    """
+    table = DomainVerdict.__table__
+    rows = _shield_rows(utcnow())
+    conn = db.connection()
+    changed = 0
+    for start in range(0, len(rows), _SHIELD_BATCH):
+        statement = insert(table).values(rows[start:start + _SHIELD_BATCH])
+        statement = statement.on_conflict_do_update(
+            index_elements=[table.c.domain],
+            set_={name: statement.excluded[name] for name in
+                  ("category", "confidence", "source", "decided_at", "expires_at")},
+            where=table.c.source != VerdictSource.LIST.value,
+        ).returning(table.c.domain)
+        changed += len(conn.execute(statement).all())
+    return changed
+
+
 def _with_timestamps(model: type[Base], row: dict[str, Any], now: datetime) -> dict[str, Any]:
     if "created_at" in model.__table__.columns:
         return {**row, "created_at": now}
@@ -165,10 +213,11 @@ def main(argv: Sequence[str] | None = None) -> None:
                 .values(revoked_at=utcnow(), push_token=None)
             )
         inserted = seed_family(db, codes)
+        shield_rows = seed_shield(db)
 
     summary = ", ".join(f"{table} +{count}" for table, count in inserted.items())
     prefix = "seed --reset" if args.reset else "seed"
-    print(f"{prefix}: {summary}")
+    print(f"{prefix}: {summary}, domain_verdicts (LIST) +{shield_rows}")
     if args.codes == "random":
         names = ", ".join(
             f"{member['display_name']}: {code}" for member, code in zip(MEMBERS, codes, strict=True)

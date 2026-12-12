@@ -137,6 +137,77 @@ Stub-urile au deja dependențele (`current_member`, `get_db`) și corpul validat
 
 `fam_pop` „Familia Pop” (`Europe/Bucharest`); `mem_maria` ELDER „Bunica Maria”, `mem_andrei` MINOR „Andrei” (`is_minor`), `mem_ioana` ADULT „Ioana”; legături Maria ← Andrei (1), Maria ← Ioana (2); consimțăminte `grt_maria_andrei`, `grt_maria_ioana` (`HELP_REQUEST`, `auto_send`, versiunea 1); invitații `MARIA1`, `ANDREI1`, `IOANA1`, reutilizabile, cu `member_id` completat.
 
+## Scutul (`app/shield/`, WP-A3)
+
+Cele patru rute `/v1/shield/*` sunt implementate. Niciun modul din `shield/` nu primește membrul; în log apar doar `dom=<hmac8>` (HMAC cu o cheie aleasă la pornirea procesului), calea, acțiunea, sursa și durata.
+
+```python
+# names.py
+def is_valid_domain(domain: str) -> bool                  # DOMAIN_PATTERN + DOMAIN_MAX_LENGTH
+def verdict_key(domain: str) -> str                       # litere mici, fără "www." la început
+def suffix_candidates(key: str) -> tuple[str, ...]        # a.b.ex.com → (a.b.ex.com, b.ex.com, ex.com)
+def log_tag(domain: str) -> str                           # 8 hex, în loc de domeniu în log
+
+# policy.py: regula; CONTENT_BLOCK / CONTENT_WARN din companions/thresholds
+@dataclass(frozen=True) class Verdict: action: ShieldAction; category: Category; source: VerdictSource | None
+def decide(category, confidence) -> ShieldAction          # gambling/adult: ≥0,85 BLOCK, ≥0,5 WARN; restul ALLOW
+def is_blocking(category, confidence) -> bool             # aceeași regulă pentru classify și lists
+def verdict(category, confidence, source) -> Verdict      # la ALLOW categoria este mereu none
+def default_verdict() -> Verdict                          # ALLOW, none, source None
+
+# fetch.py: protecție SSRF
+@dataclass(frozen=True) class PageSnapshot: domain, final_domain, redirects: tuple[str, ...], title, description, text
+async def fetch_page(domain: str) -> PageSnapshot | None
+def is_public_ip(raw: str) -> bool
+async def resolve_public(host: str, port: int) -> str     # FetchRefused("blocked_address" | "dns_error")
+
+# content_agent.py: run_agent("content", ...), timeout thresholds.TIMEOUT_CONTENT (5 s)
+class ContentOutput(BaseModel): category: Category; confidence: float (0..1); reason: str (≤300)
+@dataclass(frozen=True) class ContentResult: category; confidence; from_model: bool
+async def assess(page: PageSnapshot | None) -> ContentResult   # fără pagină/text: none, fără apel
+
+# verdicts.py, appeals.py: sincron, primesc Session; apelantul face commit
+def find_verdict(db, key) -> StoredVerdict | None         # REVIEW exact > blocant pe sufix > exact
+def find_blocking(db, keys) -> StoredVerdict | None
+def save_ai_verdict(db, key, category, confidence) -> None   # 30 de zile, nu suprascrie LIST
+def create_appeal(db, domain, reason) -> str              # appeal_id "apl_…"
+def queue_auto_review(db, domain) -> str | None           # motiv „verificare automată”, fără dubluri OPEN
+
+# classify.py
+async def classify(domain: str) -> ClassifyResponse
+
+# lists.py
+LIST_SOURCES = (("onjn.txt", GAMBLING), ("gambling_test.txt", GAMBLING), ("adult_test.txt", ADULT))
+def read_domain_file(path) -> tuple[tuple[str, ...], int] # (domenii unice, linii respinse)
+def list_changes(db, since: int) -> ShieldListsResponse
+```
+
+- **`fetch_page`:**
+  - doar http/https, doar porturile 80 și 443, fără `user:parolă@`;
+  - DNS la fiecare pas: dacă vreo adresă nu e publică (IPv4/IPv6, inclusiv IPv4 ascuns în IPv6), cererea nu pleacă;
+  - conexiunea merge la IP-ul verificat, cu `Host`/SNI pe nume (certificatul se verifică pe nume);
+  - redirecționările se urmează de mână, cel mult 3; în total 4 s și cel mult 1 MB citit (și după gzip);
+  - User-Agent generic `Mozilla/5.0 (compatible; PageCheck/1.0)`, `trust_env=False`;
+  - întâi https, apoi http dacă https nu se conectează;
+  - log: `shield.fetch n=<contor> dom=<tag> outcome=<ok|blocked_address|dns_error|bad_port|…> hops ms`.
+- **`classify`:**
+  1. verdict neexpirat în bază: răspuns imediat (`path=list|db`);
+  2. altfel `asyncio.Lock` pe cheie (în proces) și a doua verificare (`path=db|memory`);
+  3. fetch; o redirecționare spre un domeniu blocat dă verdictul acelui domeniu (`path=redirect`);
+  4. agentul Conținut, apoi `policy.decide`; verdictul modelului se salvează 30 de zile, iar `WARN` intră și în `domain_appeals` (`path=model`);
+  5. rezerva (fără pagină sau model) nu se salvează: `ALLOW`/`none`/`source=None`, ținută 10 minute în memorie (`path=fallback`).
+- **`list_changes`:**
+  - `add` = verdictele AI/REVIEW care blochează, neexpirate, cu `decided_at > since`;
+  - `remove` = verdictele REVIEW care nu mai blochează (ridicate prin contestație);
+  - rândurile LIST nu se trimit;
+  - `version` = floor(max(`decided_at`)) al rândurilor non-LIST, 0 dacă nu există;
+  - `since=0` e instantaneul complet (telefonul își înlocuiește lista dinamică); `since` ∈ [0, 4102444800], altfel 422.
+- **Rutele:**
+  - `classify` e `async` și închide sesiunea cererii înainte de fetch;
+  - `appeals` salvează domeniul (fără `www.`) și motivul, fără membru;
+  - `status` cere `is_minor` (altfel 403), construiește `{"signal_id": "sig_shield_<uuid hex>", "type": "SHIELD_STATUS", "subject_id", "active", "created_at"}` și îl trimite prin `gate.submit(db, signal, auto=False)`, apoi face commit și întoarce `DecisionResponse(decision)`.
+- **`seed.seed_shield(db) -> int`:** chemat după `seed_family`. Încarcă `seed/shield/*.txt` cu `source=LIST`, încredere 1,0, fără expirare. Este idempotent; un verdict AI/REVIEW pe un domeniu din listă devine LIST. Liniile goale, `#` și `www.` se elimină.
+
 ## De știut pentru WP-urile următoare
 
 - **FCM** (WP-A1): `FCM_CREDENTIALS=/run/secrets/fcm.json` este setat în exemplu chiar dacă fișierul lipsește; `worker/fcm.py` trebuie să trateze fișierul lipsă ca „fără credențiale” (doar log, livrarea rămâne pe polling).

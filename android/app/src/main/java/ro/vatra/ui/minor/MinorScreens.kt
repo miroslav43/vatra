@@ -130,6 +130,7 @@ fun MinorHomeScreen(nav: NavController) {
         BigOutlinedButton("Familia mea", onClick = { nav.navigate(Routes.family) })
         BigOutlinedButton("Planurile noastre", onClick = { nav.navigate(Routes.plans) })
         BigOutlinedButton("Oamenii mei de sprijin", onClick = { nav.navigate(Routes.helpers) })
+        BigOutlinedButton("Când pot fi anunțat", onClick = { nav.navigate(Routes.availability) })
         BigOutlinedButton("Jurnal", onClick = { nav.navigate(Routes.journal) })
         BigOutlinedButton("Ce se trimite despre mine", onClick = { nav.navigate(Routes.consents) })
     }

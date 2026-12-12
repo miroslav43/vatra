@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 import ro.vatra.app.onboarding.OnboardingScreen
 import ro.vatra.core.Session
 import ro.vatra.core.model.Role
+import ro.vatra.ui.availability.AvailabilityScreen
 import ro.vatra.ui.consents.ConsentsScreen
 import ro.vatra.ui.dns.FamilyDnsScreen
 import ro.vatra.ui.elder.ElderHomeScreen
@@ -55,6 +56,7 @@ object Routes {
     const val helpers = "helpers"
     const val plans = "plans"
     const val familyDns = "familyDns"
+    const val availability = "availability"
 
     const val ARG_INCIDENT_ID = "incidentId"
     const val ARG_DOMAIN = "domain"
@@ -117,6 +119,7 @@ fun VatraNavHost(nav: NavHostController, startDestination: String, modifier: Mod
         composable(Routes.helpers) { HelpersScreen(nav) }
         composable(Routes.plans) { PlansScreen(nav) }
         composable(Routes.familyDns) { FamilyDnsScreen(nav) }
+        composable(Routes.availability) { AvailabilityScreen(nav) }
     }
 }
 

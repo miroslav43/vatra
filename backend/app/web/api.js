@@ -1,7 +1,8 @@
 // Cererile către API (aceleași rute ca aplicația Android) și tokenul păstrat în localStorage.
 
 import {
-  isPlanAnswer, parseAccept, parseInbox, parseIncident, parseOk, parsePlan, parsePlans, parseState,
+  isPlanAnswer, parseAccept, parseAvailability, parseInbox, parseIncident, parseOk, parsePlan, parsePlans,
+  parseState,
 } from './model.js';
 
 const API = '/v1';
@@ -57,18 +58,19 @@ async function readJson(response) {
   }
 }
 
-/** `body` (doar la POST) e un obiect cu valori fixe din cod; implicit `{}`. */
-async function send(method, path, token, body = {}) {
+/** `body` doar pentru POST/PUT; fără el, POST trimite `{}` (ca aplicația). */
+async function send(method, path, token, body) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   const headers = { Accept: 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
-  if (method === 'POST') headers['Content-Type'] = 'application/json';
+  const hasBody = method === 'POST' || method === 'PUT';
+  if (hasBody) headers['Content-Type'] = 'application/json';
   try {
     const response = await fetch(API + path, {
       method,
       headers,
-      body: method === 'POST' ? JSON.stringify(body) : undefined,
+      body: hasBody ? JSON.stringify(body ?? {}) : undefined,
       signal: controller.signal,
       cache: 'no-store',
       credentials: 'omit',
@@ -142,4 +144,13 @@ export async function declinePlan(token, planId) {
 export async function answerPlan(token, planId, answer) {
   if (!isPlanAnswer(answer)) throw new ApiError(0, BAD_RESPONSE);
   return parsed(parsePlan, await send('POST', planPath(planId, 'answer'), token, { answer }));
+}
+
+/** „Când pot fi anunțat”: fusul meu orar și orele de liniște. */
+export async function getAvailability(token) {
+  return parsed(parseAvailability, await send('GET', '/me/availability', token));
+}
+
+export async function putAvailability(token, setting) {
+  return parsed(parseAvailability, await send('PUT', '/me/availability', token, setting));
 }

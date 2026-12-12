@@ -322,3 +322,4 @@ class DomainAppeal(Base):
 from app import db_plans  # noqa: E402,F401
 from app import db_dns  # noqa: E402,F401
 from app import db_shield_lists  # noqa: E402,F401
+from app import db_availability  # noqa: E402,F401

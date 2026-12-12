@@ -121,6 +121,26 @@ input[type="text"] {
 
 input[type="text"]:focus { border-color: var(--calm); }
 
+/* „Când pot fi anunțat” */
+.availability { margin-top: 2rem; border-top: 1px solid #d6d6d6; padding-top: 1rem; }
+.availability summary { font-size: 1.25rem; font-weight: 700; cursor: pointer; min-height: 44px; }
+.availability .note { margin: 0.5rem 0 1rem; }
+select, input[type="time"] {
+  width: 100%;
+  font: inherit;
+  font-size: 1.15rem;
+  padding: 0.6rem 0.8rem;
+  border: 2px solid var(--outline);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  margin-bottom: 1rem;
+}
+label.check { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; }
+label.check input { width: 1.4rem; height: 1.4rem; }
+.time-row { display: flex; gap: var(--gap); }
+.time-row > div { flex: 1; }
+
 /* ------------------------------------------------------------- butoane */
 
 .button {

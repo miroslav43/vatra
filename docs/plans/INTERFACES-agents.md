@@ -359,7 +359,7 @@ Maparea situației: `bank_impersonation`/`safe_account`/`code_request`/`remote_a
 # family/coordinator.py
 @dataclass(frozen=True)
 class SignalBrief: type: str; situation: str; urgency: str     # doar câmpuri din catalog
-def choose_helper(candidates: Sequence[str]) -> str            # regula: primul după prioritate
+def choose_helper(candidates: Sequence[str]) -> str            # regula: primul (disponibilitate, apoi prioritate)
 def validate_choice(chosen: str | None, candidates: Sequence[str]) -> str | None
 def output_model(candidates: Sequence[str]) -> type[BaseModel] # helper_id: Literal[candidați], reason ≤ 300
 def coordinate(db, subject_id, brief, candidates, *, now=None) -> str
@@ -372,7 +372,13 @@ def confirm_choice(db, subject_id, chosen, signal_for, *, auto, exclude=frozense
 ```
 
 - Intrarea modelului: `{"request": {type, situation, urgency}, "family_local_time", "candidates":
-  [{id, display_name, role, priority, minutes_since_active, has_push_token, open_requests}]}`.
+  [{id, display_name, role, priority, minutes_since_active, has_push_token, open_requests, available,
+  local_time}]}`. `available` = nu e acum în orele lui de liniște; `local_time` = „HH:MM” la el (fusul
+  lui, `family/availability.py`). Fusul exact și orele alese nu ajung la model. Lista vine ordonată:
+  întâi cei disponibili, apoi cei în ore de liniște, fiecare grup după prioritate
+  (`order_by_availability`, în `gate/help.py` și `gate/escalate.py`); `choose_helper` ia primul din
+  această ordine. Promptul are criteriul 1 „disponibil acum” și regula nopții după `local_time`-ul
+  candidatului, nu după ora familiei.
   `minutes_since_active` = max(`devices.last_seen_at`) al dispozitivelor nerevocate; fără numere de
   telefon, fără conținut. Ieșirea: `helper_id` (enum = exact candidații) și `reason`; codul verifică
   oricum cu `validate_choice`. Timp maxim `COORDINATOR_TIMEOUT_S` (implicit 3 s, `app/config.py`).

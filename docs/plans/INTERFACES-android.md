@@ -106,6 +106,9 @@ interface VatraApi {                        // căi RELATIVE, fără „/” la 
     suspend fun createDnsToken(body: EmptyRequest = EmptyRequest()): DnsTokenCreated   // POST shield/dns-token
     suspend fun dnsTokenStatus(): DnsTokenStatus                                         // GET shield/dns-token
     suspend fun deleteDnsToken(): DnsTokenStatus                                         // DELETE shield/dns-token
+    @Streaming suspend fun journalExport(): ResponseBody                    // GET me/journal/export (CSV)
+    suspend fun availability(): AvailabilityOut                            // GET me/availability
+    suspend fun setAvailability(body: AvailabilityUpdate): AvailabilityOut // PUT me/availability
 }
 
 object Net {
@@ -177,6 +180,7 @@ object Routes {
     const val family = "family";          const val helpers = "helpers"
     const val plans = "plans"
     const val familyDns = "familyDns"
+    const val availability = "availability"
     fun request(incidentId: String): String
     fun block(domain: String, category: String): String   // category = Category.wire
     fun startFor(role: Role): String      // ELDER→elderHome, MINOR→minorHome, ADULT→helperInbox
@@ -215,6 +219,22 @@ Ecranele au nume exacte și stau fiecare în fișierul pachetului lui:
 - fără adresă: „Creează adresa” → URL-ul (monospace, selectabil), „Copiază adresa” (clipboard marcat sensibil pe Android 13+), „Trimite adresa” (`ACTION_SEND`, cu `ShareActivity` exclusă, ca la „Trimite codul”), pașii scurți pentru Chrome/Edge și Firefox, „Oprește adresa”;
 - cu adresă pornită: data creării, „Fă o adresă nouă” și „Oprește adresa”, fiecare cu confirmare (browserele cu adresa veche nu mai deschid site-uri până nu o scoți sau nu o înlocuiești).
 URL-ul stă doar în memoria ecranului (`remember`, nu `rememberSaveable`), nu se salvează și nu se loghează. Fără permisiuni noi.
+| `ro.vatra.ui.availability.AvailabilityScreen(nav: NavController)` | `ui/availability/AvailabilityScreen.kt` | Țintă: disponibilitatea |
+
+**„Când pot fi anunțat”** (`ui/availability/`): fusul orar (al telefonului, marcat „(al telefonului)”, plus
+București, Londra, Madrid, Roma, Berlin, Paris, Dublin, New York, Toronto, Chicago), comutatorul „Ore de
+liniște” cu două `TimePicker` (24 h, implicit 22:00–08:00) și „Salvează”. Intrarea e în meniul fiecărui rol,
+lângă „Familia mea” / „Oamenii mei de sprijin”. Contractele sunt în `core/model/AvailabilityContracts.kt`
+(`AvailabilityUpdate`, `AvailabilityOut`, `HelperRef`). `MyFamilyResponse.helpers` se citește acum din
+`helperTimes: List<HelperRef>` (JSON `helpers`, cu `local_time` și `quiet_now`), iar proprietatea `helpers:
+List<PersonRef>` rămâne pentru codul existent. În „Oamenii mei de sprijin”, `HelperCard` arată nota din
+`helperTimeNote`: „Acum e noapte la Ioana (03:10)”, „Ioana are acum ore de liniște (14:00)” sau „La Ioana e
+acum 08:10” (doar dacă diferă de ora telefonului). „Al telefonului” salvează fusul de acum, fără sincronizare
+automată la călătorii.
+
+**„Exportă jurnalul”** (`ui/journal/JournalExport.kt`, `JournalCsv.kt`): `CreateDocument("text/csv")`, fără
+permisiuni noi. Scrie CSV-ul de la `GET me/journal/export`; fără rețea (`IOException`/`HttpException`),
+construiește aceleași coloane din copia Room, cu fusul telefonului. Mesaj: „Am salvat jurnalul.”
 
 **Pornirea.** `MainActivity` citește `Session.token()`. Fără token deschide `Routes.rolePicker`, iar din etapa 1 deschide onboarding-ul (primul ecran: „Am un cod de invitație” sau „Creez o familie nouă”; cel care creează e `ADULT`). La finalul onboarding-ului: „Invită-ți familia” pentru cel care tocmai a creat familia și „Oamenii tăi de sprijin” pentru cine intră într-o familie fără legături, ambele opționale. „Familia mea” și „Oamenii mei de sprijin” sunt în meniul fiecărui rol. După `PUT /me/helpers` și la fiecare `GET /me/family`, legăturile din `Session` se actualizează (folosite de „Ajutor acum”, de „Cererile de ajutor” la minor și de numerele locale). Cu token deschide `Routes.startFor(Session.member().role)`. `OnboardingScreen.onDone` duce la ecranul rolului și golește stiva. `NavHost` primește deja `safeDrawingPadding()`, deci ecranele nu trebuie să trateze singure marginile.
 

@@ -25,6 +25,7 @@ import ro.vatra.ui.theme.MessageKind
 import ro.vatra.ui.theme.PhoneDialog
 import ro.vatra.ui.theme.SecondaryButton
 import ro.vatra.ui.theme.SmallLink
+import ro.vatra.ui.availability.helperTimeNote
 import ro.vatra.ui.theme.UiResult
 
 /**
@@ -132,6 +133,7 @@ fun HelpersEditor(onOpenConsents: (() -> Unit)? = null, onDone: (() -> Unit)? = 
                 onAllowManual = { changeConsent(person, false) },
                 onPhone = { askPhone = person },
             ),
+            timeNote = currentFamily.helperTimes.firstOrNull { it.id == person.id }?.let { helperTimeNote(it) },
         )
     }
     CandidateList(currentFamily, myId = me?.id, chosen = chosen, onAdd = { person -> chosen = chosen + person; notice = null })

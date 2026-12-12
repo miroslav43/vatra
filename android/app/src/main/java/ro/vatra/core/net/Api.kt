@@ -1,5 +1,6 @@
 package ro.vatra.core.net
 
+import okhttp3.ResponseBody
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
@@ -7,9 +8,12 @@ import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.Streaming
 import ro.vatra.core.model.AcceptResponse
 import ro.vatra.core.model.AppealRequest
 import ro.vatra.core.model.AppealResponse
+import ro.vatra.core.model.AvailabilityOut
+import ro.vatra.core.model.AvailabilityUpdate
 import ro.vatra.core.model.CheckRequest
 import ro.vatra.core.model.CheckResponse
 import ro.vatra.core.model.ClassifyRequest
@@ -95,6 +99,20 @@ interface VatraApi {
 
     @GET("me/journal")
     suspend fun journal(): List<JournalEntryOut>
+
+    /** Tot jurnalul meu, CSV (UTF-8 cu BOM, separator „;”), gata de salvat într-un fișier. */
+    @Streaming
+    @GET("me/journal/export")
+    suspend fun journalExport(): ResponseBody
+
+    // ------------------------------------------------- când pot fi anunțat
+
+    /** Fusul meu orar și orele de liniște; nesetat (`configured=false`): fusul familiei. */
+    @GET("me/availability")
+    suspend fun availability(): AvailabilityOut
+
+    @PUT("me/availability")
+    suspend fun setAvailability(@Body body: AvailabilityUpdate): AvailabilityOut
 
     // ---------------------------------------------------------- însoțitor
 

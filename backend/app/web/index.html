@@ -49,6 +49,23 @@
       <h2 class="section-title">Planurile noastre</h2>
       <div id="plans-list" aria-live="polite"></div>
       <p class="note">Un plan îl vedeți doar voi doi. Planurile nu trimit notificări.</p>
+      <details id="availability" class="availability">
+        <summary>Când pot fi anunțat</summary>
+        <p id="av-status" class="card-meta strong" role="status"></p>
+        <p class="note">Cererile de ajutor ajung întâi la cine nu e în orele de liniște. „Ajutor acum” te anunță oricând. Cei pe care îi ajuți văd doar ora ta de acum și dacă e liniște la tine.</p>
+        <form id="availability-form" method="post" action="." novalidate>
+          <label for="av-zone">Fusul orar</label>
+          <select id="av-zone"></select>
+          <label class="check"><input id="av-quiet" type="checkbox"> Ore de liniște</label>
+          <div id="av-times" class="time-row" hidden>
+            <div><label for="av-from">De la</label><input id="av-from" type="time"></div>
+            <div><label for="av-to">Până la</label><input id="av-to" type="time"></div>
+          </div>
+          <p id="av-error" class="message error" role="alert" hidden></p>
+          <p id="av-ok" class="message ok" role="status" hidden></p>
+          <button id="av-save" type="submit" class="button secondary">Salvează</button>
+        </form>
+      </details>
     </section>
 
     <section id="view-request" hidden>

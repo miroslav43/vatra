@@ -77,6 +77,7 @@ fun HelperInboxScreen(nav: NavController) {
         SmallLink("Familia mea", onClick = { nav.navigate(Routes.family) })
         SmallLink("Planurile noastre", onClick = { nav.navigate(Routes.plans) })
         SmallLink("Oamenii mei de sprijin", onClick = { nav.navigate(Routes.helpers) })
+        SmallLink("Când pot fi anunțat", onClick = { nav.navigate(Routes.availability) })
         SmallLink("Jurnal", onClick = { nav.navigate(Routes.journal) })
         SmallLink("Ce se trimite despre mine", onClick = { nav.navigate(Routes.consents) })
     }

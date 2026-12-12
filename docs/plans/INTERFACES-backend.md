@@ -59,6 +59,7 @@ class AppealStatus(StrEnum): OPEN, RESOLVED, ACCEPTED, REJECTED   # RESOLVED nef
 | `DomainAppeal` | `domain_appeals` | `id`, `domain`, `reason`, `status` (implicit `OPEN`), `created_at` | fără membri |
 | `ShieldListMembership` (`app/db_shield_lists.py`) | `shield_list_entries` | `list_name` (`onjn`, `gambling_test`, `adult_test`), `domain`, `origin` (`SEED`/`SYNC`), `added_at` | PK (`list_name`, `domain`), index `domain`; fără membri |
 | `Invite` | `invites` | `code`, `family_id`, `role`, `display_name`, `member_id?`, `expires_at?`, `max_uses?`, `uses` | PK `code` |
+| `Availability` (`app/db_availability.py`) | `availability` | `member_id`, `time_zone`, `quiet_from?`, `quiet_to?` (`HH:MM`), `updated_at` | PK + FK `members` (CASCADE); vezi „Disponibilitatea” mai jos |
 
 Nu există relații ORM (`relationship`): legăturile se fac prin interogări explicite. Toate cheile străine spre `members` au `ON DELETE CASCADE`. Nu avem migrații: `create_all` creează doar tabelele lipsă, deci o coloană nouă cere `docker compose down -v` (sau `ALTER TABLE`) și `seed --reset`.
 
@@ -190,6 +191,8 @@ Toate sub `/v1`, cu `Authorization: Bearer` în afară de `health` și `accept`.
 | `GET /me/family` | `MyFamilyResponse` | gata | configurarea familiei |
 | `PUT /me/helpers` | `list[PersonRef]` | gata | configurarea familiei |
 | `GET /me/journal` | `list[JournalEntryOut]` | gata | WP-A2 |
+| `GET /me/journal/export` | CSV (`text/csv`, atașament) | gata | Țintă: jurnalul cu export |
+| `GET` și `PUT /me/availability` | `AvailabilityOut` | gata | Țintă: disponibilitatea |
 | `GET /shield/lists?since=N` | `ShieldListsResponse` | gata (doar `is_minor`) | WP-A3 |
 | `POST /shield/classify` | `ClassifyResponse` | gata | WP-A3 |
 | `POST /shield/appeals` | `AppealResponse` | gata | WP-A3 |
@@ -451,3 +454,87 @@ def schedule(domain: str) -> bool                    # classify.classify în fun
   - pe laptop, familia nu primește `SHIELD_STATUS`: oprirea DoH din browser nu se vede;
   - `curl --doh-url` cere https (curl 8.5 refuză http), deci s-a verificat prin nginx cu un certificat de test;
   - pe VM: certbot adaugă TLS; HTTP/2 nu e pornit în config; curl a mers pe HTTP/1.1, iar Chrome, Edge și Firefox reale rămân de verificat.
+
+## Disponibilitatea pe fus orar și program (Țintă, „Cerere de ajutor”)
+
+Fiecare om își alege singur fusul orar și, opțional, orele de liniște (principiul 5). Fără rând în
+`availability`: fusul familiei și nicio oră de liniște. Contractele sunt în `app/contracts_availability.py`.
+
+```python
+# family/availability.py: regula, pură și deterministă (fără bază, fără model)
+@dataclass(frozen=True) class Availability: time_zone: str; quiet_from: time | None; quiet_to: time | None
+def is_available(av, now) -> bool             # nu e în [quiet_from, quiet_to), în ora lui locală
+def local_time(av, now) -> str                # "HH:MM", la el
+def quiet_ends_at(av, now) -> datetime | None # sfârșitul liniștii în care e acum (UTC), altfel None
+def parse_setting(time_zone, quiet_from, quiet_to) -> Availability   # AvailabilityError (mesaj în română)
+def order_available_first(ids, settings, now) -> tuple[str, ...]
+DEFERRABLE_PUSH_SIGNALS = {"SHIELD_STATUS"}   # semnalele care nu sunt urgente
+
+# family/availability_store.py: baza (funcțiile nu fac commit)
+def load_settings(db, member_ids) -> dict[str, Availability]
+def get_availability(db, member, now) / set_availability(db, member, body, now) -> AvailabilityOut
+def order_by_availability(db, candidate_ids, now) -> tuple[str, ...]
+def quiet_push_times(db, member_ids, now) -> dict[str, datetime]
+def helper_times(db, member_ids, now) -> dict[str, HelperTime(local_time, quiet_now)]
+def member_time_zone(db, member_id) -> str
+```
+
+- **Intervalul**: `quiet_from` inclus, `quiet_to` exclus, în ora locală a fusului ales; dacă `quiet_from` >
+  `quiet_to`, trece peste miezul nopții (22:00–08:00). Schimbarea orei (DST) se face pe data locală, nu
+  pe +24 h.
+- **`PUT /me/availability`** `{time_zone, quiet_from?, quiet_to?}` (`extra="forbid"`) → `AvailabilityOut`
+  `{time_zone, quiet_from, quiet_to, configured, local_time, quiet_now, updated_at}`. 422 cu mesaj în
+  română pentru: fus inexistent sau nume invalid (`zoneinfo`, `[A-Za-z0-9_+-/]`, cel mult 64), o singură
+  oră din două, oră care nu e `HH:MM`, aceeași oră la început și la sfârșit. `GET` fără setare:
+  `configured=false` și fusul familiei.
+- **`HELP_REQUEST`** (cerere nouă în `gate/help.py` și escaladare în `gate/escalate.py`): candidații permiși
+  de poartă se ordonează cu `order_by_availability` înainte de Coordonator: întâi cei disponibili acum,
+  apoi cei în ore de liniște, fiecare grup după prioritate. Nimeni nu e exclus. Regula de rezervă
+  (`choose_helper`) e primul din această ordine. `confirm_choice` (TOCTOU) e neschimbat: dacă alesul își
+  pierde acordul în timpul modelului, rezerva lui e primul după prioritate dintre cei rămași.
+- **`HELP_NOW`**: neschimbat, la toți, imediat, indiferent de program.
+- **Notificările**: `add_deliveries` dă rândului PUSH `run_after = quiet_ends_at` și payload-ul
+  `{"delivery_id", "kind", "deferred": "quiet_hours"}` pentru destinatarii aflați în ore de liniște, doar
+  pentru `DEFERRABLE_PUSH_SIGNALS` (acum `SHIELD_STATUS`, care trimite PUSH doar la oprire). Livrarea apare
+  imediat în inbox; dacă omul o vede înainte, worker-ul sare peste PUSH (livrarea nu mai e `PENDING`).
+  Un „oprit” nou trece pe `CANCELLED` doar PUSH-ul „oprit” mai vechi, încă amânat (marcat `deferred`), al
+  aceluiași minor către același om (`replace_deferred_off_pushes`): o singură notificare la sfârșitul
+  liniștii. O repornire (`active=true`) nu anulează nimic (principiul 6: familia află că scutul a fost
+  oprit), iar rândurile în reîncercare după o eroare FCM (fără marcaj) nu sunt atinse. PUSH-urile `HELP_*`
+  nu se amână niciodată.
+- **`GET /me/family`**: fiecare element din `helpers` are în plus `local_time` („HH:MM”, la el) și
+  `quiet_now` (`HelperRef`, răspunsul `MyFamilyWithTimes`). Adăugare compatibilă: `id` și `display_name`
+  rămân, clienții vechi ignoră câmpurile noi. Fusul exact și orele alese nu pleacă la nimeni.
+- **Loguri**: `availability.set member_id=… quiet_hours=True|False`, `availability.reordered candidates=N
+  first=<id>`; niciodată fusul sau orele.
+
+## Exportul jurnalului (Țintă, „Jurnal de transparență … cu export”)
+
+- **`GET /me/journal/export`** (`api/routes_journal_export.py`, `family/journal_export.py`): tot jurnalul celui
+  care cere, cele mai vechi intrări primele, fără limita de 200 a lui `GET /me/journal`.
+- Răspuns: `text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="jurnal-vatra-AAAA-LL-ZZ.csv"`
+  (data locală de azi), `Cache-Control: no-store`.
+- Format: UTF-8 cu BOM, separator `;` (Excel cu setări românești deschide direct coloanele), rânduri CRLF.
+- Coloane: `Data și ora (<fus>)` (fusul lui din `availability`, altfel al familiei, `AAAA-LL-ZZ HH:MM`),
+  `Semnalul` („Cerere de ajutor”, „Ajutor acum”, „Starea scutului”), `Destinatarul` („nimeni” la o respingere
+  fără destinatar), `Câmpurile trimise` (etichetele românești ale numelor, niciodată valori), `Versiunea
+  acordului`, `Decizia` („Trimis”/„Respins”), `Motivul` (pe înțeles, doar la respingere).
+- Injecția de formule: fiecare celulă stă între ghilimele (`csv.QUOTE_ALL`); caracterele de control devin
+  spații, ghilimelele drepte din conținut devin `”` (conținutul nu poate închide ghilimelele celulei), iar
+  un `= + - @` de la începutul celulei sau de după orice `,`, `;`, spațiu, `"`, `'`, `”`, `“` din ea primește
+  un `'` în față (`safe_cell`, granița `(^|[,;\s\u00a0"'”“])` cu `re.ASCII`, identică în Kotlin). Un program care deschide fișierul cu alt separator nu găsește nicio bucată care
+  să înceapă cu o formulă. Aceeași regulă pe telefon (`JournalCsv.safe`).
+- Numele (`family_name`, `display_name` la familie nouă și la invitație) cu caractere de control (tab, rând
+  nou, …) primesc 422: „Numele nu poate conține tab, rând nou sau alte caractere ascunse. Scrie-l din nou.”
+  (`membership._clean_name`; contractele rămân neschimbate).
+- Log: `journal.export member_id=… rows=N ms=…`.
+
+### Abateri (disponibilitate și export)
+
+- Separatorul CSV e `;`, nu `,`: Excel cu setări regionale românești deschide direct coloanele.
+- `confirm_choice` (neatins): dacă alesul își pierde acordul cât lucrează modelul, rezerva e primul după
+  prioritate dintre cei rămași, nu după disponibilitate.
+- Disponibilitatea e o ordine, nu o excludere: cu modelul pornit, „available” e un criteriu în prompt;
+  modelul poate alege și pe cineva aflat în ore de liniște, dacă e singurul potrivit.
+- Erorile 422 structurale de la Pydantic (câmp în plus, tip greșit) rămân în engleză; cele de domeniu
+  (fus, ore) sunt în română.

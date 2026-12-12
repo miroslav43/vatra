@@ -34,6 +34,8 @@ private val REJECTION_REASONS = mapOf(
     "NOT_AUTO_SEND" to "nu ai ales trimiterea automată",
     "UNKNOWN_TYPE" to "tip de semnal necunoscut",
     "NO_RECIPIENT" to "nu era nimeni care să-l primească",
+    "BAD_VALUE" to "un câmp avea o valoare greșită",
+    "DUPLICATE_SIGNAL" to "semnal trimis deja",
 )
 
 /**
@@ -45,6 +47,9 @@ fun mainFieldLabels(fields: List<String>): List<String> = fields
     .map { field -> MAIN_FIELD_LABELS[field] ?: "„$field”" }
 
 fun technicalFieldLabels(fields: List<String>): List<String> = fields.mapNotNull { TECHNICAL_FIELD_LABELS[it] }
+
+/** Eticheta oricărui câmp (important sau tehnic), pentru export; necunoscut → „nume”. */
+fun fieldLabel(field: String): String = MAIN_FIELD_LABELS[field] ?: TECHNICAL_FIELD_LABELS[field] ?: "„$field”"
 
 fun rejectionReasonText(reason: String?): String =
     reason?.let { REJECTION_REASONS[it.uppercase()] } ?: "motiv necunoscut"

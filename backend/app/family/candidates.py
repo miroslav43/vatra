@@ -2,8 +2,9 @@
 
 Pentru fiecare om de sprijin permis de reguli: id, numele afișat, rolul, prioritatea legăturii,
 de câte minute n-a mai fost activ (cel mai recent `devices.last_seen_at`), dacă are token de
-notificări, câte cereri deschise are deja; plus ora locală a familiei (`families.time_zone`).
-Fără numere de telefon, fără semnale anterioare, fără nimic din zona privată.
+notificări, câte cereri deschise are deja, dacă e disponibil acum (nu e în orele lui de liniște)
+și ora la el („HH:MM”); plus ora locală a familiei (`families.time_zone`). Fusul exact și orele de
+liniște nu pleacă la model. Fără numere de telefon, fără semnale anterioare, fără nimic din zona privată.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.contracts import IncidentState
 from app.db import Device, Family, Incident, Member, SupportLink
+from app.family.availability_store import helper_times
 
 LOCAL_TIME_FORMAT = "%Y-%m-%d %H:%M (%A)"
 
@@ -32,6 +34,8 @@ class CandidateProfile:
     minutes_since_active: int | None  # None: niciun dispozitiv activ cunoscut
     has_push_token: bool
     open_requests: int
+    available: bool  # nu e acum în orele lui de liniște
+    local_time: str  # "HH:MM", ora la el
 
     def as_data(self) -> dict[str, Any]:
         return asdict(self)
@@ -74,6 +78,7 @@ def candidate_profiles(
             .group_by(Incident.assigned_helper_id)
         ).tuples().all()
     )
+    times = helper_times(db, ids, now)
     return tuple(
         CandidateProfile(
             id=member_id,
@@ -83,9 +88,11 @@ def candidate_profiles(
             minutes_since_active=_minutes_since(devices.get(member_id), now),
             has_push_token=bool(devices[member_id].has_push) if member_id in devices else False,
             open_requests=int(open_counts.get(member_id, 0)),
+            available=not times[member_id].quiet_now,
+            local_time=times[member_id].local_time,
         )
         for member_id in ids
-        if member_id in members
+        if member_id in members and member_id in times
     )
 
 

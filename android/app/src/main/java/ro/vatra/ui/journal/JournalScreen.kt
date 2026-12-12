@@ -2,6 +2,8 @@ package ro.vatra.ui.journal
 
 import android.database.SQLException
 import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,11 +16,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import kotlinx.coroutines.launch
 import ro.vatra.core.db.JournalDao
 import ro.vatra.core.db.VatraDb
 import ro.vatra.core.db.toEntity
@@ -27,6 +31,7 @@ import ro.vatra.ui.theme.BackLink
 import ro.vatra.ui.theme.LoadingBlock
 import ro.vatra.ui.theme.MessageBox
 import ro.vatra.ui.theme.MessageKind
+import ro.vatra.ui.theme.SecondaryButton
 import ro.vatra.ui.theme.UiResult
 import ro.vatra.ui.theme.VatraDimens
 import ro.vatra.ui.theme.uiCall
@@ -46,6 +51,18 @@ fun JournalScreen(nav: NavController) {
     val entries by entriesFlow.collectAsStateWithLifecycle(initialValue = null)
     var refreshError by remember { mutableStateOf<String?>(null) }
     var refreshing by remember { mutableStateOf(true) }
+    val scope = rememberCoroutineScope()
+    var exporting by remember { mutableStateOf(false) }
+    var exportOutcome by remember { mutableStateOf<ExportOutcome?>(null) }
+    // „Exportă jurnalul”: omul alege unde se salvează (fără permisiuni), apoi scriem CSV-ul acolo
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(JOURNAL_CSV_MIME)) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            exporting = true
+            exportOutcome = exportJournal(context, uri, dao)
+            exporting = false
+        }
+    }
 
     LaunchedEffect(dao) {
         refreshError = refreshJournal(dao)
@@ -66,6 +83,16 @@ fun JournalScreen(nav: NavController) {
             )
         }
         refreshError?.let { message -> item { MessageBox(message, MessageKind.ERROR) } }
+        item {
+            SecondaryButton(
+                text = if (exporting) "Salvez jurnalul…" else "Exportă jurnalul",
+                onClick = { exportOutcome = null; exportLauncher.launch(journalFileName()) },
+                enabled = !exporting,
+            )
+        }
+        exportOutcome?.let { outcome ->
+            item { MessageBox(outcome.message, if (outcome.isError) MessageKind.ERROR else MessageKind.SUCCESS) }
+        }
         val list = entries
         when {
             list == null || (list.isEmpty() && refreshing) -> item { LoadingBlock() }

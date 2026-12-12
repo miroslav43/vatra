@@ -127,14 +127,20 @@ data class FamilyDetail(
     @SerialName("time_zone") val timeZone: String,
 )
 
-/** `GET /me/family`: doar familia mea; `helpers`/`supported` ca la `accept`, din legăturile active. */
+/**
+ * `GET /me/family`: doar familia mea; `helpers`/`supported` ca la `accept`, din legăturile active.
+ * În JSON, fiecare om de sprijin are în plus `local_time` și `quiet_now` ([helperTimes]); [helpers]
+ * rămâne lista simplă, ca înainte.
+ */
 @Serializable
 data class MyFamilyResponse(
     val family: FamilyDetail,
     val members: List<MemberOut>,
-    val helpers: List<PersonRef> = emptyList(),
+    @SerialName("helpers") val helperTimes: List<HelperRef> = emptyList(),
     val supported: List<PersonRef> = emptyList(),
-)
+) {
+    val helpers: List<PersonRef> get() = helperTimes.map { it.toPersonRef() }
+}
 
 /** `PUT /me/helpers`: oamenii mei de sprijin, în ordinea priorității (primul e anunțat primul). */
 @Serializable

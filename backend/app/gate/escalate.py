@@ -5,7 +5,8 @@ semnal, cu consimțământul lui (regula 1), evaluat de aceeași funcție pură.
 un semnal pornit automat nou (cererea a fost deja permisă), deci se evaluează cu auto=False.
 Un singur nivel. Decizia intră în jurnalul titularului (regula 8). Apelantul (worker-ul) face commit.
 Dacă rămân mai mulți oameni de sprijin permiși, Vatra Coordonator alege dintre ei (cu modelul,
-sub COORDINATOR_TIMEOUT_S; rezerva e primul după prioritate); cu unul singur, fără model.
+sub COORDINATOR_TIMEOUT_S; rezerva e primul din ordine); cu unul singur, fără model. Ordinea e
+cea a cererii noi: întâi cei disponibili acum, apoi cei în ore de liniște, fiecare grup după prioritate.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.contracts import GateDecision, IncidentState, SignalType
 from app.db import Incident, Signal, utcnow
+from app.family.availability_store import order_by_availability
 from app.family.coordinator import SignalBrief, coordinate
 from app.family.deliveries import add_deliveries, all_recipients
 from app.family.helpers import names_in_order
@@ -52,7 +54,9 @@ def escalate(db: Session, incident_id: str, now: datetime | None = None) -> Gate
         return None
 
     brief = SignalBrief(signal.type, signal.situation, signal.urgency)
-    chosen = coordinate(db, signal.subject_id, brief, tuple(allowed), now=now)
+    # aceeași ordine ca la cererea nouă: întâi cei disponibili acum, apoi cei în ore de liniște
+    ordered = order_by_availability(db, tuple(allowed), now)
+    chosen = coordinate(db, signal.subject_id, brief, ordered, now=now)
     # modelul poate dura: consimțământul celui ales se blochează și se reevaluează acum
     confirmed = confirm_choice(
         db, signal.subject_id, chosen, lambda grant: _signal_for(signal, grant),

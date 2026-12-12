@@ -21,6 +21,7 @@ from app.contracts import (
     MyFamilyResponse,
     PersonRef,
 )
+from app.contracts_availability import MyFamilyWithTimes
 from app.db import Member, get_db, utcnow
 from app.family.consents import create_consent as create_consent_row
 from app.family.consents import list_consents as list_consent_rows
@@ -32,12 +33,14 @@ from app.family.support import my_family, set_helpers
 router = APIRouter(tags=["me"])
 
 
-@router.get("/me/family", response_model=MyFamilyResponse)
+@router.get("/me/family", response_model=MyFamilyWithTimes)
 def get_family(
     member: Member = Depends(current_member),
     db: Session = Depends(get_db),
 ) -> MyFamilyResponse:
-    """Doar familia mea: numele, fusul orar, membrii și legăturile mele active."""
+    """Doar familia mea: numele, fusul orar, membrii și legăturile mele active.
+
+    Oamenii mei de sprijin au în plus `local_time` și `quiet_now` (adăugare compatibilă)."""
     try:
         return my_family(db, member)
     except FamilyError as exc:

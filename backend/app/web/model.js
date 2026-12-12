@@ -129,3 +129,27 @@ export function parseAccept(raw) {
     supportsSomeone: Array.isArray(raw.supported) && raw.supported.length > 0,
   });
 }
+
+const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+function clockOrNull(value) {
+  return typeof value === 'string' && CLOCK.test(value) ? value : null;
+}
+
+/** `GET`/`PUT /me/availability`: fusul ales, orele de liniște (ambele sau niciuna), ora de acum. */
+export function parseAvailability(raw) {
+  if (!raw || !isText(raw.time_zone, 64) || typeof raw.configured !== 'boolean') {
+    throw new TypeError('availability');
+  }
+  const quietFrom = clockOrNull(raw.quiet_from);
+  const quietTo = clockOrNull(raw.quiet_to);
+  const both = quietFrom !== null && quietTo !== null;
+  return Object.freeze({
+    timeZone: raw.time_zone,
+    quietFrom: both ? quietFrom : null,
+    quietTo: both ? quietTo : null,
+    configured: raw.configured,
+    localTime: clockOrNull(raw.local_time),
+    quietNow: raw.quiet_now === true,
+  });
+}

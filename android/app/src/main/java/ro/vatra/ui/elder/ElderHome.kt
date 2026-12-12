@@ -110,6 +110,7 @@ fun ElderHomeScreen(nav: NavController) {
         SmallLink("Oamenii mei de sprijin", onClick = { nav.navigate(Routes.helpers) })
         SmallLink("Familia mea", onClick = { nav.navigate(Routes.family) })
         SmallLink("Planurile noastre", onClick = { nav.navigate(Routes.plans) })
+        SmallLink("Când pot fi anunțat", onClick = { nav.navigate(Routes.availability) })
         SmallLink("Ce se trimite despre mine", onClick = { nav.navigate(Routes.consents) })
         SmallLink("Jurnal", onClick = { nav.navigate(Routes.journal) })
     }

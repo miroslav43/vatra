@@ -130,18 +130,25 @@ def claim(db: Session, access: KidAccess, raw_code: str, now: datetime) -> None:
 def poll(db: Session, poll_secret: str, now: datetime) -> PairPollResponse:
     """PENDING până scrie tutorele codul, apoi READY cu tokenul, o singură dată.
 
-    Rândul e blocat: din două întrebări simultane, a doua îl găsește folosit și primește 410.
+    Rândul e blocat: din două întrebări simultane, a doua îl găsește folosit și primește 410. Copilul se blochează
+    înaintea lui, ca la ștergerea zonei (`guardians.delete_zone`): ori dispozitivul apare întâi și e deconectat
+    de ștergere, ori ștergerea e întâi și dispozitivul nu mai primește token.
     """
-    row = db.scalar(
-        select(PairCode).where(PairCode.poll_hash == hash_token(poll_secret)).with_for_update()
-    )
-    if row is None:
+    found = db.execute(
+        select(PairCode.id, PairCode.kid_id).where(PairCode.poll_hash == hash_token(poll_secret))
+    ).one_or_none()
+    if found is None:
         raise errors.not_found(_UNKNOWN_SECRET)
+    if found.kid_id is not None:
+        db.execute(select(Member.id).where(Member.id == found.kid_id).with_for_update(read=True))
+    row = db.scalar(select(PairCode).where(PairCode.id == found.id).with_for_update())
+    if row is None:
+        raise PairGone(_EXPIRED)
     if row.used_at is not None:
         raise PairGone(_USED)
     if row.expires_at <= now:
         raise PairGone(_EXPIRED)
-    if row.kid_id is None:
+    if row.kid_id is None or found.kid_id is None:   # codul tocmai a fost scris: întrebarea următoare îl ia
         return PairPollResponse(state="PENDING")
     kid = db.get(Member, row.kid_id)
     family = db.get(Family, kid.family_id) if kid is not None else None

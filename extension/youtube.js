@@ -263,6 +263,7 @@
     if (Date.now() - askedAt >= (state ? pollMs : 1000) && (!document.hidden || watch.wall)) pull();
     if (!state || left) return;
 
+    if (state.waiting) return apply({ wait: true }, null);   // conectată, dar regulile n-au venit încă
     if (!state.active) {                  // neconectată sau „Pauză pentru adulți”
       Object.assign(watch, { id: null, seconds: 0, wall: 0 });
       Ui.hideTiles([], []);

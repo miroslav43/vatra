@@ -9,6 +9,7 @@ const S = {
   link: LINK.NEW,
   session: null,        // { token, name }
   policy: null,         // ultima KidPolicy, bună și fără rețea
+  noZone: false,        // serverul a spus 409: niciun tutore nu a pornit zona, deci nu sunt reguli
   policyAt: 0,          // când a venit
   noticeShown: null,    // { version, tier }: informarea citită în browserul ACESTA
   clockOffset: 0,       // ora serverului minus ceasul calculatorului
@@ -93,12 +94,13 @@ async function connect(session) {
   S.link = LINK.CONNECTED;
   S.session = { token: session.device_token, name: session.member.display_name };
   S.policy = null;
+  S.noZone = false;
   S.noticeShown = null;
   S.queue = [];
   S.shield = { version: 0, entries: {}, at: 0 };
   Object.assign(T, { seen: {}, lastSearch: null, classified: [] });
   await Promise.all([
-    save("link", "session", "policy", "noticeShown", "queue", "shield"), saveSession("seen", "lastSearch", "classified"),
+    save("link", "session", "policy", "noZone", "noticeShown", "queue", "shield"), saveSession("seen", "lastSearch", "classified"),
   ]);
   await refreshPolicy();
   syncShield();
@@ -136,14 +138,16 @@ async function loadPolicy() {
     const policy = await api("GET", "/me/kid/policy");
     if (S.session?.token !== token) return;
     S.policy = policy;
+    S.noZone = false;
     S.policyAt = Date.now();
-    await save("policy", "policyAt");
+    await save("policy", "noZone", "policyAt");
   } catch (error) {
     // 409: niciun tutore nu a pornit zona copilului, deci nu avem ce reguli aplica.
     if (error.status !== 409) return;
     S.policy = null;
+    S.noZone = true;
     S.noticeShown = null;
-    await save("policy", "noticeShown");
+    await save("policy", "noZone", "noticeShown");
   }
   await applyMode();
 }
@@ -179,6 +183,8 @@ function view() {
     link: S.link,
     name: policy?.display_name ?? S.session?.name ?? null,
     active: S.link === LINK.CONNECTED && Boolean(policy) && !paused,
+    // Conectată, dar regulile n-au ajuns încă niciodată (rețea căzută chiar atunci): nu se deschide nimic.
+    waiting: S.link === LINK.CONNECTED && !policy && !S.noZone,
     paused, policy, online,
     policyAt: S.policyAt,
     spent: spentToday(),
@@ -199,7 +205,7 @@ async function applyMode() {
   const policy = now.policy;
   showBadge(now);
   const mode = JSON.stringify([
-    now.link, now.active, policy?.tier, policy?.sites_allowed, policy?.sites_denied, policy?.uninstall_url,
+    now.link, now.active, now.waiting, policy?.tier, policy?.sites_allowed, policy?.sites_denied, policy?.uninstall_url,
   ]);
   if (mode === T.mode) return;
   T.mode = mode;

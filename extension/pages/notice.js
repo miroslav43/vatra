@@ -12,14 +12,14 @@ const SEEN = {
     "Ce cauți pe Google sau pe alt site de căutare, în browserul cu Vatra.",
     "Ce site-uri a blocat scutul pe telefonul tău.",
     "Ce ceri cu „Cer voie”.",
-    "Un rezumat pe săptămână, făcut din acestea. Spune și câte căutări au fost despre lucruri grele, ca violența.",
+    "Un rezumat pe săptămână, făcut din acestea. Spune și câte căutări și video-uri au fost despre lucruri grele, ca violența.",
   ],
   2: [
     "Video-urile YouTube pornite pe televizor și în browserul cu Vatra și câte minute te uiți.",
     "Ce cauți acolo și pe Google sau pe alte site-uri de căutare, ce ceri cu „Cer voie” și ce a fost oprit.",
     "Numele site-urilor deschise în browserul cu Vatra, nu și paginile citite.",
     "Site-urile blocate de scut pe telefonul tău.",
-    "Un rezumat pe săptămână, făcut din acestea de un program. Spune și câte căutări au fost despre "
+    "Un rezumat pe săptămână, făcut din acestea de un program. Spune și câte căutări și video-uri au fost despre "
       + "lucruri grele, ca violența, armele sau drogurile.",
   ],
   3: [
@@ -27,7 +27,7 @@ const SEEN = {
     "Ce cauți acolo și pe Google sau pe alte site-uri de căutare, și ce a fost oprit.",
     "Numele site-urilor deschise în browserul cu Vatra, nu și paginile citite.",
     "Site-urile blocate de scut pe telefonul tău.",
-    "Un profil pe săptămână, făcut din acestea de un program, cu câte căutări au fost despre lucruri grele, "
+    "Un profil pe săptămână, făcut din acestea de un program, cu câte căutări și video-uri au fost despre lucruri grele, "
       + "ca violența, armele sau drogurile. Îl vezi și tu, la fel, în Vatra, pe telefon sau în "
       + "browser, și poți răspunde.",
   ],

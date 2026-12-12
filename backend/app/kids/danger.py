@@ -90,7 +90,7 @@ class _Label(StrEnum):
     VIOLENCE = "VIOLENCE"
 
 
-class _Theme(StrEnum):
+class ModelTheme(StrEnum):
     NONE = "NONE"
     VIOLENCE = "VIOLENCE"
     WEAPONS = "WEAPONS"
@@ -104,7 +104,7 @@ class _Output(BaseModel):
     model_config = ConfigDict(extra="forbid")
     label: _Label
     maybe_family: bool
-    theme: _Theme
+    theme: ModelTheme
 
 
 _SYSTEM = """Ești filtrul de pericol al zonei copilului din aplicația Vatra. Primești o singură căutare scrisă
@@ -201,7 +201,7 @@ def _by_model(query: str) -> Assessment:
         f"Căutarea copilului: {query}",
         _Output,
         _TIMEOUT_S,
-        lambda: _Output(label=_Label.SAFE, maybe_family=False, theme=_Theme.NONE),
+        lambda: _Output(label=_Label.SAFE, maybe_family=False, theme=ModelTheme.NONE),
         max_tokens=_MAX_TOKENS,
     )
     if outcome.used_fallback:
@@ -209,7 +209,7 @@ def _by_model(query: str) -> Assessment:
     label = outcome.value.label
     if label is _Label.SAFE:
         said = outcome.value.theme
-        theme = SearchTheme(said.value) if said is not _Theme.NONE else theme_of(normalize(query))
+        theme = SearchTheme(said.value) if said is not ModelTheme.NONE else theme_of(normalize(query))
         return Assessment(DangerAction.SAVE, theme=theme) if theme else SAVE
     if label is _Label.HELPLINE:
         return SKIP

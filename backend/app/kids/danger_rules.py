@@ -274,7 +274,7 @@ THEMES: tuple[tuple[SearchTheme, re.Pattern[str]], ...] = (
         r"great replacement|marea inlocuire|(?:manifest\w*|livestream) (?:\w+ )?(?:atacator\w*|tragator\w*|shooter)",
     )),
     (SearchTheme.WEAPONS, _any(
-        r"arma|arme|armele|pistol\w*|revolver\w*|pusca|pusti|pustile|carabin\w*|kalashnikov|ak ?47|ar ?15|glock",
+        r"arma|arme|armele|pistol\w*|pistoal\w*|revolver\w*|pusca|pusti|pustile|carabin\w*|kalashnikov|ak ?47|ar ?15|glock",
         r"mitralier\w*|cutit\w* (?:de lupta|tactic\w*|de vanatoare)|munitie|gloante|exploziv\w*|grenad\w*|dinamita|cocktail molotov|bomba artizanala",
         r"bombe artizanale|(?:fac|face|faci|construiesc|construi) (?:o )?bomba|pipe bomb|make a bomb|bomb making",
         r"guns?|rifles?|shotguns?|handguns?|firearms?|ammo|ammunition|explosives?",

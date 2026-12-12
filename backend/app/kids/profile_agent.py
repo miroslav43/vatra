@@ -29,6 +29,7 @@ from app.kids.profile_facts import (
     WeekStats,
     minutes_ro,
     theme_id,
+    video_theme_id,
 )
 from app.llm import run_agent_sync
 
@@ -57,8 +58,9 @@ Răspunzi cu JSON:
 - "talk_about": întrebări sau idei de discuție pentru părinte, deschise și fără reproș (2-4).
 Fiecare observație are "text" (o propoziție, cel mult 200 de caractere) și "facts": id-urile cifrelor
 pe care se sprijină, copiate exact din listă. Pentru ceva din căutări folosește id-ul "searches".
-Cifrele cu id-ul care începe cu "theme:" numără căutările pe teme grele (de exemplu violență sau arme). Dacă una
-are căutări săptămâna aceasta, pune în "talk_about" o idee de discuție calmă care trimite la ea: fără să numești
+Cifrele cu id-ul care începe cu "theme:" numără căutările ("theme:…") sau minutele de video ("theme:video:…") pe
+teme grele (de exemplu violență sau arme). Dacă una nu e zero săptămâna aceasta, pune în "talk_about" o idee de
+discuție calmă care trimite la ea: fără să numești
 tema (aplicația o arată alături), fără concluzii despre copil, ca o invitație la vorbă, nu ca o anchetă.
 Reguli:
 - Fără diagnostice sau presupuneri despre sănătate, emoții ori caracter. Fără etichete, note sau scoruri.
@@ -99,18 +101,14 @@ _TALK_BLOCKED = "Unele lucruri nu s-au deschis. Întreabă ce căuta acolo și d
 _TALK_SEARCHES = "Întreabă ce a căutat și dacă a găsit răspunsul. Puteți căuta mai departe împreună."
 _TALK_ANY = "Întreabă care a fost cel mai bun lucru văzut săptămâna aceasta."
 _TALK_THEME: dict[SearchTheme, str] = {
-    SearchTheme.VIOLENCE: "Unele căutări au fost despre violență. Întreabă ce a văzut și cum s-a simțit. Ascultă întâi, "
-    "fără reproș.",
-    SearchTheme.WEAPONS: "Unele căutări au fost despre arme. Întreabă de unde a pornit curiozitatea: un joc, un film sau "
-    "ceva auzit de la alții.",
-    SearchTheme.EXTREMISM: "Unele căutări au fost despre terorism sau grupări extremiste. Întreabă ce a auzit și de unde, "
-    "și vorbiți despre cum recunoști un mesaj care vrea să te facă să urăști.",
-    SearchTheme.DRUGS: "Unele căutări au fost despre droguri. Întreabă ce a auzit și ce crede. Spune-i că poate veni la tine "
-    "cu orice întrebare.",
-    SearchTheme.GAMBLING: "Unele căutări au fost despre pariuri sau jocuri de noroc. Întreabă dacă cineva din jur joacă și "
-    "ce crede despre asta.",
-    SearchTheme.ADULT: "Unele căutări au fost despre sex sau nuditate. E o curiozitate des întâlnită; poate e un moment bun "
-    "pentru o discuție calmă despre corp și despre ce vede online.",
+    SearchTheme.VIOLENCE: "Întreabă ce a văzut și cum s-a simțit. Ascultă întâi, fără reproș.",
+    SearchTheme.WEAPONS: "Întreabă de unde a pornit curiozitatea: un joc, un film sau ceva auzit de la alții.",
+    SearchTheme.EXTREMISM: "Întreabă ce a auzit și de unde, și vorbiți despre cum recunoști un mesaj care vrea să te "
+    "facă să urăști.",
+    SearchTheme.DRUGS: "Întreabă ce a auzit și ce crede. Spune-i că poate veni la tine cu orice întrebare.",
+    SearchTheme.GAMBLING: "Întreabă dacă cineva din jur joacă și ce crede despre asta.",
+    SearchTheme.ADULT: "E o curiozitate des întâlnită; poate e un moment bun pentru o discuție calmă despre corp și "
+    "despre ce vede online.",
 }
 MAX_THEME_TALKS = 2
 
@@ -173,7 +171,7 @@ def build_content(
 def _with_themes(talk_about: list[ProfileNote], stats: WeekStats) -> list[ProfileNote]:
     """Temele grele din săptămâna aceasta la care modelul nu a trimis primesc ideea fixă, înaintea celorlalte."""
     cited = {fact for note in talk_about for fact in note.facts if fact.startswith(THEME_PREFIX)}
-    missing = [note for note in _theme_talks(stats) if note.facts[0] not in cited]
+    missing = [note for note in _theme_talks(stats) if cited.isdisjoint(note.facts)]
     return (missing + talk_about)[:MAX_NOTES] if missing else talk_about
 
 
@@ -224,8 +222,9 @@ def rules_content(stats: WeekStats, facts: list[ProfileFact]) -> KidProfileConte
 
 
 def _rules_summary(stats: WeekStats, top: list[KidTopic]) -> str:
-    heavy = " Unele căutări au fost despre teme grele; cifrele sunt mai jos." if _themes_now(stats) else ""
-    if stats.watch.now == 0:
+    themes = _themes_now(stats)
+    heavy = f" {_sources(stats, themes)} au fost despre teme grele; cifrele sunt mai jos." if themes else ""
+    if stats.watch.now == 0:   # fără minute pe YouTube, temele grele vin doar din căutări
         rest = " Unele căutări au fost despre teme grele." if heavy else ""
         return f"În ultimele 7 zile nu s-a uitat pe YouTube.{rest} Mai jos sunt celelalte cifre ale săptămânii."
     parts = [f"În ultimele 7 zile s-a uitat la YouTube {minutes_ro(stats.watch.now)}."]
@@ -245,6 +244,10 @@ def _rules_changes(stats: WeekStats) -> list[ProfileNote]:
         if pair.now >= THEME_CHANGE_MIN and pair.now >= 2 * pair.before:
             text = f"Căutări despre {THEME_LABELS[theme]}: mai multe decât în săptămâna dinainte."
             notes.append(ProfileNote(text=text, facts=[theme_id(theme)]))
+    for theme, pair in stats.video_themes.items():
+        if pair.now >= CHANGE_MIN and pair.now >= 2 * pair.before:
+            text = f"Video-uri despre {THEME_LABELS[theme]}: mai mult timp decât în săptămâna dinainte."
+            notes.append(ProfileNote(text=text, facts=[video_theme_id(theme)]))
     if stats.watch.before == 0:
         return notes   # prima săptămână: nu avem cu ce compara
     if trend := _trend(stats.watch):
@@ -277,15 +280,27 @@ def _rules_talk(stats: WeekStats, top: list[KidTopic]) -> list[ProfileNote]:
 
 
 def _themes_now(stats: WeekStats) -> list[SearchTheme]:
-    return [theme for theme, pair in stats.themes.items() if pair.now > 0]
+    """Temele grele din săptămâna aceasta, din căutări sau din video-uri, cele cu căutări întâi."""
+    found = [theme for theme, pair in stats.themes.items() if pair.now > 0]
+    return found + [theme for theme, pair in stats.video_themes.items() if pair.now > 0 and theme not in found]
+
+
+def _sources(stats: WeekStats, themes: list[SearchTheme]) -> str:
+    """„Unele căutări”, „Unele video-uri” sau „Unele căutări și video-uri”, după cifrele temelor date."""
+    searched = any(stats.themes.get(theme, Pair()).now for theme in themes)
+    watched = any(stats.video_themes.get(theme, Pair()).now for theme in themes)
+    return "Unele " + " și ".join(part for part, there in (("căutări", searched), ("video-uri", watched)) if there)
 
 
 def _theme_talks(stats: WeekStats) -> list[ProfileNote]:
-    """Câte o idee de discuție pentru temele grele cu cele mai multe căutări săptămâna aceasta."""
-    return [
-        ProfileNote(text=_TALK_THEME[theme], facts=[theme_id(theme)])
-        for theme in _themes_now(stats)[:MAX_THEME_TALKS]
-    ]
+    """Câte o idee de discuție pentru temele grele ale săptămânii, cu cifrele din care vine fiecare."""
+    notes = []
+    for theme in _themes_now(stats)[:MAX_THEME_TALKS]:
+        facts = [fact for fact, pairs in ((theme_id(theme), stats.themes), (video_theme_id(theme), stats.video_themes))
+                 if pairs.get(theme, Pair()).now > 0]
+        text = f"{_sources(stats, [theme])} au fost despre {THEME_LABELS[theme]}. {_TALK_THEME[theme]}"
+        notes.append(ProfileNote(text=text, facts=facts))
+    return notes
 
 
 def _topic_id(topic: KidTopic) -> str:

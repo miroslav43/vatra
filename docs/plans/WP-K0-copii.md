@@ -57,7 +57,8 @@ serverului, nu din ceasul aparatului, pe care copilul îl poate muta.
 5. **YouTube:** fără elemente peste player, fără blocarea reclamelor, cu `Referer` corect. Nu spunem că un
    video e „sigur” și nu-i deducem categoria; tema o alege părintele. Datele din API: cel mult 30 de zile.
    `made_for_kids` True sau necunoscut → în istoric doar minutele și tema, fără video. Titlurile nu intră în
-   analiza AI cât `KIDS_TITLE_ANALYSIS=false`.
+   analiza AI cât `KIDS_TITLE_ANALYSIS=false`. Cu el pornit, titlurile săptămânii dau și minutele pe teme grele din
+   profil („Video-uri despre violență: 40 de minute”, `kids/title_themes.py`): modelul, cu regulile ca prag minim.
 6. **Logurile** au doar id-uri interne, numere și durate. Niciodată titluri, căutări, domenii, ID-uri YouTube,
    coduri sau categoria unei alerte.
    Răspunsul copilului la profil trece prin același filtru și ajunge la tutore doar dacă modelul l-a

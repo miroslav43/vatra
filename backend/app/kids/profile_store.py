@@ -29,8 +29,17 @@ from app.family import errors
 from app.kids import danger, events, tier_advice
 from app.kids.access import KidAccess, family_zone, still_open
 from app.kids.profile_agent import build_content
-from app.kids.profile_facts import TOPIC_PREFIX, facts_out, recent_queries, recent_titles, week_stats
+from app.kids.profile_facts import (
+    TOPIC_PREFIX,
+    facts_out,
+    recent_queries,
+    recent_titles,
+    watched_titles,
+    week_stats,
+    with_video_themes,
+)
 from app.kids.recommendations import suggest
+from app.kids.title_themes import title_themes
 
 log = logging.getLogger(__name__)
 
@@ -82,12 +91,15 @@ def generate(db: Session, kid: Member, settings: KidSettings, now: datetime) -> 
     stats = week_stats(db, kid.id, zone, now)
     if not stats.enough:
         raise errors.conflict(_NOT_ENOUGH)
-    facts = facts_out(stats)
     queries = recent_queries(db, kid.id, now)
     titles = recent_titles(db, kid.id, now)
+    watched = watched_titles(db, kid.id, now)
     monday = week_start(db, kid, now)
     last_event = db.scalar(select(func.max(KidEvent.seq)).where(KidEvent.kid_id == kid.id))
     db.commit()   # eliberează conexiunea cât lucrează modelul
+    if watched:
+        stats = with_video_themes(stats, watched, title_themes([item.title for item in watched]))
+    facts = facts_out(stats)
     content, source = build_content(stats, facts, queries, titles)
     if not still_open(db, KidAccess(kid=kid, settings=settings, caller=kid)):
         raise errors.conflict(_CLOSED)

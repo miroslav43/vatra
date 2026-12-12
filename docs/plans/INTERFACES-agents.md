@@ -287,6 +287,7 @@ class CallSession:
     session_id: str; key: str                        # memoria: "call_<session_id>"
     async def on_segment(self, speaker: str, text: str) -> None    # nu blochează; lanțul rulează în fundal
     async def on_app_foreground(self, category: str) -> None      # "banking"
+    async def on_correction(self) -> int                           # „Îl cunosc, nu e fraudă”; câte constatări s-au șters
     async def close(self, reason: str = "call_ended") -> bool     # memory.clear; True dacă exista intrarea
     state: CallState                                 # imuabil: sent_risk, help_requested, banking_open, report, contoare
 
@@ -336,3 +337,119 @@ Maparea situației: `bank_impersonation`/`safe_account`/`code_request`/`remote_a
 - Cadre binare: `stt.feed()` doar cu apel pornit și sub 64 KB; altfel ignorate (numărate).
 - **4503**: transcrierea nu pornește (cheie/SDK/scenariu) sau cade în timpul apelului; închiderea nu
   are text. La deconectare: apelul se închide, memoria se șterge, conexiunea iese din registru.
+- `{"type":"correction"}`: vezi „Corecția în apel” mai jos.
+
+---
+
+# Logica agenților rămasă: Coordonatorul cu model, corecția în apel, citatul agentului Conținut
+
+## `app/llm.py`
+
+- `run_agent_sync(name, system, data, output_model, timeout_s, fallback, *, max_tokens=512) -> AgentOutcome[T]`:
+  varianta sincronă a lui `run_agent`, pentru codul din fire (poarta, worker-ul). Același
+  `build_request` (fără unelte), `wrap_data`, aceeași validare Pydantic și o reîncercare la răspuns
+  invalid, în limita aceluiași termen; client `anthropic.Anthropic(max_retries=0)`, `timeout` = cât a
+  rămas. Orice eroare → rezerva, cu log fără conținut. `run_agent` (async) nu s-a schimbat.
+- `AgentOutcome.fallback_reason`: `no | disabled | budget | timeout | invalid | refusal | api_error |
+  error` (`max_tokens` → `invalid`). Câmp nou cu valoare implicită; apelanții vechi nu se schimbă.
+
+## Vatra Coordonator (`family/coordinator.py`, `family/candidates.py`, `gate/candidates.py`)
+
+```python
+# family/coordinator.py
+@dataclass(frozen=True)
+class SignalBrief: type: str; situation: str; urgency: str     # doar câmpuri din catalog
+def choose_helper(candidates: Sequence[str]) -> str            # regula: primul după prioritate
+def validate_choice(chosen: str | None, candidates: Sequence[str]) -> str | None
+def output_model(candidates: Sequence[str]) -> type[BaseModel] # helper_id: Literal[candidați], reason ≤ 300
+def coordinate(db, subject_id, brief, candidates, *, now=None) -> str
+# family/candidates.py
+def candidate_profiles(db, subject_id, candidate_ids, now) -> tuple[CandidateProfile, ...]
+def family_local_time(db, subject_id, now) -> str               # "YYYY-MM-DD HH:MM (Ziua)", fusul familiei
+# gate/candidates.py
+def allowed_candidates(ctx, signal_for, now, *, auto, exclude=frozenset()) -> dict[str, Candidate]
+def confirm_choice(db, subject_id, chosen, signal_for, *, auto, exclude=frozenset()) -> Confirmed | None
+```
+
+- Intrarea modelului: `{"request": {type, situation, urgency}, "family_local_time", "candidates":
+  [{id, display_name, role, priority, minutes_since_active, has_push_token, open_requests}]}`.
+  `minutes_since_active` = max(`devices.last_seen_at`) al dispozitivelor nerevocate; fără numere de
+  telefon, fără conținut. Ieșirea: `helper_id` (enum = exact candidații) și `reason`; codul verifică
+  oricum cu `validate_choice`. Timp maxim `COORDINATOR_TIMEOUT_S` (implicit 3 s, `app/config.py`).
+  Rezerva (dezactivat, timeout, invalid, id din afara listei): `choose_helper`.
+- Unde rulează: doar pentru `HELP_REQUEST`. În `gate.request_help` (cerere nouă, manuală sau automată
+  din apel), înainte de `submit`, dintre oamenii de sprijin pentru care poarta spune ALLOW; la
+  escaladare (`gate/escalate.py`, worker-ul), dintre cei rămași (fără cei care au primit deja).
+  `HELP_NOW` nu ajunge niciodată la model. Un singur candidat sau `LLM_ENABLED=false` → regula, fără
+  apel de model. `family/` nu importă din `companions/`.
+- După model (până la 3 s), `confirm_choice` blochează `FOR UPDATE` consimțămintele titular → ales
+  (`populate_existing`), recitește contextul cu ora de acum și reevaluează. Dacă nu mai e ALLOW
+  (revocat, expirat), alege după regulă dintre cei încă permiși, fără al doilea apel de model; dacă nu
+  rămâne nimeni, cererea nouă e respinsă cu motivul proaspăt, iar escaladarea se oprește. Jurnalul și
+  livrarea folosesc evaluarea proaspătă. Ordinea blocărilor: escaladarea ia Outbox(ESCALATE), apoi
+  Incident, apoi consimțământul; revocarea ia consimțământul, apoi Outbox(PUSH) și Delivery, deci nu
+  apare un ciclu.
+- Loguri: `coordinator.choice candidates=N chosen=<id> rank=R by=single|rules|model|fallback|invalid
+  latency_ms=…`; `gate.coordinator_recheck chosen=<id> now=<id>|none`. `reason` nu se loghează și
+  nu se salvează.
+
+## Corecția în apel (`{"type":"correction"}`)
+
+- `contracts.WsCorrection(type="correction")`; Android: `WsCorrection` în `ContractsWs.kt`, `WsCodec`.
+- Server (`routes_companion.py`): cadrul ajunge la apelurile membrului (și de la o conexiune `listen`);
+  fără apel → ignorat, log cu motivul `correction_without_call`. `CallSession.on_correction() -> int`
+  (câte constatări s-au șters).
+- Efect (`call_session.py`, `corrections.py`): fiecare replică primește un număr de ordine din
+  contorul monoton al sesiunii (`CallState.segments`), păstrat în memorie lângă replică
+  (`MemoryEntry.seqs`), deci nu derivă dacă intrarea din memorie expiră și se recreează. Corecția
+  șterge constatările apelului din memorie, notează `corrected_before` = câte replici au sosit și
+  resetează nivelul trimis și dovezile externe adunate. După aceea, regulile rulează pe fiecare
+  replică în parte (cu numărul ei) și se păstrează doar dovezile din replici cu număr ≥
+  `corrected_before`; o constatare a modelului se anulează doar dacă citatul apare într-o replică de
+  dinainte și în niciuna de după, din fereastra analizată. Filtrul vine înaintea unirii pe tipar.
+  O analiză în curs citește pragul corecției după așteptări; Judecătorul și Explicatorul în curs sunt
+  ignorați dacă între timp a sosit o corecție. O cerere de ajutor deja trimisă rămâne.
+- Log: `call.correction call=<id> findings_removed=N`.
+- Android: buton text mic „Îl cunosc, nu e fraudă” sub „Sar peste”, în avertizarea peste apel
+  (`WarningOverlay`) și în ecranul de rezervă (`CallAlertScreen`), la `warning` și `help_offer`
+  (nu la confirmări). Trimite cadrul pe conexiunea ascultării curente
+  (`CallListenService.reportCorrection()`) și închide avertizarea. „Sar peste” rămâne fără efect.
+
+## Agentul Conținut: `evidence` (`shield/content_agent.py`, `shield/quote.py`, `shield/names.py`)
+
+- Schema: `category`, `confidence`, `evidence` (≤ 200; promptul cere ≤ 80, copiat literă cu literă din
+  domeniu, redirecționări, titlu, descriere sau text), `reason`. Un `evidence` sau `reason` prea lung
+  se taie (`field_validator(mode="before")`), nu respinge răspunsul. `max_tokens` 512.
+- `quote.evidence_in_page(evidence, page)`: ambele părți normalizate la fel (NFKC; fără caractere Cf,
+  adică spații de lățime zero și cratimă moale; ghilimele, apostrofuri și liniuțe unificate; spații
+  comprimate; casefold); minimum 3 caractere; căutat în domeniu, domeniul final, redirecționări,
+  titlu, descriere și text.
+- Decizia: categoria `none` → ca înainte. Categorie cu citat verificat → verdictul modelului (poate
+  bloca). Fără citat verificat → încrederea pusă în banda de avertizare
+  (`CONTENT_WARN ≤ c < CONTENT_BLOCK`, adică 0,5–0,84): WARN, iar domeniul intră în coada de
+  verificare (`domain_appeals`); blocarea cere citat verificat. Răspuns invalid (inclusiv tăiat la
+  `max_tokens`) sau refuzat pe un domeniu al cărui nume e deja suspect
+  (`names.suspicious_category`, aceleași cuvinte ca `ShieldRules.SUSPICIOUS_WORDS` de pe telefon) →
+  WARN cu `CONTENT_WARN` și coada de verificare. Fără model sau la timeout → regula implicită,
+  neschimbată (permis, nesalvat).
+- Log: `agent=content evidence=unverified verdict=warn_band` și `agent=content
+  response=invalid|refusal verdict=warn`; niciodată citatul sau domeniul (domeniul apare doar ca
+  etichetă HMAC în `shield.classify`).
+
+## Abateri față de specificație și de cerința inițială
+
+1. Coordonatorul nu primește `summary`: doar câmpurile din catalog (tip, situație, urgență) și
+   profilurile candidaților, fără conținut.
+2. Uneltele din specificație (`send_help_request`, `escalate`) nu sunt date modelului: el întoarce
+   doar `helper_id` și `reason`, iar codul face trimiterea după validare și după reconfirmarea
+   consimțământului (principiile 3 și 8).
+3. `COORDINATOR_TIMEOUT_S` stă în `app/config.py` și env (cerința); `thresholds.TIMEOUT_COORDINATOR`
+   rămâne nefolosit.
+4. Comportament păstrat: dacă consimțământul regulii (primul valid după prioritate) ar fi respins
+   (de exemplu `NOT_AUTO_SEND` la o cerere automată), Coordonatorul nu rulează, iar poarta respinge cu
+   același motiv ca înainte.
+5. Agentul Conținut: cerința inițială spunea „fără citat → regula implicită (permis)”. După
+   recenzia de securitate, un citat neverificat dă avertizare și verificare, nu permis. Un verdict
+   WARN dintr-un răspuns invalid sau refuzat pe un nume suspect se salvează ca orice verdict AI
+   (30 de zile) și intră în coadă.
+6. `contracts.py` are 439 de linii (433 înainte, deci peste limita de 400 dinainte de această lucrare).

@@ -31,6 +31,7 @@ private const val TAG = "VatraConsents"
 /**
  * Consimțămintele (`GET` / `PUT /me/consents`): pentru fiecare tip de semnal și destinatar,
  * comutatorul „Trimite automat la risc mare” (auto_send) și „Oprește” (revoked=true, cu confirmare).
+ * Dedesubt, „Verific mesajele doar pe telefon” ([OnDeviceCheckCard]), o setare doar a telefonului.
  */
 @Composable
 fun ConsentsScreen(nav: NavController) {
@@ -87,6 +88,7 @@ fun ConsentsScreen(nav: NavController) {
                 )
             }
         }
+        OnDeviceCheckCard()
         SmallLink("Oamenii mei de sprijin", onClick = { nav.navigate(Routes.helpers) })
         SmallLink("Jurnal: ce a plecat despre mine", onClick = { nav.navigate(Routes.journal) })
     }

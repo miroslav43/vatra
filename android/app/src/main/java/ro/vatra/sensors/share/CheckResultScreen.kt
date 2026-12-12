@@ -28,6 +28,7 @@ import ro.vatra.ui.theme.VatraDimens
  * - „Cere părerea lui …”: HELP_REQUEST / ASKED_FOR_OPINION prin coada locală;
  * - „Sar peste”: închide și nu trimite nimic.
  * La risc „none”: „Nu am observat nimic suspect” și un singur buton, „Bine”.
+ * Sus, după drum: „Verificare fără internet” (rezerva) sau, discret, „Verificat pe telefon” (setarea).
  */
 @Composable
 fun CheckResultScreen(
@@ -45,7 +46,11 @@ fun CheckResultScreen(
             .padding(VatraDimens.ScreenPadding),
         verticalArrangement = Arrangement.spacedBy(VatraDimens.Gap),
     ) {
-        if (outcome.offline) OfflineBadge()
+        when (outcome.origin) {
+            CheckOrigin.PHONE_FALLBACK -> OfflineBadge()
+            CheckOrigin.PHONE_ONLY -> PhoneOnlyNote()
+            CheckOrigin.SERVER -> Unit
+        }
         if (outcome.risk == Risk.NONE) {
             NoRiskContent(outcome, onDone = onSkip)
         } else {
@@ -124,6 +129,17 @@ private fun OfflineBadge() {
             .fillMaxWidth()
             .background(VatraColors.PaperMuted, RoundedCornerShape(12.dp))
             .padding(12.dp),
+    )
+}
+
+/** Discret: textul nu a plecat de pe telefon (setarea „Verific mesajele doar pe telefon”). */
+@Composable
+private fun PhoneOnlyNote() {
+    Text(
+        text = "Verificat pe telefon",
+        style = MaterialTheme.typography.bodyMedium,
+        color = VatraColors.Ink,
+        modifier = Modifier.fillMaxWidth(),
     )
 }
 

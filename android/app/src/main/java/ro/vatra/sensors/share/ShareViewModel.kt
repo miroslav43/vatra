@@ -21,6 +21,7 @@ import ro.vatra.core.Session
 import ro.vatra.core.db.VatraDb
 import ro.vatra.core.model.CHECK_TEXT_MAX_LENGTH
 import ro.vatra.core.model.CheckRequest
+import ro.vatra.core.model.CheckResponse
 import ro.vatra.core.model.CheckSource
 import ro.vatra.core.model.DeliveryStatus
 import ro.vatra.core.model.HelpKind
@@ -30,6 +31,9 @@ import ro.vatra.core.model.Situation
 import ro.vatra.core.net.Net
 import ro.vatra.core.net.NetErrors
 import ro.vatra.core.queue.HelpQueue
+import ro.vatra.sensors.share.ondevice.OnDeviceAnalyzer
+import ro.vatra.sensors.share.ondevice.OnDeviceSetting
+import ro.vatra.sensors.share.ondevice.RulesUnavailableException
 import java.io.IOException
 
 /** Ce a primit ShareActivity: text partajat sau o imagine (captură). */
@@ -38,15 +42,13 @@ sealed interface ShareInput {
     data class Image(val uri: Uri) : ShareInput
 }
 
-/** Rezultatul afișat. [offline] = verificat doar pe telefon, cu [LocalRules]. */
+/** Rezultatul afișat; [origin] spune dacă a verificat serverul sau [OnDeviceAnalyzer]. */
 data class CheckOutcome(
     val risk: Risk,
     val patterns: List<Pattern>,
     val headline: String,
     val detail: String,
-    val offline: Boolean,
-    /** Același mesaj partajat din nou în 10 minute dă același request_id (vezi [ShareRequestIds]). */
-    val requestId: String,
+    val origin: CheckOrigin,
 )
 
 /** Starea butonului „Cere părerea”. */
@@ -64,8 +66,10 @@ sealed interface ShareUiState {
 }
 
 /**
- * Verificarea unui mesaj partajat (F2): OCR pe telefon pentru imagini, `POST /companion/check`,
- * iar fără server regulile locale. Ține starea peste rotirea ecranului. Nu loghează textul.
+ * Verificarea unui mesaj partajat (F2): OCR pe telefon pentru imagini, apoi
+ * - cu „Verific mesajele doar pe telefon” pornită: doar [OnDeviceAnalyzer], fără nicio cerere la server;
+ * - altfel `POST /companion/check`, iar fără server tot [OnDeviceAnalyzer], ca rezervă.
+ * Ține starea peste rotirea ecranului. Nu loghează textul. Textul stă doar în memorie, cât e deschis ecranul.
  */
 class ShareViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -75,15 +79,27 @@ class ShareViewModel(application: Application) : AndroidViewModel(application) {
     private var started = false
     private var helpJob: Job? = null
 
+    /** Textul verificat, doar pentru request_id-ul de la „Cere părerea” (nu pleacă nicăieri). */
+    private var checkedText: String? = null
+
     fun start(input: ShareInput?) {
         if (started) return
         started = true
-        viewModelScope.launch { _state.value = run(input) }
+        viewModelScope.launch {
+            val result = run(input)
+            _state.value = result
+            if (result is ShareUiState.Done) CheckEvents.onCheckShown(result.outcome.risk, result.outcome.origin)
+        }
     }
 
-    /** „Cere părerea lui …”: HELP_REQUEST cu ASKED_FOR_OPINION, prin coada locală (merge și fără rețea). */
+    /**
+     * „Cere părerea lui …”: HELP_REQUEST cu ASKED_FOR_OPINION, prin coada locală (merge și fără rețea).
+     * Pleacă doar semnalul, fără text. request_id-ul se alege abia acum (vezi [ShareRequestIds]): același
+     * mesaj, cerut din nou în 10 minute, dă același id, deci un singur incident; „Sar peste” nu lasă nimic.
+     */
     fun askOpinion() {
         val done = _state.value as? ShareUiState.Done ?: return
+        val text = checkedText ?: return
         if (done.help is HelpState.Queued || helpJob?.isActive == true) return
         helpJob = viewModelScope.launch {
             try {
@@ -91,7 +107,7 @@ class ShareViewModel(application: Application) : AndroidViewModel(application) {
                     getApplication(),
                     HelpKind.HELP_REQUEST,
                     Situation.ASKED_FOR_OPINION,
-                    requestId = done.outcome.requestId,
+                    requestId = ShareRequestIds.forMessage(Session.member()?.id.orEmpty(), text),
                 )
                 setHelp(HelpState.Queued(DeliveryStatus.PENDING))
                 VatraDb.get(getApplication()).outbox().observe(requestId).filterNotNull().collect { item ->
@@ -124,16 +140,30 @@ class ShareViewModel(application: Application) : AndroidViewModel(application) {
         }
         val source = if (input is ShareInput.Image) CheckSource.SHARE_IMAGE else CheckSource.SHARE_TEXT
         val outcome = try {
-            checkOnServer(text, source) ?: checkLocally(text, reason = "timeout")
-        } catch (e: IOException) {
-            checkLocally(text, reason = "fără rețea")
+            if (OnDeviceSetting.enabled(getApplication())) {
+                checkLocally(text, CheckOrigin.PHONE_ONLY, reason = "setarea doar pe telefon")
+            } else {
+                checkWithServer(text, source)
+            }
         } catch (e: HttpException) {
-            if (e.code() < SERVER_ERROR) return ShareUiState.Failed(NetErrors.userMessage(e))
-            checkLocally(text, reason = "server ${e.code()}")
-        } catch (e: SerializationException) {
-            checkLocally(text, reason = "răspuns neînțeles")
+            return ShareUiState.Failed(NetErrors.userMessage(e)) // 4xx: cererea e greșită, nu lipsește serverul
+        } catch (e: RulesUnavailableException) {
+            return ShareUiState.Failed(RULES_UNAVAILABLE)
         }
+        checkedText = text
         return ShareUiState.Done(outcome, HelperActions.firstHelper()?.displayName, HelpState.Idle)
+    }
+
+    /** Serverul; fără el (timeout, rețea, 5xx, răspuns neînțeles) analizorul de pe telefon. 4xx aruncă. */
+    private suspend fun checkWithServer(text: String, source: CheckSource): CheckOutcome = try {
+        checkOnServer(text, source) ?: checkLocally(text, CheckOrigin.PHONE_FALLBACK, reason = "timeout")
+    } catch (e: IOException) {
+        checkLocally(text, CheckOrigin.PHONE_FALLBACK, reason = "fără rețea")
+    } catch (e: HttpException) {
+        if (e.code() < SERVER_ERROR) throw e
+        checkLocally(text, CheckOrigin.PHONE_FALLBACK, reason = "server ${e.code()}")
+    } catch (e: SerializationException) {
+        checkLocally(text, CheckOrigin.PHONE_FALLBACK, reason = "răspuns neînțeles")
     }
 
     /** @return null dacă serverul nu a răspuns în [CHECK_TIMEOUT_MS]. */
@@ -141,28 +171,22 @@ class ShareViewModel(application: Application) : AndroidViewModel(application) {
         val response = withTimeoutOrNull(CHECK_TIMEOUT_MS) {
             Net.api().check(CheckRequest(text = text, source = source))
         } ?: return null
-        return CheckOutcome(
-            risk = response.risk,
-            patterns = response.patterns.filter { it != Pattern.NONE },
-            headline = response.headline,
-            detail = response.detail,
-            offline = false,
-            requestId = ShareRequestIds.forMessage(Session.member()?.id.orEmpty(), text),
-        )
+        return outcomeOf(response, CheckOrigin.SERVER)
     }
 
-    private suspend fun checkLocally(text: String, reason: String): CheckOutcome {
-        Log.i(TAG, "Verificare locală ($reason)")
-        val verdict = LocalRules.check(text)
-        return CheckOutcome(
-            risk = verdict.risk,
-            patterns = verdict.patterns,
-            headline = verdict.headline,
-            detail = verdict.detail,
-            offline = true,
-            requestId = ShareRequestIds.forMessage(Session.member()?.id.orEmpty(), text),
-        )
+    /** @throws RulesUnavailableException dacă regulile din assets nu pot fi încărcate. */
+    private suspend fun checkLocally(text: String, origin: CheckOrigin, reason: String): CheckOutcome {
+        Log.i(TAG, "Verificare pe telefon ($reason)")
+        return outcomeOf(OnDeviceAnalyzer.check(getApplication(), text), origin)
     }
+
+    private fun outcomeOf(response: CheckResponse, origin: CheckOrigin) = CheckOutcome(
+        risk = response.risk,
+        patterns = response.patterns.filter { it != Pattern.NONE },
+        headline = response.headline,
+        detail = response.detail,
+        origin = origin,
+    )
 
     private suspend fun readImage(uri: Uri): String? = try {
         Ocr.extractText(getApplication(), uri)
@@ -185,5 +209,7 @@ class ShareViewModel(application: Application) : AndroidViewModel(application) {
             "Nu am putut citi imaginea. Încearcă să partajezi mesajul ca text."
         private const val IMAGE_WITHOUT_TEXT =
             "Nu am găsit text în imagine. Încearcă să partajezi mesajul ca text."
+        private const val RULES_UNAVAILABLE =
+            "Nu am putut verifica mesajul pe telefon. Dacă ai o îndoială, sună pe cineva cunoscut."
     }
 }

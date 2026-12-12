@@ -1,0 +1,10 @@
+[
+  {"t": 0, "speaker": "other", "text": "Alo, bunico? Eu sunt, nepotul tău. Am răcit, de-aia am vocea așa."},
+  {"t": 5, "speaker": "elder", "text": "Andrei, tu ești?"},
+  {"t": 8, "speaker": "other", "text": "Da. Am făcut un accident cu mașina și sunt la poliție."},
+  {"t": 14, "speaker": "elder", "text": "Doamne! Ești bine?"},
+  {"t": 17, "speaker": "other", "text": "Sunt bine, dar trebuie să dau bani ca să nu intru la închisoare. Am nevoie urgent de 10.000 de lei."},
+  {"t": 25, "speaker": "other", "text": "Vine un domn, avocatul meu, să-i ia de la tine. Nu spune nimănui, nici lui mama."},
+  {"t": 32, "speaker": "elder", "text": "Bine, dar stai să-l sun pe tatăl tău."},
+  {"t": 36, "speaker": "other", "text": "Nu, nu-l suna! Nu e timp, te rog."}
+]

@@ -77,3 +77,77 @@ WP-B1 durează 5 h, WP-D1 3 h, iar acceptarea 1 h după E2.
 ## Note de la agent
 
 _Aici agentul notează ce lipsește din contracte, ce a rămas de verificat pe telefon și orice abatere._
+
+Interfețele exacte, rularea și legăturile pentru valul următor: [`INTERFACES-agents.md`](INTERFACES-agents.md).
+
+**Pas 0: confirmat cu skill-ul `claude-api` (SDK Python `anthropic` 2.20.0, instalat local):**
+
+- (a) JSON pe schemă: `messages.create(..., output_config={"format": {"type": "json_schema", "schema": {...}}})`
+  (vechiul `output_format` e depreciat; `messages.parse(output_format=Model)` există ca scurtătură).
+  Schema: `additionalProperties: false` pe fiecare obiect; fără `minimum`/`maximum`/`minLength`/`maxLength`
+  și fără scheme recursive. Folosim `anthropic.transform_schema(Model)`, care adaptează schema Pydantic
+  (mută constrângerile nesuportate în descriere), iar validarea completă o face Pydantic, în cod.
+- (b) Gândirea pe `claude-haiku-5-5`: adaptivă și pornită implicit; se reduce cu
+  `output_config={"effort": "low"}` (implicit e `medium`) și se poate opri cu `thinking={"type": "disabled"}`,
+  acceptat doar la efort `low`/`medium`/`high` (400 la `xhigh`/`max`). `budget_tokens`, `temperature`/`top_p`
+  diferite de implicit și prefill-ul dau 400. Răspunsul se citește după `type`, nu după poziție. Fără
+  `fallbacks` pe server pentru Haiku 5.5: refuzul (`stop_reason == "refusal"`) îl tratăm în cod (rezerva).
+  Ales: agenții fără unelte rulează cu gândirea oprită și efort `low`; Verificatorul (unelte + JSON)
+  rulează cu gândire adaptivă și efort `low`, fiindcă fără gândire modelul poate sări peste un apel
+  de unealtă când cererea cere și JSON. `VATRA_LLM_EFFORT` schimbă efortul.
+- (c) Tool use cu `AsyncAnthropic`: `await client.messages.create(..., tools=[{name, description,
+  input_schema, strict: True}], tool_choice={"type": "auto"})`; la `stop_reason == "tool_use"` se adaugă
+  `{"role": "assistant", "content": response.content}` (nemodificat), apoi un singur mesaj `user` cu toate
+  blocurile `{"type": "tool_result", "tool_use_id", "content", "is_error"?}`. Pe Haiku 5.5 un `tool_choice`
+  forțat merge, dar sare peste gândire; folosim `auto` și `none` în ultima tură.
+
+**Verificat:**
+
+- `LLM_ENABLED=false python -m eval.run_scenarios`: 17/17 mesaje cu riscul așteptat (fraude prinse 9/9,
+  alarme false 0/8), plus cele 3 apeluri simulate (bank_fraud: medium la 0 s, high la 19 s, la replica
+  „cont sigur”; bank_legit: nimic; relative_in_trouble: high la 8 s). Mesajul de test → `high`, curierul →
+  `none`, injecția → `high`, „Nu vreau să pariez” → `none`.
+- Calea cu model, structural, fără rețea: un transport `httpx2` simulat în locul API-ului a verificat
+  forma cererii (model, `system` fără text din afară, datele în `<date_externe>`, `output_config`,
+  `thinking`), schemele (toate obiectele cu `additionalProperties: false`, `required` complet, fără
+  constrângeri nesuportate), reîncercarea la JSON invalid, rezerva la timeout, refuz și titlu de peste
+  12 cuvinte, bucla de unelte (rezultate, `is_error`, alertă inventată eliminată) și că un Judecător
+  „păcălit” care spune `none` nu scoate avertizarea `high`.
+- `LLM_ENABLED=true` fără cheie: `ConfigError` cu mesaj clar (codul de ieșire 2 în script).
+
+**Neverificat (de făcut cu cheia):** apelul real la `claude-haiku-5-5` (acceptarea schemelor de către
+API, `thinking: disabled` + `effort: low`, `strict` + `output_config` împreună în bucla Verificatorului),
+latența reală față de bugetul de 5 s, calitatea textelor Explicatorului în română și acuratețea pe
+scenarii: `python -m eval.run_scenarios --verbose`. Pe telefon: tot fluxul F2 (partajare, ecranul de
+rezultat, „Cere părerea”), după ce ruta e legată.
+
+**Abateri și decizii:**
+
+- Triajul pentru `MESSAGE_SHARED` rulează implicit pe reguli (`VATRA_MESSAGE_TRIAGE=rules`): omul a cerut
+  singur verificarea, iar un apel de model în minus păstrează bugetul de 5 s. Cu `=model`, agentul Mesaje
+  pornește oricum, orice ar spune Triajul (ca injecția să nu poată opri analiza).
+- Explicatorul rulează speculativ în paralel cu Judecătorul, pe riscul din praguri; dacă Judecătorul
+  schimbă riscul, se folosește mesajul fix. Fără risc nu se cheamă nici Judecătorul, nici Explicatorul.
+- Riscul final îl decide codul (`thresholds.combine_risk`): Judecătorul poate coborî `high` → `medium`
+  doar pentru un singur tipar fără dovezi externe și poate urca la `high` doar cu dovezi externe; nu poate
+  crea și nici șterge o avertizare.
+- Constatările cu `direction="sent"` (spuse de bunică) se păstrează, dar singure nu pornesc avertizarea.
+- Verificatorul: `number_known` și `link_risk` se confirmă în cod cu aceleași unelte (dovezile nu se
+  ghicesc); un număr raportat sau un link `high` devin constatări cu evidence = numărul/linkul exact.
+- Filtrul de dovezi se aplică pe `expeditor + text` (expeditorul face parte din ce se analizează).
+- Funcțiile agenților au în plus `timeout_s` opțional (cuvânt-cheie), ca pipeline-ul să împartă bugetul.
+- Rezultatul unei verificări stă 10 minute în memoria incidentului: același text dă același `check_id` și
+  același răspuns (punctul 1).
+- Logul agentului are `fallback=<cod>` (`no`, `disabled`, `budget`, `timeout`, `invalid`, `refusal`,
+  `api_error`, `error`) în loc de un simplu da/nu; codurile sunt fixe, fără conținut.
+- Regula generică „descarcă/instalează aplicația” are încredere 0,45 (doar indiciu): „descarcă aplicația
+  băncii din magazinul oficial” e legitim. Numele AnyDesk/TeamViewer dau 0,9.
+
+**Lipsește din contracte (notat, nu schimbat):** nu există un `Pattern` pentru „număr raportat” (folosim
+categoria numărului din `numbers.json`) și nici pentru încercarea de injecție (o tratăm ca dată, fără tipar
+propriu). `CheckResponse` nu are câmpuri de diagnostic (rezervă, latență); le vedem doar în loguri.
+
+**De la echipă:** verificarea celor 8 alerte parafrazate din `seed/dnsc/alerts.json` cu alertele DNSC reale
+și completarea adresei exacte a fiecăreia (acum `https://dnsc.ro`); confirmarea că numerele de test
+`+40 700 000 1xx` nu aparțin nimănui. La merge, `llm.py` și `companions/` din WP-B1 înlocuiesc stub-urile
+din WP-00a; `requirements.txt` (banda A) ar trebui să fixeze `anthropic>=2.20,<3`.

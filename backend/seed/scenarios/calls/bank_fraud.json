@@ -1,0 +1,11 @@
+[
+  {"t": 0, "speaker": "other", "text": "Bună ziua, doamna Maria? Vă sun de la departamentul de securitate al băncii dumneavoastră."},
+  {"t": 6, "speaker": "elder", "text": "Da, eu sunt. Ce s-a întâmplat?"},
+  {"t": 9, "speaker": "other", "text": "Am observat o tranzacție suspectă pe contul dumneavoastră. Cineva încearcă să vă fure banii."},
+  {"t": 16, "speaker": "elder", "text": "Vai de mine. Și ce trebuie să fac?"},
+  {"t": 19, "speaker": "other", "text": "Trebuie să mutați banii într-un cont sigur, pe care vi-l deschidem noi chiar acum."},
+  {"t": 26, "speaker": "elder", "text": "Un cont sigur? Nu știu ce să zic."},
+  {"t": 30, "speaker": "other", "text": "Vă trimitem acum un cod prin SMS. Spuneți-mi codul, ca să confirmăm transferul."},
+  {"t": 37, "speaker": "elder", "text": "Stați puțin, să-mi pun ochelarii."},
+  {"t": 41, "speaker": "other", "text": "Repede, vă rog, altfel pierdeți toți banii din cont."}
+]

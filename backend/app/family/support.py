@@ -20,9 +20,11 @@ from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.contracts import MAX_HELPERS, FamilyDetail, MemberOut, MyFamilyResponse, PersonRef, Role, SignalType
-from app.db import Family, Member, SupportLink
+from app.contracts import MAX_HELPERS, FamilyDetail, MemberOut, PersonRef, Role, SignalType
+from app.contracts_availability import HelperRef, MyFamilyWithTimes
+from app.db import Family, Member, SupportLink, utcnow
 from app.family import errors
+from app.family.availability_store import helper_times
 from app.family.consents import revoke_grants_to
 from app.family.deliveries import cancel_unseen
 from app.family.helpers import active_helpers
@@ -36,18 +38,22 @@ _NOT_IN_FAMILY = "Nu am găsit acest om în familia ta."
 _NO_FAMILY = "Familia ta nu mai există."
 
 
-def my_family(db: Session, member: Member) -> MyFamilyResponse:
-    """Familia membrului, toți membrii ei și legăturile lui active (ca la `accept`)."""
+def my_family(db: Session, member: Member) -> MyFamilyWithTimes:
+    """Familia membrului, toți membrii ei și legăturile lui active (ca la `accept`).
+
+    Fiecare om de sprijin vine cu ora la el (`local_time`) și dacă e acum în orele lui de liniște
+    (`quiet_now`): doar atât, fără fusul exact sau orele alese.
+    """
     family = db.get(Family, member.family_id)
     if family is None:
         raise errors.not_found(_NO_FAMILY)
     members = db.scalars(
         select(Member).where(Member.family_id == family.id).order_by(Member.created_at, Member.id)
     )
-    return MyFamilyResponse(
+    return MyFamilyWithTimes(
         family=FamilyDetail(id=family.id, name=family.name, time_zone=family.time_zone),
         members=[_member_out(row) for row in members],
-        helpers=_helper_refs(db, member.id),
+        helpers=_helpers_with_times(db, member.id),
         supported=_supported_refs(db, member.id),
     )
 
@@ -128,6 +134,20 @@ def _require_same_family(db: Session, member: Member, ordered: tuple[str, ...]) 
 
 def _helper_refs(db: Session, member_id: str) -> list[PersonRef]:
     return [PersonRef(id=helper.id, display_name=helper.display_name) for helper in active_helpers(db, member_id)]
+
+
+def _helpers_with_times(db: Session, member_id: str) -> list[HelperRef]:
+    helpers = active_helpers(db, member_id)
+    times = helper_times(db, (helper.id for helper in helpers), utcnow())
+    return [
+        HelperRef(
+            id=helper.id,
+            display_name=helper.display_name,
+            local_time=times[helper.id].local_time if helper.id in times else None,
+            quiet_now=times[helper.id].quiet_now if helper.id in times else None,
+        )
+        for helper in helpers
+    ]
 
 
 def _supported_refs(db: Session, member_id: str) -> list[PersonRef]:

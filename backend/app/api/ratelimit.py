@@ -2,8 +2,11 @@
 
 Folosite pe rutele fără token: `POST /invites/{code}/accept` (încercările greșite, ca un cod
 să nu poată fi ghicit) și `POST /families` (crearea de familii în masă). Cheia e adresa IP a
-clientului; în spatele nginx (portul API-ului e legat doar la 127.0.0.1 pe VM, deci vine de pe
-o adresă privată) se ia din `X-Real-IP`. IP-ul nu se loghează.
+clientului, din `X-Real-IP`: nginx îl SUPRASCRIE cu `$remote_addr`, iar portul API-ului e legat
+doar la 127.0.0.1 pe VM, deci numai nginx ajunge la API. Adresa conexiunii (`request.client`) nu
+contează când există antetul: uvicorn rulează cu `--proxy-headers`, deci ea vine din
+`X-Forwarded-For`. Adresele IPv6 se grupează pe /64 (un client își poate schimba ușor adresa în
+rețeaua lui). Pe lângă limita pe adresă există și una globală. IP-ul nu se loghează.
 """
 
 from __future__ import annotations
@@ -58,28 +61,43 @@ class SlidingWindowLimiter:
             self._hits.clear()
 
 
-def client_key(request: Request) -> str:
-    """IP-ul clientului; `X-Real-IP` contează doar dacă cererea vine de pe o adresă privată
-    (nginx de pe același VM sau rețeaua Docker), altfel oricine l-ar putea falsifica."""
-    peer = request.client.host if request.client else ""
+def _normalized(raw: str) -> str | None:
     try:
-        trusted = ipaddress.ip_address(peer).is_private
+        address = ipaddress.ip_address(raw.strip())
     except ValueError:
-        trusted = False
-    forwarded = request.headers.get("x-real-ip", "").strip()
-    if trusted and forwarded:
-        try:
-            return str(ipaddress.ip_address(forwarded))
-        except ValueError:
-            return peer
-    return peer
+        return None
+    if isinstance(address, ipaddress.IPv6Address):
+        if address.ipv4_mapped is not None:
+            return str(address.ipv4_mapped)
+        return str(ipaddress.ip_network((address, 64), strict=False))
+    return str(address)
 
 
-def refuse_if_blocked(limiter: SlidingWindowLimiter, key: str) -> None:
-    if limiter.blocked(key):
+def client_key(request: Request) -> str:
+    """Cheia clientului: `X-Real-IP` pus de nginx; altfel (rulare locală, fără nginx) adresa
+    conexiunii. Adresele IPv6 devin rețeaua lor /64."""
+    forwarded = _normalized(request.headers.get("x-real-ip", ""))
+    if forwarded is not None:
+        return forwarded
+    peer = request.client.host if request.client else ""
+    return _normalized(peer) or "unknown"
+
+
+GLOBAL_KEY = "*"
+
+
+def refuse_if_blocked(limiter: SlidingWindowLimiter, key: str, overall: SlidingWindowLimiter) -> None:
+    if limiter.blocked(key) or overall.blocked(GLOBAL_KEY):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, TOO_MANY)
 
 
-# 10 coduri greșite în 15 minute de pe aceeași adresă; 5 familii noi pe oră.
+def record(limiter: SlidingWindowLimiter, key: str, overall: SlidingWindowLimiter) -> None:
+    limiter.hit(key)
+    overall.hit(GLOBAL_KEY)
+
+
+# 10 coduri greșite în 15 minute de pe aceeași adresă (300 în total); 5 familii noi pe oră (50 în total).
 invite_failures = SlidingWindowLimiter(limit=10, window_s=15 * 60)
+invite_failures_all = SlidingWindowLimiter(limit=300, window_s=15 * 60)
 family_creations = SlidingWindowLimiter(limit=5, window_s=60 * 60)
+family_creations_all = SlidingWindowLimiter(limit=50, window_s=60 * 60)

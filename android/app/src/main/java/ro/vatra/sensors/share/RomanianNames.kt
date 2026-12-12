@@ -13,10 +13,24 @@ object RomanianNames {
 
     private val MASCULINE_ENDING_IN_A = setOf(
         "luca", "mihnea", "toma", "horia", "mircea", "sava", "costea", "nicola", "matia", "ilia",
+        "tata",
+    )
+
+    /**
+     * Numele care încep cu un cuvânt de rudenie („Bunica Maria”, „Bunicul Ion”, „Tata”) se declină
+     * prin acel cuvânt: „bunicii Maria”, „bunicului Ion”, „tatălui”; restul numelui rămâne neschimbat.
+     */
+    private val KINSHIP_GENITIVE = mapOf(
+        "bunica" to "bunicii", "buni" to "lui buni", "mama" to "mamei", "mamaia" to "mamaiei",
+        "mătușa" to "mătușii", "matusa" to "matusii", "sora" to "surorii", "fiica" to "fiicei",
+        "nepoata" to "nepoatei", "tanti" to "lui tanti", "bunicul" to "bunicului", "tata" to "tatălui",
+        "tataie" to "lui tataie", "fratele" to "fratelui", "unchiul" to "unchiului", "nepotul" to "nepotului",
+        "fiul" to "fiului",
     )
 
     fun isFeminine(name: String): Boolean {
         val first = firstWord(name).lowercase(Locale.ROOT)
+        if (first in FEMININE_KINSHIP) return true
         return first.endsWith("a") && first !in MASCULINE_ENDING_IN_A
     }
 
@@ -24,9 +38,10 @@ object RomanianNames {
     fun genitive(name: String?): String {
         val clean = name?.trim().orEmpty()
         if (clean.isEmpty()) return "cuiva din familie"
-        if (!isFeminine(clean)) return "lui $clean"
         val first = firstWord(clean)
         val rest = clean.removePrefix(first)
+        KINSHIP_GENITIVE[first.lowercase(Locale.ROOT)]?.let { return it + rest }
+        if (!isFeminine(clean)) return "lui $clean"
         val stem = first.dropLast(1)
         val ending = if (stem.endsWith("c") || stem.endsWith("g")) "ăi" else "ei"
         return stem + ending + rest
@@ -41,6 +56,10 @@ object RomanianNames {
             else -> "L-am anunțat pe $clean."
         }
     }
+
+    private val FEMININE_KINSHIP = setOf(
+        "bunica", "buni", "mama", "mamaia", "mătușa", "matusa", "sora", "fiica", "nepoata", "tanti",
+    )
 
     private fun firstWord(name: String): String = name.trim().substringBefore(' ')
 }

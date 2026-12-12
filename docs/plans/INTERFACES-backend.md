@@ -302,5 +302,5 @@ def list_changes(db, since: int) -> ShieldListsResponse
 
 - `POST /v1/invites/{code}/accept`: 10 coduri greșite (404/410) în 15 minute pe adresă → 429 cu mesaj românesc, până iese fereastra.
 - `POST /v1/families`: 5 familii noi pe oră pe adresă → 429.
-- Adresa: `X-Real-IP` doar când cererea vine de pe o adresă privată (nginx pe VM, rețeaua Docker); altfel adresa conexiunii. Limitele stau în memoria procesului (un singur proces uvicorn) și nu apar în loguri.
+- Adresa: `X-Real-IP`, suprascris de nginx (portul API e legat la 127.0.0.1, deci doar nginx ajunge la el); fără antet, adresa conexiunii. IPv6 → rețeaua /64. Limite globale: 300 de coduri greșite / 15 min, 50 de familii / oră. Limitele stau în memoria procesului (un singur proces uvicorn) și nu apar în loguri.
 

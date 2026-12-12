@@ -18,6 +18,10 @@ const STATES = Object.freeze({
 
 const MASCULINE_ENDING_IN_A = new Set([
   'luca', 'mihnea', 'toma', 'horia', 'mircea', 'sava', 'costea', 'nicola', 'matia', 'ilia',
+  'tata',
+]);
+const FEMININE_KINSHIP = new Set([
+  'bunica', 'buni', 'mama', 'mamaia', 'mătușa', 'matusa', 'sora', 'fiica', 'nepoata', 'tanti',
 ]);
 
 const TIME_FORMAT = new Intl.DateTimeFormat('ro-RO', { hour: '2-digit', minute: '2-digit' });
@@ -49,16 +53,28 @@ function firstWord(name) {
 /** Genul ghicit din primul cuvânt: prenumele feminine se termină de obicei în „a”. */
 export function isFeminine(name) {
   const first = firstWord(name ?? '').toLocaleLowerCase('ro-RO');
+  if (FEMININE_KINSHIP.has(first)) return true;
   return first.endsWith('a') && !MASCULINE_ENDING_IN_A.has(first);
 }
 
-/** „lui Andrei”, „Ioanei”, „Monicăi”; pentru nume gol: „cuiva din familie”. */
+// „Bunica Maria” → „bunicii Maria”, „Bunicul Ion” → „bunicului Ion” (ca pe Android, RomanianNames).
+const KINSHIP_GENITIVE = new Map([
+  ['bunica', 'bunicii'], ['buni', 'lui buni'], ['mama', 'mamei'], ['mamaia', 'mamaiei'],
+  ['mătușa', 'mătușii'], ['matusa', 'matusii'], ['sora', 'surorii'], ['fiica', 'fiicei'],
+  ['nepoata', 'nepoatei'], ['tanti', 'lui tanti'], ['bunicul', 'bunicului'], ['tata', 'tatălui'],
+  ['tataie', 'lui tataie'], ['fratele', 'fratelui'], ['unchiul', 'unchiului'],
+  ['nepotul', 'nepotului'], ['fiul', 'fiului'],
+]);
+
+/** „lui Andrei”, „Ioanei”, „Monicăi”, „bunicii Maria”; pentru nume gol: „cuiva din familie”. */
 export function genitive(name) {
   const clean = (name ?? '').trim();
   if (!clean) return 'cuiva din familie';
-  if (!isFeminine(clean)) return `lui ${clean}`;
   const first = firstWord(clean);
   const rest = clean.slice(first.length);
+  const kinship = KINSHIP_GENITIVE.get(first.toLocaleLowerCase('ro-RO'));
+  if (kinship) return kinship + rest;
+  if (!isFeminine(clean)) return `lui ${clean}`;
   const stem = first.slice(0, -1);
   const ending = stem.endsWith('c') || stem.endsWith('g') ? 'ăi' : 'ei';
   return stem + ending + rest;

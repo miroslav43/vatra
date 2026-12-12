@@ -65,7 +65,8 @@ def merge_reports(old: VerifierReport, new: VerifierReport) -> VerifierReport:
 
 # „Vă sun de la bancă” spus singur: un apel obișnuit de la bancă începe la fel. Avertizarea vine abia
 # cu o cerere (cod, bani, cont sigur, acces la telefon), cu aplicația bancară deschisă sau cu dovezi
-# externe (număr raportat, link periculos).
+# externe (număr raportat, link periculos). Se aplică pe toate constatările primite, și pe cele sub prag,
+# și chiar la risc mare: acolo cererea de ajutor pleacă automat, deci o alarmă falsă ar fi cea mai gravă.
 IDENTITY_ONLY: frozenset[Pattern] = frozenset({Pattern.BANK_IMPERSONATION})
 
 

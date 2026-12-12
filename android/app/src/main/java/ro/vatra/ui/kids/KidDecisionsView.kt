@@ -74,7 +74,7 @@ fun KidDecisionsView(kid: KidOut, reload: suspend () -> Unit, onBack: () -> Unit
     val actions = rememberKidActions(load)
 
     KidDecisionsContent(decisions, fresh, kid.agentEnabled, error, actions, onBack) { action ->
-        actions.run(KidAgentTexts.undone(action.kind), {
+        actions.run(KidAgentTexts.undone(action), {
             kidCall("întoarcerea deciziei") { undoAgentAction(kid.id, action.id) }
         })
     }
@@ -137,7 +137,7 @@ private fun DecisionCard(action: AgentActionOut, isNew: Boolean, busy: Boolean, 
         Text(action.reason, style = MaterialTheme.typography.bodyLarge)
         KidAgentTexts.actionState(action.state)?.let { SecondaryText(it) }
         if (action.canUndo) {
-            val undo = KidAgentTexts.undo(action.kind)
+            val undo = KidAgentTexts.undo(action)
             SecondaryButton(
                 undo,
                 enabled = !busy,

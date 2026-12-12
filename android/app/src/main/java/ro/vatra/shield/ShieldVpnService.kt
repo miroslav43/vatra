@@ -24,6 +24,7 @@ import ro.vatra.BuildConfig
 import ro.vatra.app.MainActivity
 import ro.vatra.core.db.VatraDb
 import ro.vatra.core.model.Category
+import ro.vatra.guard.AppGate
 
 /**
  * Scutul: un VPN local care interceptează DOAR DNS-ul (F3, WP-C3).
@@ -49,8 +50,8 @@ class ShieldVpnService : VpnService() {
     @Volatile
     private var session: TunnelSession? = null
 
-    /** Tot ce ține de un tunel pornit; se oprește dintr-o bucată. */
-    private class TunnelSession(val tunnel: DnsTunnel, val scope: CoroutineScope)
+    /** Tot ce ține de un tunel pornit; se oprește dintr-o bucată. [appGate]: doar pe telefon (WP-K2). */
+    private class TunnelSession(val tunnel: DnsTunnel, val scope: CoroutineScope, val appGate: AppGate?)
 
     /** Domeniu → momentul ultimei blocări raportate, ca A + AAAA + reîncercările să numere o dată. Doar în memorie. */
     private val recentBlocks = object : LinkedHashMap<String, Long>(RECENT_CAPACITY, LOAD_FACTOR, true) {
@@ -134,8 +135,11 @@ class ShieldVpnService : VpnService() {
             onBlocked = { domain, category -> workScope.launch { reportBlock(domain, category) } },
             onSuspicious = classifier::maybeClassify,
         )
-        session = TunnelSession(tunnel, workScope)
+        // Serviciul acesta rulează mereu, deci tot el oprește și jocurile. AppGate pornește singur doar la un copil.
+        val appGate = if (BuildConfig.TV) null else AppGate(applicationContext)
+        session = TunnelSession(tunnel, workScope, appGate)
         tunnel.start()
+        appGate?.start()
         workScope.launch {
             VatraDb.get(applicationContext).shieldDomains().observeAll().collect { ShieldRules.setDynamic(it) }
         }
@@ -204,6 +208,7 @@ class ShieldVpnService : VpnService() {
         if (current == null) return
         current.tunnel.stop()
         current.scope.cancel()
+        current.appGate?.stop()
         synchronized(recentBlocks) { recentBlocks.clear() }
         ShieldController.setRunning(false)
         stopForeground(Service.STOP_FOREGROUND_REMOVE)

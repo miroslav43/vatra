@@ -18,6 +18,7 @@ from app.kids.access import KidAccess, require_notice, still_open
 from app.kids.agent import act
 from app.kids.agent.facts import asks_for_help
 from app.kids.agent.judge import Verdict
+from app.kids.phone import apps
 from app.kids.push import KidPush, notify_guardians
 
 log = logging.getLogger("vatra.kids.asks")
@@ -48,7 +49,8 @@ def ask(db: Session, access: KidAccess, body: KidRequestCreate, now: datetime) -
     """
     require_notice(access)
     kid_id, kind, target = access.kid.id, body.kind, youtube.normalize_target(body.kind, body.target)
-    if asks_for_help(db, kid_id, kind, target, now):
+    helps, keys = asks_for_help(db, kid_id, kind, target, now)
+    if helps:
         raise errors.invalid(_HELP)
     if (waiting := _waiting(db, kid_id, kind, target)) is not None:
         return Asked(waiting)
@@ -62,9 +64,9 @@ def ask(db: Session, access: KidAccess, body: KidRequestCreate, now: datetime) -
         raise errors.conflict(_CLOSED)
     # Cererile aceluiași copil intră pe rând: numărul celor deschise și „doar una pe țintă” rămân exacte.
     db.execute(select(KidSettings.kid_id).where(KidSettings.kid_id == kid_id).with_for_update())
-    owner = judged.channel_id if judged is not None else None
-    keys = {(kind, target)} | ({(TargetKind.CHANNEL, owner)} if owner else set())
-    if help_targets.known(db, kid_id, keys):
+    if judged is not None and judged.channel_id:
+        keys.add((TargetKind.CHANNEL, judged.channel_id))
+    if help_targets.known(db, kid_id, keys) or (kind is TargetKind.APP and apps.is_private(db, kid_id, target)):
         raise errors.invalid(_HELP)      # aceeași cerere, trimisă de două ori: cealaltă a fost recunoscută
     if (waiting := _waiting(db, kid_id, kind, target)) is not None:
         return Asked(waiting)
@@ -95,7 +97,7 @@ def _waiting(db: Session, kid_id: str, kind: TargetKind, target: str) -> KidRequ
 def request_out(db: Session, asked: Asked, now: datetime) -> KidRequestOut:
     request = asked.request
     key = (TargetKind(request.kind), request.target)
-    item = youtube.items_out(db, [key], now)[key]
+    item = youtube.items_out(db, [key], now, request.kid_id)[key]
     channel = None
     if key[0] is TargetKind.VIDEO and item.channel_id:
         channel_key = (TargetKind.CHANNEL, item.channel_id)

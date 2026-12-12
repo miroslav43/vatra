@@ -32,7 +32,12 @@ MAX_ALLOWS_PER_DAY = 20
 _per_kid = SlidingWindowLimiter(limit=40, window_s=60 * 60)
 _SLOW_DOWN = "Ai cerut multe într-un timp scurt. Mai încearcă peste puțin timp."
 
-_NAMES = {TargetKind.VIDEO: "Video-ul", TargetKind.CHANNEL: "Canalul", TargetKind.SITE: "Site-ul"}
+_NAMES = {
+    TargetKind.VIDEO: "Video-ul",
+    TargetKind.CHANNEL: "Canalul",
+    TargetKind.SITE: "Site-ul",
+    TargetKind.APP: "Aplicația",
+}
 
 
 def answer_text(kind: TargetKind, decision: Decision) -> str:
@@ -46,10 +51,11 @@ def consider(db: Session, access: KidAccess, kind: TargetKind, target: str, now:
     """Partea lentă, înainte ca cererea să fie scrisă. None = agentul nu se bagă aici; HELP = nu ajunge la un tutore.
 
     Limita de aprobări pe zi nu se verifică aici: și a 21-a cerere poate fi un strigăt de ajutor. Din același motiv,
-    peste 40 de întrebări pe oră copilul mai așteaptă (429), în loc să trimitem la tutore ceva necitit.
+    peste 40 de întrebări pe oră copilul mai așteaptă (429), în loc să trimitem la tutore ceva necitit. O aplicație se
+    cere doar după ce a oprit-o cineva, deci cererea ei e mereu pentru un tutore.
     """
     kid_id = access.kid.id
-    if not _is_open(db, kid_id, kind, target):
+    if kind is TargetKind.APP or not _is_open(db, kid_id, kind, target):
         return None
     if _per_kid.blocked(kid_id):
         raise errors.too_many(_SLOW_DOWN)

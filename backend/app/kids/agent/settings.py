@@ -14,8 +14,10 @@ from app.config import settings as app_settings
 from app.config_kids import kids_settings
 from app.contracts_agent import AgentSettingsOut, AgentSettingsUpdate
 from app.db_agent import KidAgentSettings, KidParentProfile
+from app.db_phone import KidApp
 from app.family import errors
 from app.kids.access import KidAccess
+from app.kids.phone import apps
 
 log = logging.getLogger("vatra.kids.agent")
 
@@ -63,6 +65,8 @@ def update(db: Session, access: KidAccess, body: AgentSettingsUpdate, now: datet
         .values(kid_id=kid_id, **values)
         .on_conflict_do_update(index_elements=[KidAgentSettings.kid_id], set_=values)
     )
+    if body.enabled and (before is None or not before.enabled):
+        apps.recheck(db, KidApp.kid_id == kid_id)
     log.info("kids.agent_settings kid_id=%s enabled=%d by=%s", kid_id, body.enabled, access.caller.id)
 
 

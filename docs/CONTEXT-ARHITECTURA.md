@@ -8,7 +8,7 @@ Specificația pentru implementare, cu modelul de date, API-ul, contractele agen�
 
 ## Sprijin, nu control
 
-> **Excepție adăugată după hackathon: „Zona copilului”** (TV, extensia de browser, istoric, profil). Doar la minori, tutorele vede și conținut, iar copilul știe ce se vede. Principiile din tabelul de mai jos rămân neschimbate pentru toți ceilalți. Vezi `docs/ARCHITECTURE.md`, „Zona copilului”.
+> **Excepție adăugată după hackathon: „Zona copilului”** (TV, extensia de browser, aplicațiile și minutele de pe telefon, istoric, profil). Doar la minori, tutorele vede și conținut, iar copilul știe ce se vede. Mesajele copilului rămân ale lui: numai dacă un tutore pornește verificarea, iar un mesaj primit se dovedește periculos, tutorele vede acel mesaj și cine l-a scris. Principiile din tabelul de mai jos rămân neschimbate pentru toți ceilalți. Vezi `docs/ARCHITECTURE.md`, „Zona copilului”.
 
 Vatra apără familia de amenințări din afară (escroci, industria pariurilor, aplicații care captează atenția), nu pe membrii ei unul de altul. Fiecare principiu de mai jos este construit în arhitectură, nu doar promis.
 

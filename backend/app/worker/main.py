@@ -4,7 +4,8 @@ Pornire: `python -m app.worker.main`. La fiecare pas ia rândurile scadente, câ
 tranzacție, cu `FOR UPDATE SKIP LOCKED` (vezi `worker/outbox.py`): PUSH prin FCM, cu
 reîncercări, și ESCALATE către următorul om de sprijin. Heartbeat în log la 60 s.
 Pe fire separate: sincronizarea listei ONJN (`worker/onjn_job.py`, ONJN_SYNC_HOURS), curățenia zilnică
-a zonei copilului (`worker/kids_job.py`) și profilurile ei (`worker/kids_profile_job.py`).
+a zonei copilului (`worker/kids_job.py`), profilurile ei (`worker/kids_profile_job.py`), agentul ei
+(`worker/kids_agent_job.py`) și aplicațiile de pe telefoanele copiilor (`worker/kids_phone_job.py`).
 """
 
 from __future__ import annotations
@@ -53,7 +54,7 @@ def _tick() -> None:
 
 def run() -> None:
     from app.db import init_db  # după verificarea variabilelor de mediu
-    from app.worker import kids_agent_job, kids_job, kids_profile_job, onjn_job
+    from app.worker import kids_agent_job, kids_job, kids_phone_job, kids_profile_job, onjn_job
 
     init_db()
     signal.signal(signal.SIGTERM, _request_stop)
@@ -63,6 +64,7 @@ def run() -> None:
     kids_job.start(_stop)  # zona copilului: istoricul vechi, datele YouTube, codurile expirate
     kids_profile_job.start(_stop)  # zona copilului: profilurile (KIDS_PROFILE_HOURS)
     kids_agent_job.start(_stop)  # zona copilului: agentul, din oră în oră (KIDS_AGENT)
+    kids_phone_job.start(_stop)  # zona copilului: aplicațiile noi de pe telefon, în fiecare minut (KIDS_AGENT)
 
     ticks = 0
     last_heartbeat = time.monotonic()

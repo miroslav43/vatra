@@ -11,21 +11,25 @@ from sqlalchemy.orm import Session
 from app.contracts_agent import KidProfilesOut, ParentProfile, ParentProfileOut
 from app.db import Member
 from app.db_agent import KidParentProfile
+from app.db_phone import KidApp
 from app.kids import profile_store
 from app.kids.access import KidAccess
 from app.kids.agent import compare
 from app.kids.agent.context import latest_profile, parent_row
+from app.kids.phone import apps
 
 log = logging.getLogger("vatra.kids.agent")
 
 
 def save_parent(db: Session, access: KidAccess, body: ParentProfile, now: datetime) -> None:
+    """Un profil nou schimbă ce se potrivește: aplicațiile hotărâte de agent se verifică din nou, după el."""
     values = {"content": body.model_dump(mode="json"), "updated_by": access.caller.id, "updated_at": now}
     db.execute(
         insert(KidParentProfile)
         .values(kid_id=access.kid.id, **values)
         .on_conflict_do_update(index_elements=[KidParentProfile.kid_id], set_=values)
     )
+    apps.recheck(db, KidApp.kid_id == access.kid.id)
     log.info("kids.parent_profile_saved kid_id=%s by=%s", access.kid.id, access.caller.id)
 
 

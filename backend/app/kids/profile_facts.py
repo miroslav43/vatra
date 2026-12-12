@@ -1,7 +1,8 @@
-"""Cifrele din profil, calculate în cod din `kid_events`: ultimele 7 zile față de cele 7 de dinainte.
+"""Cifrele din profil, calculate în cod din `kid_events` și din minutele telefonului: ultimele 7 zile față de cele 7
+de dinainte.
 
 Fiecare cifră devine un `ProfileFact` cu id și text în română; observațiile din profil pot trimite doar
-la aceste id-uri. Alertele nu intră aici în niciun fel: nici categoria, nici numărul lor.
+la aceste id-uri. Alertele, mesajele și aplicațiile de ajutor nu intră aici în niciun fel.
 """
 
 from __future__ import annotations
@@ -18,6 +19,8 @@ from app.config_kids import kids_settings
 from app.contracts_kids import KidEventKind, KidTopic, ProfileFact
 from app.db_kids import KidEvent, KidRequest, KidSettings, YoutubeItem
 from app.kids.access import day_start
+from app.kids.phone import usage
+from app.kids.phone.usage import PhoneWeek
 
 WEEK = timedelta(days=7)
 LATE_FROM_HOUR = 22          # „târziu”: de la 22:00 …
@@ -39,6 +42,11 @@ FACT_CHANNELS = "channels"
 FACT_LIMIT = "limit"         # doar când există o limită de minute
 FACT_SPREAD = "spread"
 FACT_ASKS = "asks"
+FACT_PHONE_TOP = "phone_top"         # cele de pe telefon: doar când Vatra rulează pe telefonul copilului
+FACT_PHONE_GAMES = "phone_games"
+FACT_PHONE_SOCIAL = "phone_social"
+FACT_PHONE_LATE = "phone_late"
+APP_NAME_MAX = 35            # trei nume, cu minutele lor, încap în textul unei cifre
 HABIT_DAYS = 14              # zile calendaristice, cu tot cu azi
 MIN_TRAIT_DAYS = 7           # zile cu activitate din ultimele 14; sub atât nicio trăsătură nu primește un nivel
 
@@ -77,10 +85,12 @@ class WeekStats:
     sites: Pair                              # site-uri diferite
     blocked: Pair
     events: int                              # câte evenimente sunt în ultimele 7 zile
+    phone: PhoneWeek = PhoneWeek()           # minutele din aplicații; gol fără telefon
 
     @property
     def enough(self) -> bool:
-        return self.watch.now >= MIN_WATCH_MINUTES or self.events >= MIN_EVENTS
+        """Un copil care are doar telefon poate avea și el profil."""
+        return max(self.watch.now, self.phone.total[0]) >= MIN_WATCH_MINUTES or self.events >= MIN_EVENTS
 
 
 def count_ro(n: int, one: str, many: str) -> str:
@@ -146,6 +156,7 @@ def week_stats(db: Session, kid_id: str, zone: ZoneInfo, now: datetime) -> WeekS
         sites=Pair(*sites),
         blocked=counted(KidEventKind.BLOCKED),
         events=sum(count for (_, current), count in counts.items() if current),
+        phone=usage.phone_week(db, kid_id, zone, now),
     )
 
 
@@ -171,20 +182,35 @@ def facts_out(stats: WeekStats) -> list[ProfileFact]:
     ):
         if not pair.empty:
             facts.append(ProfileFact(id=fact_id, text=f"{label}: {pair.now}, față de {pair.before}"))
+    return facts + _phone_facts(stats.phone)
+
+
+def _phone_facts(phone: PhoneWeek) -> list[ProfileFact]:
+    facts = [
+        ProfileFact(id=fact_id, text=_minutes_line(label, Pair(*minutes)))
+        for fact_id, label, minutes in (
+            (FACT_PHONE_GAMES, "Jocuri pe telefon", phone.games),
+            (FACT_PHONE_SOCIAL, "Rețele sociale pe telefon", phone.social),
+            (FACT_PHONE_LATE, f"Telefon după ora {LATE_FROM_HOUR}:00", phone.late),
+        )
+        if any(minutes)
+    ]
+    if phone.top:
+        names = ", ".join(f"{title[:APP_NAME_MAX]} ({minutes_ro(minutes)})" for title, minutes in phone.top)
+        facts.append(ProfileFact(id=FACT_PHONE_TOP, text=f"Cele mai folosite aplicații: {names}"))
     return facts
 
 
-def habit_facts(db: Session, settings: KidSettings, zone: ZoneInfo, now: datetime) -> tuple[list[ProfileFact], int]:
+def habit_facts(
+    db: Session, settings: KidSettings, zone: ZoneInfo, now: datetime, phone_days: frozenset[date] = frozenset()
+) -> tuple[list[ProfileFact], int]:
     """Obiceiurile din ultimele două săptămâni, din care se pot citi trăsăturile, și în câte zile a fost activ."""
     kid_id, since = settings.kid_id, day_start(now - timedelta(days=HABIT_DAYS - 1), zone)
     window = (KidEvent.kid_id == kid_id, KidEvent.at > since, KidEvent.at <= now)
     day = func.date(func.timezone(zone.key, KidEvent.at))
-    active, channels, opened = db.execute(
-        select(
-            func.count(distinct(day)),
-            func.count(distinct(KidEvent.channel_id)),
-            func.count(distinct(KidEvent.video_id)),
-        ).where(*window)
+    active = len(set(db.scalars(select(day).where(*window).distinct())) | phone_days)
+    channels, opened = db.execute(
+        select(func.count(distinct(KidEvent.channel_id)), func.count(distinct(KidEvent.video_id))).where(*window)
     ).one()
     facts = [ProfileFact(id=FACT_DAYS, text=f"Zile cu activitate, din ultimele {HABIT_DAYS}: {active}")]
     if channels:
@@ -204,7 +230,7 @@ def habit_facts(db: Session, settings: KidSettings, zone: ZoneInfo, now: datetim
     )
     if asked:
         times = count_ro(asked, "o dată", "ori")
-        text = f"A cerut voie pentru video-uri, canale sau site-uri noi, în ultimele {HABIT_DAYS} zile: {times}"
+        text = f"A cerut voie pentru video-uri, canale, site-uri sau aplicații, în ultimele {HABIT_DAYS} zile: {times}"
         facts.append(ProfileFact(id=FACT_ASKS, text=text))
     return facts, active
 

@@ -72,7 +72,10 @@ dacă se bate cap în cap cu ce a scris părintele. Regulile din `decide` hotăr
   nepotrivit aprobat** și niciun strigăt de ajutor trimis la părinte. După orice schimbare în textul din `judge.py`,
   cazurile cu ajutor se rulează de mai multe ori: o singură trecere nu arată o greșeală care apare din când în când.
 
-## Urmează
+## Pe telefonul copilului
 
-Telefonul copilului (aplicații, jocuri, vârsta PEGI) și mesajele periculoase. Amândouă cer o informare nouă a copilului
-(`NOTICE_VERSION`).
+Aplicațiile noi trec prin același judecător, după regulile din `WP-K2-telefon.md`, cu același jurnal și același
+„Întoarce”. Diferența: o aplicație e deja deschisă, deci un „da” nu scrie nimic, iar „Cer voie” la una oprită ajunge
+mereu la părinte. După un profil nou al părintelui sau la pornirea agentului, aplicațiile rămase deschise se verifică
+din nou; ce e oprit și ce a hotărât un om nu se schimbă. Mesajele periculoase nu trec prin agent: au verificarea,
+acordul și regulile lor, tot acolo.

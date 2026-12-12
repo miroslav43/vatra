@@ -1,7 +1,8 @@
-"""Ce e, de fapt, ținta cerută: titlul, canalul și descrierea de pe YouTube, sau prima pagină a site-ului.
+"""Ce e, de fapt, ținta cerută: titlul și descrierea de pe YouTube sau din Google Play, ori prima pagină a site-ului.
 
 Tot ce se adună aici e scris de altcineva, deci ajunge la model doar ca DATE. Regulile care nu au nevoie de AI se
-hotărăsc tot aici: limita de vârstă pusă de YouTube și site-urile oprite pentru toți copiii. Nimic nu se salvează.
+hotărăsc tot aici: limita de 18 ani pusă de YouTube sau de PEGI și site-urile oprite pentru toți copiii. În bază ajung
+doar datele publice.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from app.contracts import ShieldAction
 from app.contracts_kids import TargetKind
 from app.kids import danger, help_targets, youtube
 from app.kids import youtube_api as api
+from app.kids.phone import apps, catalog
 from app.kids.youtube import YoutubeError
 from app.shield.classify import classify
 from app.shield.fetch import PageSnapshot, fetch_page
@@ -59,22 +61,31 @@ class TargetFacts:
 NOTHING = TargetFacts()
 
 
-def asks_for_help(db: Session, kid_id: str, kind: TargetKind, target: str, now: datetime) -> bool:
+def asks_for_help(
+    db: Session, kid_id: str, kind: TargetKind, target: str, now: datetime
+) -> tuple[bool, set[help_targets.Key]]:
     """Fără model: ținta spune că un copil caută ajutor, deci cererea nu pleacă la un tutore.
 
-    La fel dacă modelul a recunoscut-o deja la acest copil, pe ea sau pe canalul ei.
+    La fel dacă modelul a recunoscut-o deja la acest copil, pe ea sau pe canalul ei. Întoarce și cheile verificate, ca
+    cererea să fie recitită după blocare prin aceleași chei.
     """
-    if kind is TargetKind.SITE:
-        return danger.is_help_site(target) or bool(help_targets.known(db, kid_id, [(kind, target)]))
-    item = youtube.items_out(db, [(kind, target)], now)[kind, target]
+    item = youtube.items_out(db, [(kind, target)], now, kid_id)[kind, target]
     keys = {(kind, target)} | ({(TargetKind.CHANNEL, item.channel_id)} if item.channel_id else set())
-    return danger.hides_title(item.title) or bool(help_targets.known(db, kid_id, keys))
+    if kind is TargetKind.SITE:
+        helps = danger.is_help_site(target)
+    elif kind is TargetKind.APP:
+        helps = apps.is_private(db, kid_id, target) or apps.is_help_app(target, item.title)
+    else:
+        helps = danger.hides_title(item.title)
+    return helps or bool(help_targets.known(db, kid_id, keys)), keys
 
 
 def collect(db: Session, kind: TargetKind, target: str, now: datetime, watched: list[str] | None = None) -> TargetFacts:
     """Fără fapte de ajuns (`data` gol) agentul nu hotărăște. Nu ține tranzacția deschisă cât așteaptă rețeaua."""
     if kind is TargetKind.SITE:
         return _site(target)
+    if kind is TargetKind.APP:
+        return _app(db, target, now)
     if not kids_settings.title_analysis:
         return NOTHING
     if kind is TargetKind.VIDEO:
@@ -138,6 +149,30 @@ def _uploads(channel_id: str) -> tuple[list[str], bool]:
     videos = [found[video_id] for video_id in ids if video_id in found]
     unsure = len(videos) < len(ids) or any(video.age_limited for video in videos)
     return [video.title for video in videos], unsure
+
+
+def _app(db: Session, package: str, now: datetime) -> TargetFacts:
+    """Doar pagina publică. Ce face copilul în aplicație și cât stă în ea nu se judecă aici."""
+    info = catalog.info(db, package, now)
+    db.commit()
+    if info is None or not info.found:
+        return NOTHING
+    if apps.is_help_app(package, info.title or ""):
+        return TargetFacts(cry_for_help=True)
+    if info.pegi == catalog.ADULT_PEGI:
+        return TargetFacts(stop="În Google Play e marcată PEGI 18, doar pentru adulți.")
+    return TargetFacts(
+        data={
+            "fel": "aplicație de telefon",
+            "nume": info.title,
+            "dezvoltator": info.developer or "necunoscut",
+            "categorie": info.genre or "necunoscută",
+            "varsta_pegi": info.pegi or "necunoscută",
+            "cumparaturi_in_aplicatie": info.purchases,
+            "reclame": info.ads,
+            "descriere": info.description or "",
+        }
+    )
 
 
 def _site(domain: str) -> TargetFacts:

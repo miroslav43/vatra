@@ -83,14 +83,14 @@ Pentru hackathon construim patru fluxuri care merg cap la cap pe două telefoane
 
 Zece reguli de design au prioritate în fața oricărei funcții; un plan sau un pull request care încalcă una se respinge.
 
-1. **Semnale, nu conținut.** Zona familiei nu primește și nu stochează transcrieri, texte de mesaje, capturi sau domenii vizitate. **Singura excepție e „Zona copilului”** (secțiunea de mai jos): doar pentru minori, doar către tutorii lor și doar după ce copilul a văzut informarea.
+1. **Semnale, nu conținut.** Zona familiei nu primește și nu stochează transcrieri, texte de mesaje, capturi sau domenii vizitate. **Singura excepție e „Zona copilului”** (secțiunea de mai jos): doar pentru minori, doar către tutorii lor și doar după ce copilul a văzut informarea. Din mesajele primite de copil, tutorii văd doar unul confirmat ca periculos, și numai dacă unul dintre ei a pornit verificarea.
 2. **Poarta de consimțământ este cod determinist.** Niciun model nu decide ce trece spre familie.
 3. **AI-ul clasifică, regulile acționează.** Blocarea o face o regulă cunoscută, de exemplu o listă de domenii; modelul doar propune ce intră în listă. Google Play nu acceptă serviciul de accesibilitate pentru o aplicație care ia și execută singură decizii (politica pentru permisiuni sensibile).
 4. **Ajutorul urgent merge fără AI și fără rețea.** Butonul „Ajutor acum” folosește doar reguli locale și o coadă de trimitere.
 5. **Adulții nu sunt monitorizați.** Însoțitorul unui adult lucrează pentru el: avertizarea îi apare lui, iar cererea de ajutor pleacă în numele lui, după o regulă aleasă de el. Google Play nu permite urmărirea altui adult nici cu acordul lui (politica pentru aplicații de monitorizare).
-6. **La minori scutul este mereu activ**, iar familia vede doar dacă protecția funcționează. Cu „Zona copilului” pornită, tutorii văd și încercările blocate; restul familiei, nu.
+6. **La minori scutul este mereu activ**, iar familia vede doar dacă protecția funcționează. Cu „Zona copilului” pornită, tutorii văd și încercările blocate, aplicațiile de pe telefon și minutele lor; restul familiei, nu.
 7. **Textul venit din afară este dată, nu instrucțiune.** Mesajele, transcrierile și paginile web pot conține încercări de a păcăli modelul; răspunsul fiecărui agent se validează pe schemă înainte de orice acțiune.
-8. **Niciun agent nu mută bani, nu blochează apeluri și nu schimbă setările altcuiva.** Singura excepție: agentul familiei, la minori, în limitele puse de tutore.
+8. **Niciun agent nu mută bani, nu blochează apeluri și nu schimbă setările altcuiva.** Singura excepție: agentul familiei, la minori, în limitele puse de tutore; el poate opri și o aplicație clar nepotrivită de pe telefonul copilului.
 9. **Fără feed, serii de zile sau notificări care aduc omul înapoi în aplicație.** Ținta este sub două minute pe zi petrecute în ea.
 10. **Fiecare om vede într-un jurnal tot ce a plecat despre el** și poate opri oricând un tip de semnal. În „Zona copilului” istoricul îl oprește și îl șterge tutorele; copilul vede pe ecranul lui ce se colectează.
 
@@ -101,7 +101,7 @@ Sunt trei roluri, iar fiecare situație primește cea mai mică reacție care aj
 | Rol | Pe telefonul lui | Ce pleacă spre familie | Ce primește |
 | --- | --- | --- | --- |
 | Adult sprijinit (bunica) | Avertizare mare cu un singur buton, verificarea unui mesaj, „Ajutor acum”, jurnal | Cererea de ajutor, fără conținut | Apelul omului de sprijin |
-| Minor | Scutul, mesajul de blocare cu „Cred că e o greșeală”, „Ajutor acum”, jurnal | Starea scutului: activ sau oprit | Doar semnalele permise despre ceilalți |
+| Minor | Scutul, mesajul de blocare cu „Cred că e o greșeală”, „Ajutor acum”, jurnal | Starea scutului: activ sau oprit. Spre tutori, și ce scrie la „Zona copilului” | Doar semnalele permise despre ceilalți |
 | Om de sprijin (adult sau nepot) | Cereri de ajutor cu „Sun-o acum”, starea protecțiilor, jurnal | Preluarea și închiderea cererii | Cereri fără transcriere, număr sau sume |
 
 Un om poate avea două roluri: nepotul din demo este minor, deci are scutul, și este om de sprijin pentru bunica.
@@ -133,6 +133,7 @@ Sistemul are o aplicație Android cu trei roluri și un backend cu două zone se
 | `sensor-call` | Ascultă apelul pe difuzor și trimite sunetul în flux | `AccessibilityService`, `AudioRecord`, serviciu în prim-plan, WebSocket | 4 |
 | `sensor-context` | Număr necunoscut, aplicația deschisă în timpul apelului | `CallScreeningService`, evenimente de fereastră; de verificat | 4 |
 | `shield` | Filtrează cererile DNS după liste și verdicte | `VpnService` local | 5 |
+| `guard` | Doar pe telefonul unui copil cu zona pornită: ce aplicații are și cât le folosește, ecranul „oprit” peste un joc oprit, mesajele periculoase din notificări | `UsageStatsManager`, afișare peste alte aplicații, `NotificationListenerService`, WorkManager | După hackathon |
 | `net` | REST, WebSocket, notificări, coadă pentru trimiteri fără rețea | Retrofit sau Ktor, FCM, WorkManager | 1 |
 
 **Backend** (Python, FastAPI, PostgreSQL, un proces de lucru; totul în Docker):
@@ -145,12 +146,13 @@ Sistemul are o aplicație Android cu trei roluri și un backend cu două zone se
 | `gate` | Graniță | Funcția care decide ce semnal trece; singurul drum dintre zone | 2 |
 | `family` | A familiei | Graful familiei, Vatra Coordonator, mașina de stări a incidentului, jurnalul | 1, 2 |
 | `shield` | Separată | Verdicte pe domenii: liste, cache, agentul Conținut, contestații; nu știe cine a întrebat | 5 |
-| `worker` | A familiei | Livrări, escaladări după un minut, clasificări în așteptare, pe un tabel `outbox` | 1 |
+| `kids` | Separată | Zona copilului: aprobări, istoric, alerte, profiluri, agentul familiei, telefonul copilului; vezi secțiunea ei | După hackathon |
+| `worker` | A familiei | Livrări, escaladări după un minut, clasificări în așteptare, pe un tabel `outbox`; curățenia și verificările zonei copilului | 1 |
 | `eval` | În afara producției | Opțional: un script care rulează scenariile de demo și scrie rezultatele | 6, dacă rămâne timp |
 
 Granița dintre zone se apără în cod: modulul `family` nu importă nimic din `companions`; regula se ține prin convenție, fără test dedicat.
 
-**Servicii externe:** Claude Haiku 5.5 prin API-ul Anthropic, un serviciu de transcriere în flux (de ales), Firebase Cloud Messaging pentru notificări și câte o copie a alertelor DNSC și a listei ONJN, ținute în repo pentru demo.
+**Servicii externe:** Claude Haiku 5.5 prin API-ul Anthropic, un serviciu de transcriere în flux (de ales), Firebase Cloud Messaging pentru notificări și câte o copie a alertelor DNSC și a listei ONJN, ținute în repo pentru demo. Pentru zona copilului, și YouTube Data API și pagina publică a aplicațiilor din Google Play: cererea conține doar numele pachetului, nu și al cui e telefonul.
 
 **Hackathon față de țintă:** în hackathon conținutul sensibil este analizat pe server, în zona privată, fără să fie salvat; ținta este ca analiza să se facă pe telefon.
 
@@ -232,26 +234,30 @@ Un domeniu trece prin trei verificări, de la cea mai ieftină la cea mai scump�
 
 ## Zona copilului
 
-Adăugată după hackathon, pentru pilotul cu familii reale: Vatra pe **Android TV / Google TV** și în **Chrome/Edge**, cu YouTube limitat la ce aprobă părintele, istoric și un profil al copilului. Detaliile, regulile și treptele sunt în [`docs/plans/WP-K0-copii.md`](plans/WP-K0-copii.md), iar agentul familiei în [`docs/plans/WP-K1-agent.md`](plans/WP-K1-agent.md); aici stau doar hotărârile care ating restul documentului.
+Adăugată după hackathon, pentru pilotul cu familii reale: Vatra pe **Android TV / Google TV** și în **Chrome/Edge**, cu YouTube limitat la ce aprobă părintele, istoric și un profil al copilului; pe **telefonul copilului**, aplicațiile, minutele lor și mesajele periculoase. Detaliile, regulile și treptele sunt în [`docs/plans/WP-K0-copii.md`](plans/WP-K0-copii.md), agentul familiei în [`docs/plans/WP-K1-agent.md`](plans/WP-K1-agent.md), iar telefonul în [`docs/plans/WP-K2-telefon.md`](plans/WP-K2-telefon.md); aici stau doar hotărârile care ating restul documentului.
 
 ```text
 TV (varianta de build „tv”) ─┐
 Extensia (extension/, MV3) ──┼─▶ app/kids/ (tabele kid_*) ─▶ „Copiii mei” în Vatra
-Telefonul copilului ─────────┘
+Telefonul copilului (guard/) ┘
 Bunica, adulții ─────────────▶ companions/ ─▶ gate/ ─▶ family/    (neschimbat)
 ```
 
-- **E singurul loc unde Vatra păstrează conținut văzut de altcineva**: ce a văzut copilul pe YouTube, ce a căutat, ce site-uri a deschis în browserul cu extensie. Cel mult 30 de zile; tutorele poate șterge oricând.
+- **E singurul loc unde Vatra păstrează conținut văzut de altcineva**: ce a văzut copilul pe YouTube, ce a căutat, ce site-uri a deschis în browserul cu extensie, ce aplicații are pe telefon și câte minute le folosește, plus excepția de la mesaje, de mai jos. Istoricul și minutele stau cel mult 30 de zile; tutorele le poate șterge oricând.
 - **Doar pentru `is_minor`.** Un adult nu poate avea zonă a copilului, nici cu acordul lui (principiul 5).
 - **Accesul îl dă tabelul `kid_guardians`, nu rolul `ADULT`.** O mătușă invitată în familie nu vede nimic până nu o adaugă un tutore.
 - **Nimic pe ascuns:** serverul refuză evenimentele (409) până când copilul a văzut informarea pe dispozitiv.
 - **Ce nu ajunge la tutore:** căutările după o linie de ajutor și cele care sugerează abuz în familie. Copilul vede 116 111 și 112; nu se salvează nimic.
 - **Ceva grav** produce o alertă cu categoria și ora, fără textul căutării, și ajutor pe loc pentru copil.
+- **O aplicație e deschisă până când cineva o oprește.** Agentul oprește singur doar ce e clar nepotrivit, niciodată telefonul, SMS-urile, setările sau alte aplicații ale sistemului. Rețelele sociale și aplicațiile de mesaje ajung la părinte, în afară de cele marcate PEGI 18. Aplicațiile de ajutor pe care le recunoaște (de exemplu cele pentru violență în familie) nu apar deloc la tutore.
+- **Mesajele periculoase sunt o excepție declarată de la „semnale, nu conținut”.** Verificarea e oprită la început; o pornește un tutore, cu acordul lui, iar copilul citește întâi informarea. Se citesc doar notificările aplicațiilor de mesaje, pe telefon. Doar când o regulă de acolo recunoaște ceva, mesajul și cel mult cinci dinaintea lui, de la același om, ajung la Claude. Numai ce confirmă el se salvează și ajunge la tutori: aplicația, numele celui care a scris și fragmentul. Ce scrie copilul nu pleacă niciodată.
+- **Dacă cel care scrie pare din familie**, sau nu e sigur că nu e, tutorele nu e anunțat și nu se salvează nimic: poate fi chiar el. Copilul vede ajutorul.
 - **Două profiluri:** unul scris de părinte, unul făcut de AI din cifre, fără diagnostice sau note. Copilul nu îl poate citi pe cel al părintelui.
 - **Agentul familiei** hotărăște singur cazurile clare, doar după ce părintele îl pornește și în limitele puse de el. Modelul răspunde la întrebări despre conținut, regulile hotărăsc (principiul 3); îndoiala ajunge la părinte. Orice decizie e în jurnal și se poate întoarce, iar decizia unui om nu se suprascrie niciodată.
+- **Fără un răspuns nu se schimbă nimic pe ascuns:** model oprit, eroare sau lipsa rețelei nu opresc o aplicație, nu deschid una oprită și nu trimit o alertă.
 - **Granița în cod:** `app/kids/` nu importă `gate/` și `companions/`, iar `family/` nu importă `kids/`.
 
-**Înainte de prima familie din afara echipei:** un jurist (acordul părintelui sub 16 ani, evaluarea de impact, informările), răspunsul YouTube la întrebările din WP-K0, un psiholog pentru alerte și profil, ștergerea completă verificată în bază.
+**Înainte de prima familie din afara echipei:** un jurist (acordul părintelui sub 16 ani, evaluarea de impact, informările, citirea unor mesaje scrise de alți oameni), răspunsul YouTube la întrebările din WP-K0, un psiholog pentru alerte și profil, ștergerea completă verificată în bază.
 
 ## Modelul de date
 
@@ -323,6 +329,19 @@ Tipuri de semnal în hackathon: `HELP_REQUEST`, `HELP_NOW`, `SHIELD_STATUS` (un 
 | `domain_verdicts` | `domain`, `category`, `confidence`, `source` (`LIST`, `AI`, `REVIEW`), `decided_at`, `expires_at` | Cache-ul scutului; fără legătură cu vreun membru |
 | `domain_appeals` | `id`, `domain`, `reason`, `status`, `created_at` | Contestații și verdicte cu încredere mică |
 
+Zona copilului are tabelele ei, în `app/db_kids.py`, `app/db_agent.py` și `app/db_phone.py`. Cele pentru telefonul copilului:
+
+| Tabel | Câmpuri principale | Rost |
+| --- | --- | --- |
+| `app_items` | `package`, `found`, `title`, `category`, `pegi`, `description`, `purchases`, `ads`, `fetched_at` | Ce scrie pe pagina publică din Google Play; fără legătură cu vreun telefon |
+| `kid_apps` | `kid_id`, `package`, `title`, `system`, `installed`, `state` (`NEW`, `OK`, `CHECK`, `PRIVATE`), `reason`, `first_seen_at`, `checked_at` | Aplicațiile copilului și ce a ieșit din verificare; `PRIVATE` e o aplicație de ajutor și nu iese din server |
+| `kid_app_usage` | `kid_id`, `device_id`, `day`, `package`, `seconds`, `late_seconds` | Cât a stat în fiecare aplicație, pe zi, și cât din asta între 22:00 și 05:00 |
+| `kid_phone_state` | `device_id`, `kid_id`, `usage`, `overlay`, `messages`, `shield`, `reported_at` | Ce permisiuni sunt pornite pe fiecare telefon |
+| `kid_phone_settings` | `kid_id`, `messages_enabled`, `consent_version`, `updated_by`, `updated_at` | Acordul tutorelui pentru mesaje; fără rând înseamnă oprit |
+| `kid_message_alerts` | `alert_id`, `kid_id`, `package`, `sender`, `fragment`, `created_at` | Mesajul dintr-o alertă confirmată; se șterge odată cu alerta |
+
+O aplicație oprită sau lăsată deschisă e o decizie în `kid_approvals`, cu `kind=APP`, la fel ca un video sau un site.
+
 Stările `DETECTED` și `EXPLAINED` ale unui incident există doar în memoria zonei private; în tabel incidentul apare abia după ce semnalul a trecut prin poartă.
 
 **Memoria incidentului** (zona privată): un dicționar în memorie cu ultimele segmente de transcriere și constatările. Expiră la 10 minute după ultimul eveniment sau la închidere, nu se scrie pe disc și nu apare în loguri.
@@ -352,6 +371,9 @@ Toate rutele stau sub `/v1`, cer un token de dispozitiv, cu excepția celei de s
 | `POST /shield/appeals` | Minor | „Cred că e o greșeală”, pentru un domeniu |
 | `POST /shield/status` | Minor | Scutul s-a oprit sau a repornit; produce semnalul `SHIELD_STATUS` |
 | `/pair/*`, `/kids/*`, `/me/kid/*` | Dispozitiv nou, tutore, copil | Zona copilului; lista completă e în `contracts_kids.py` și `KidsApi.kt` |
+| `GET` și `PUT /me/kid/phone` | Telefonul copilului | Trimite aplicațiile, minutele și permisiunile; primește ce e oprit și dacă se verifică mesajele |
+| `POST /me/kid/messages` | Telefonul copilului | Un mesaj care pare periculos, la verificat; întoarce doar ajutorul pentru copil. 503 dacă modelul nu răspunde |
+| `GET /kids/{id}/phone`, `PUT /kids/{id}/phone/messages` | Tutore | Vede telefonul copilului; pornește sau oprește verificarea mesajelor. Modelele sunt în `contracts_phone.py` și `KidPhoneContracts.kt` |
 | `GET /health` | Public | Starea serviciului |
 
 **Reguli de livrare:**
@@ -360,7 +382,7 @@ Toate rutele stau sub `/v1`, cer un token de dispozitiv, cu excepția celei de s
 - O cerere și trimiterile ei se scriu în aceeași tranzacție (`signals`, `deliveries`, `outbox`); `worker` trimite și reîncearcă, fără dubluri.
 - Revocarea unui consimțământ anulează livrările aflate în coadă și respinge citirile ulterioare.
 - Rutele `/shield/classify` și `/shield/appeals` nu salvează identitatea membrului lângă domeniu.
-- Logurile serverului nu conțin text de mesaje, transcrieri sau domenii cerute de un anumit membru.
+- Logurile serverului nu conțin text de mesaje, transcrieri, domenii cerute de un anumit membru, nume de aplicații sau de expeditori.
 
 ## Contractele agenților
 
@@ -429,8 +451,13 @@ Pentru demo aplicația se instalează direct pe telefon; tabelul arată ce cere 
 | `CallScreeningService` | Număr necunoscut | De verificat pe telefonul de demo | Rol acordat de utilizator; de verificat |
 | Meniul de partajare, `ACTION_SEND` | F2 | Da | Funcție standard Android, pornită de om (documentație) |
 | Notificări prin FCM | Cereri de ajutor | Da | Permisiune standard |
-| SMS și jurnal de apeluri | Nimic | Nu le cerem | Rezervate aplicației implicite de telefon sau de SMS (permisiuni sensibile) |
-| Monitorizarea unui minor | Scutul | Notificare permanentă și pictogramă proprie | Notificare permanentă, descriere în magazin, indicatorul `IsMonitoringTool` (aplicații de monitorizare) |
+| Acces la utilizare, `PACKAGE_USAGE_STATS` | Telefonul copilului: ce aplicație e în față și câte minute | Da, pornit de om din setări, doar pe telefonul unui copil | De verificat |
+| Afișare peste alte aplicații, `SYSTEM_ALERT_WINDOW` | Ecranul „oprit” peste o aplicație oprită | Da, la fel | De verificat |
+| Acces la notificări, `BIND_NOTIFICATION_LISTENER_SERVICE` | Mesajele periculoase, în zona copilului | Serviciul e oprit în manifest; apare în setări doar pe telefonul unui copil, după ce un tutore a pornit verificarea | De verificat |
+| `RECEIVE_BOOT_COMPLETED` | Scutul și aplicațiile oprite rămân la fel după repornire | Da, fără dialog | Permisiune standard |
+| Lista aplicațiilor, prin `<queries>` | Telefonul copilului | Doar aplicațiile cu icoană; nu cerem `QUERY_ALL_PACKAGES` | Funcție standard Android |
+| SMS și jurnal de apeluri | Nimic | Nu le cerem; la mesaje se văd doar notificările, pe rândul de mai sus | Rezervate aplicației implicite de telefon sau de SMS (permisiuni sensibile) |
+| Monitorizarea unui minor | Scutul și zona copilului | Notificare permanentă, pictogramă proprie și informarea copilului | Notificare permanentă, descriere în magazin, indicatorul `IsMonitoringTool` (aplicații de monitorizare) |
 | Monitorizarea unui adult | Nimic | Nu o facem | Interzisă chiar și cu acordul lui (aplicații de monitorizare) |
 
 **Ce înseamnă pentru design:**
@@ -438,6 +465,8 @@ Pentru demo aplicația se instalează direct pe telefon; tabelul arată ce cere 
 - Un singur VPN poate fi activ pe telefon; dacă minorul pornește altul, scutul se oprește, iar aplicația trimite doar semnalul de stare (documentația Android pentru VPN).
 - O aplicație obișnuită primește liniște cât durează un apel; doar un serviciu de accesibilitate primește sunet (documentația Android pentru sunet).
 - Scutul rulează cu o notificare permanentă: transparența cerută de Google este aceeași cu a noastră.
+- Oprirea unei aplicații nu folosește serviciul de accesibilitate. Serviciul scutului se uită ce aplicație e în față, prin accesul la utilizare, doar cât e ecranul aprins.
+- Accesul la utilizare, afișarea peste alte aplicații și accesul la notificări nu se cer niciodată pe telefonul unui adult, iar varianta de televizor nu le are. Dacă una lipsește pe telefonul copilului sau scutul e oprit, partea aceea nu mai lucrează, iar tutorele vede asta.
 
 ## Securitate și confidențialitate
 
@@ -456,6 +485,13 @@ Fiecare tip de dată are un singur loc unde stă și o durată de viață scurt�
 | Zona copilului: profilul făcut de AI | PostgreSQL | 30 de zile sau până îl șterge tutorele | Tutorii; copilul la treapta 3 |
 | Zona copilului: profilul scris de părinte | PostgreSQL | Până la ștergerea zonei copilului | Doar tutorii; copilul știe că există |
 | Zona copilului: deciziile agentului | PostgreSQL | Motivul, 30 de zile; decizia, până la ștergerea zonei | Tutorii |
+| Zona copilului: aplicațiile de pe telefon și ce a ieșit din verificarea lor | PostgreSQL, `kid_apps` | Cât e instalată aplicația și încă 30 de zile fără folosire; cele despre care a hotărât cineva, până la ștergerea zonei. Motivul, 30 de zile | Tutorii, fără aplicațiile de ajutor; copilul vede ce e oprit |
+| Zona copilului: minutele din aplicații | PostgreSQL, `kid_app_usage` | 30 de zile sau până le șterge tutorele | Tutorii; copilul la treapta 3, în profil |
+| Zona copilului: mesajul trimis la verificat și cel mult cinci dinaintea lui | Memoria serverului | Cât răspunde modelul; nu se salvează | Doar modelul |
+| Zona copilului: mesajul confirmat ca periculos (aplicația, cine a scris, cel mult 500 de caractere). **Excepție declarată** de la „semnale, nu conținut” | PostgreSQL, `kid_message_alerts` | 30 de zile sau până când tutorele șterge istoricul ori zona | Tutorii; nu intră în log, în notificare sau în profil |
+| Zona copilului: ce permisiuni sunt pornite pe telefon | PostgreSQL, `kid_phone_state` | 30 de zile de la ultimul semn al telefonului | Tutorii |
+| Zona copilului: acordul tutorelui pentru mesaje | PostgreSQL, `kid_phone_settings` | Până la ștergerea zonei copilului | Tutorii |
+| Pagina publică a unei aplicații din Google Play | PostgreSQL, `app_items` | Se ia din nou la 30 de zile cât o are cineva instalată, altfel se șterge la 60 | Serviciul; fără legătură cu vreun om |
 
 **Reguli de securitate:**
 
@@ -463,7 +499,7 @@ Fiecare tip de dată are un singur loc unde stă și o durată de viață scurt�
 - Aplicația Android nu conține nicio cheie de model; toate apelurile către Claude pleacă din backend.
 - Tot traficul este criptat, prin HTTPS și WSS.
 - Tokenul de dispozitiv se păstrează pe server doar ca hash și poate fi revocat.
-- Logurile conțin identificatori și durate, niciodată text, transcrieri sau domenii.
+- Logurile conțin identificatori și durate, niciodată text, transcrieri, domenii, nume de aplicații sau de expeditori.
 - Înainte de primul push se verifică de mână că fișierul .env nu a ajuns în repo.
 
 **Înainte de un pilot cu familii reale**, de validat cu un jurist: scopul, destinatarii, durata de păstrare și calea de ștergere pentru fiecare câmp; temeiul legal; dacă apar date din categorii speciale; o evaluare de impact asupra protecției datelor, mai ales pentru copii; informarea și acordul părților la analiza unui apel.
@@ -481,6 +517,7 @@ vatra/
     core/                   modele, Room, rețea, coadă de trimitere
     sensors/                share, call, context
     shield/                 VpnService, liste, ecran de blocare
+    guard/                  telefonul copilului: aplicații, minute, mesaje periculoase
     ui/                     elder, helper, minor, journal, kids
     src/tv/                 varianta pentru televizor
   extension/                extensia Chrome/Edge (Manifest V3)
@@ -492,7 +529,7 @@ vatra/
       gate/                 poarta de consimțământ
       family/               graf, coordonator, incidente, jurnal
       shield/               verdicte, clasificare, contestații
-      kids/                 zona copilului: aprobări, istoric, pericol, profil, agentul familiei
+      kids/                 zona copilului: aprobări, istoric, pericol, profil, agentul familiei, telefonul
       worker/               outbox, temporizări
     seed/                   familia de demo, liste de test, scenarii
     eval/                   opțional: script care rulează scenariile

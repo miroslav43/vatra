@@ -21,6 +21,9 @@ object NotificationChannels {
     /** Zona copilului („cer voie”, extensia scoasă): se vede, dar nu sună ca o cerere de ajutor. */
     const val KIDS = "kids"
 
+    /** Telefonul copilului: un mesaj primit pare periculos (WP-K2). Vezi [createWarning]. */
+    const val WARNING = "kid_warning"
+
     fun createAll(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
         val channels = listOf(
@@ -41,5 +44,16 @@ object NotificationChannels {
             },
         )
         manager.createNotificationChannels(channels)
+    }
+
+    /**
+     * Canalul avertismentelor pentru copil. Nu e în [createAll]: pe telefonul unui adult nu se verifică niciun mesaj,
+     * deci nici setările lui nu trebuie să spună altceva. Chemat din nou, nu schimbă nimic.
+     */
+    fun createWarning(context: Context) {
+        val channel = NotificationChannel(WARNING, "Avertismente pentru tine", NotificationManager.IMPORTANCE_HIGH).apply {
+            description = "Când un mesaj primit pare periculos."
+        }
+        context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 }

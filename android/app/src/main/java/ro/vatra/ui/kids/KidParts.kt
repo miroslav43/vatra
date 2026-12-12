@@ -48,12 +48,18 @@ import ro.vatra.ui.theme.VatraDimens
  * Bucăți comune ale ecranelor „Copiii mei” și ale lui „Partajează”: ținta cu imagine, tema, treapta, confirmarea.
  */
 
-/** Un video, un canal sau un site: miniatura, titlul și canalul. */
+/** Doar un video sau un canal are temă; la un site sau la o aplicație nu se întreabă. */
+internal val ItemOut.hasTopic: Boolean get() = kind == TargetKind.VIDEO || kind == TargetKind.CHANNEL
+
+/** Un video, un canal, un site sau o aplicație: imaginea, titlul și canalul. */
 @Composable
 fun ItemRow(item: ItemOut, note: String? = null) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (item.kind != TargetKind.SITE) {
-            RemoteImage(item.imageUrl, Modifier.size(width = 104.dp, height = 58.dp).clip(MaterialTheme.shapes.small))
+        when (item.kind) {
+            TargetKind.VIDEO, TargetKind.CHANNEL ->
+                RemoteImage(item.imageUrl, Modifier.size(width = 104.dp, height = 58.dp).clip(MaterialTheme.shapes.small))
+            TargetKind.APP -> AppIcon(item.imageUrl)
+            TargetKind.SITE -> Unit
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -172,6 +178,6 @@ fun LookupPanel(found: LookupResponse, actions: @Composable (ItemOut, KidTopic?)
         )
     }
     val target = if (wholeChannel && channel != null) channel else found.item
-    if (target.kind != TargetKind.SITE) TopicPicker(topic) { topic = it }
-    actions(target, topic.takeIf { target.kind != TargetKind.SITE })
+    if (target.hasTopic) TopicPicker(topic) { topic = it }
+    actions(target, topic.takeIf { target.hasTopic })
 }

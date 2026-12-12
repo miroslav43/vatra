@@ -20,6 +20,7 @@ import ro.vatra.R
 import ro.vatra.core.model.KidAlertOut
 import ro.vatra.core.model.KidDeviceKind
 import ro.vatra.core.model.KidOut
+import ro.vatra.core.model.KidPhoneOut
 import ro.vatra.core.model.KidRequestOut
 import ro.vatra.core.model.TierAdviceAnswer
 import ro.vatra.core.model.TierAdviceOut
@@ -44,11 +45,11 @@ import ro.vatra.ui.theme.VatraScreen
 /** Cât se așteaptă un TV sau o extensie care tocmai a primit codul. */
 private const val DEVICES_POLL_MS = 4_000L
 
-enum class KidSection { HOME, DEVICES, APPROVALS, HISTORY, PROFILE, DECISIONS, AGENT, SETTINGS }
+enum class KidSection { HOME, DEVICES, APPROVALS, HISTORY, PROFILE, DECISIONS, AGENT, SETTINGS, PHONE }
 
 /**
  * Ecranul unui copil: pe prima pagină, ce așteaptă un răspuns (alerte, cereri, propunerea de treaptă); restul
- * (dispozitive, listă, istoric, profiluri, agentul, setări) în secțiuni, cu „Înapoi” la prima pagină.
+ * (dispozitive, listă, istoric, profiluri, agentul, setări, telefonul) în secțiuni, cu „Înapoi” la prima pagină.
  */
 @Composable
 fun KidScreen(nav: NavController, kidId: String) {
@@ -88,6 +89,12 @@ fun KidScreen(nav: NavController, kidId: String) {
     )
     val actions = rememberKidActions(reload)
 
+    // Separat de rest: o eroare aici lasă doar rândul din meniu fără detaliu.
+    var phone by remember { mutableStateOf<KidPhoneOut?>(null) }
+    KidsRefresh(key = kidId, enabled = section == KidSection.HOME, intervalMs = PHONE_REFRESH_MS) {
+        (kidCall("telefonul copilului") { this.phone(kidId) } as? UiResult.Ok)?.let { phone = it.value }
+    }
+
     val current = kid
     if (gone || current == null) {
         VatraScreen(title = null, onBack = { nav.popBackStack() }) {
@@ -111,6 +118,7 @@ fun KidScreen(nav: NavController, kidId: String) {
             actions = actions,
             onBack = { nav.popBackStack() },
             onSection = { section = it },
+            phone = phone,
         )
         KidSection.DEVICES -> KidDevicesView(current, reload, back)
         KidSection.APPROVALS -> KidApprovalsView(current, back)
@@ -119,6 +127,7 @@ fun KidScreen(nav: NavController, kidId: String) {
         KidSection.DECISIONS -> KidDecisionsView(current, reload, back)
         KidSection.AGENT -> KidAgentView(current, reload, onWriteProfile = { section = KidSection.PROFILE }, onBack = back)
         KidSection.SETTINGS -> KidSettingsView(current, reload, onLeave = { nav.popBackStack() }, onBack = back)
+        KidSection.PHONE -> KidPhoneView(current, onOpenAgent = { section = KidSection.AGENT }, onBack = back)
     }
 }
 
@@ -131,6 +140,7 @@ fun KidHomeContent(
     actions: KidActions,
     onBack: () -> Unit,
     onSection: (KidSection) -> Unit,
+    phone: KidPhoneOut? = null,
 ) {
     VatraScreen(title = null, onBack = onBack) {
         KidHeader(kid)
@@ -154,12 +164,13 @@ fun KidHomeContent(
                 })
             }
         }
+        AppsToCheckCard(phone, onOpen = { onSection(KidSection.PHONE) })
         InfoCard {
             WatchTime(kid)
             KidWarnings(kid)
         }
         if (requests?.isEmpty() == true) SectionNote("Nicio cerere acum.")
-        KidMenu(kid, onSection)
+        KidMenu(kid, phone, onSection)
     }
 }
 
@@ -175,7 +186,7 @@ private fun KidHeader(kid: KidOut) {
 }
 
 @Composable
-private fun KidMenu(kid: KidOut, onSection: (KidSection) -> Unit) {
+private fun KidMenu(kid: KidOut, phone: KidPhoneOut?, onSection: (KidSection) -> Unit) {
     val devices = kid.devices.count { it.kind != KidDeviceKind.PHONE && KidTexts.deviceProblem(it) == null }
     GroupedList {
         MenuRow(
@@ -211,6 +222,13 @@ private fun KidMenu(kid: KidOut, onSection: (KidSection) -> Unit) {
         )
         RowDivider()
         MenuRow("Setări și tutori", R.drawable.ic_settings, { onSection(KidSection.SETTINGS) }, tint = VatraColors.InkSecondary)
+        RowDivider()
+        MenuRow(
+            "Telefonul copilului",
+            R.drawable.ic_shield,
+            { onSection(KidSection.PHONE) },
+            detail = KidPhoneTexts.menuDetail(phone),
+        )
     }
 }
 

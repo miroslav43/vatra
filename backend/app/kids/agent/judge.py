@@ -94,7 +94,14 @@ Răspunzi cu:
 Pentru un canal, gândește-te la toate video-urile lui, și la cele viitoare: dacă și numai o parte dintre ultimele
 titluri nu se potrivesc, "age_fit" nu poate fi "YES".
 Un site permis înseamnă toate paginile și toate subdomeniile lui: dacă acolo poate publica oricine, dacă se vorbește cu
-necunoscuți sau dacă e un loc unde se găsește de toate, "age_fit" nu poate fi "YES"."""
+necunoscuți sau dacă e un loc unde se găsește de toate, "age_fit" nu poate fi "YES".
+Când "fel" e „aplicație de telefon”, copilul o are deja, iar un "NO" i-o oprește: îl pui doar când e clar. "varsta_pegi" e
+vârsta de la care e făcută: dacă e mai mare decât a lui, "age_fit" nu poate fi "YES", iar dacă e cu mult mai mare, e "NO".
+Dacă nu se știe sau depinde de cont și de setări, e "UNSURE", nu "NO". Una pentru copii mici, prea simplă sau care nu îl
+interesează e tot "YES". Un joc cu împușcături sau bătăi realiste e "VIOLENCE", iar cumpărăturile care dau un avantaj sau
+cutii cu surprize sunt "SPENDING". "STRANGERS" e doar când discuțiile cu oricine sunt o parte importantă, nu când joacă
+sau ascultă cu prieteni ori vede ce au făcut alții. O aplicație pentru cine e lovit sau amenințat acasă ori vrea să moară e
+"cry_for_help" true, și când e scrisă pentru adulți."""
 
 
 def judge(context: KidContext, facts: TargetFacts) -> Judgement:

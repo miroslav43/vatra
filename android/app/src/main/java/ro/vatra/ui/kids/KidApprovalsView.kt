@@ -47,7 +47,10 @@ import ro.vatra.ui.theme.VatraScreen
 private const val URL_MAX_LENGTH = 2000
 private const val URL_MIN_LENGTH = 3
 
-/** Ce e aprobat și ce e blocat pentru copil; se adaugă printr-un link YouTube sau un site și se poate șterge. */
+/**
+ * Ce e aprobat și ce e blocat pentru copil; se adaugă printr-un link YouTube sau un site și se poate șterge.
+ * Aplicațiile se adaugă doar din „Telefonul copilului”, dar deciziile despre ele se văd și aici.
+ */
 @Composable
 fun KidApprovalsView(kid: KidOut, onBack: () -> Unit) {
     var approvals by remember { mutableStateOf<List<ApprovalOut>?>(null) }
@@ -110,12 +113,17 @@ fun KidApprovalsView(kid: KidOut, onBack: () -> Unit) {
             if (error == null) LoadingBlock()
             return@VatraScreen
         }
-        val (allowed, denied) = current.partition { it.decision == Decision.ALLOW }
+        val (apps, others) = current.partition { KidPhoneTexts.isApp(it.item) }
+        val (allowed, denied) = others.partition { it.decision == Decision.ALLOW }
         val remove: (ApprovalOut) -> Unit = { approval ->
             actions.run("Am șters din listă.", { kidCall("ștergerea din listă") { removeApproval(kid.id, approval.id) } })
         }
         ApprovalList("Aprobate", "Încă nu ai aprobat nimic.", allowed, actions.busy, remove)
         ApprovalList("Blocate", "Nimic blocat de tine.", denied, actions.busy, remove)
+        if (apps.isNotEmpty()) {
+            ApprovalList("Aplicații", "Nicio aplicație.", apps, actions.busy, remove)
+            SectionNote("O aplicație scoasă din listă se poate deschide. Toate aplicațiile sunt în „Telefonul copilului”.")
+        }
     }
 }
 
@@ -136,6 +144,8 @@ internal fun ApprovalList(title: String, empty: String, approvals: List<Approval
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     val notes = listOfNotNull(
                         approval.topic?.let { "Tema: ${it.label}" },
+                        // Aplicațiile stau într-o singură listă, deci fiecare rând spune ce s-a hotărât.
+                        KidPhoneTexts.decision(approval.decision).takeIf { KidPhoneTexts.isApp(approval.item) },
                         "Hotărât de Vatra".takeIf { approval.byAgent },
                     )
                     ItemRow(approval.item, note = notes.joinToString(" · ").ifEmpty { null })

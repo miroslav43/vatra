@@ -1,4 +1,4 @@
-"""Țintele zonei copilului: ce e la un link și cum se afișează un video, un canal sau un site.
+"""Țintele zonei copilului: ce e la un link și cum se afișează un video, un canal, un site sau o aplicație.
 
 Datele publice stau în `youtube_items`: reîmprospătate după 7 zile, niciodată arătate după 30. Cache-ul se
 scrie în tranzacția lui, deci o rută de citire nu trebuie să facă commit. Un ID care nu a răspuns nu se
@@ -24,6 +24,7 @@ from app.contracts_kids import ItemOut, LookupResponse, TargetKind
 from app.db import session_scope
 from app.db_kids import TITLE_LENGTH, URL_LENGTH, YoutubeItem
 from app.kids import youtube_api as api
+from app.kids.phone import catalog
 from app.kids.youtube_api import TtlCache, YoutubeError, YtData
 from app.shield.names import is_valid_domain, verdict_key
 
@@ -49,6 +50,7 @@ _YOUTUBE_HOSTS = frozenset(
 _VIDEO_PATHS = frozenset({"shorts", "live", "embed", "v"})
 
 _BAD_LINK = "Nu am înțeles linkul. Lipește adresa unui video, a unui canal sau a unui site."
+_BAD_APP = "Nu am înțeles ce aplicație e. Alege-o din lista telefonului."
 _NOT_TARGET = "Pe YouTube se aprobă video-uri și canale. Lipește linkul unui video sau al unui canal."
 _NEEDS_KEY_HANDLE = (
     "Canalele după @nume nu se pot căuta încă pe acest server. "
@@ -114,7 +116,11 @@ def _parse(raw: str) -> tuple[TargetKind, str]:
 
 
 def normalize_target(kind: TargetKind, raw: str) -> str:
-    """Forma în care ținta stă în bază: ID de video, ID de canal sau domeniu. Altceva: 422."""
+    """Forma în care ținta stă în bază: ID de video, ID de canal, domeniu sau pachet. Altceva: 422."""
+    if kind is TargetKind.APP:
+        if not catalog.is_package(raw.strip()):
+            raise YoutubeError(422, _BAD_APP)
+        return raw.strip()
     if kind is TargetKind.SITE:
         text = raw.strip()
         try:
@@ -246,7 +252,7 @@ def _fetch(targets: Sequence[Target]) -> dict[Target, YtData]:
 
 def known(db: Session, targets: Iterable[Target], now: datetime) -> dict[Target, YtData]:
     """Ce știm despre video-uri și canale, cu o încercare la YouTube pentru ce lipsește. Nu aruncă."""
-    wanted = list(dict.fromkeys(target for target in targets if target[0] is not TargetKind.SITE))
+    wanted = list(dict.fromkeys(target for target in targets if target[0] in _FALLBACK_TITLES))
     data, fresh = _cached(db, wanted, now)
     missing = [
         target for target in wanted
@@ -281,11 +287,16 @@ def _item(target: Target, data: YtData | None) -> ItemOut:
     )
 
 
-def items_out(db: Session, targets: Iterable[Target], now: datetime) -> dict[Target, ItemOut]:
-    """Țintele gata de afișat, fiecare cu un titlu, chiar și când YouTube nu răspunde."""
+def items_out(
+    db: Session, targets: Iterable[Target], now: datetime, kid_id: str | None = None
+) -> dict[Target, ItemOut]:
+    """Țintele gata de afișat, fiecare cu un titlu. `kid_id`: pentru numele aplicațiilor de pe telefonul lui."""
     wanted = list(dict.fromkeys(targets))
-    data = known(db, wanted, now)
-    return {target: _item(target, data.get(target)) for target in wanted}
+    apps = catalog.items_out(db, [value for kind, value in wanted if kind is TargetKind.APP], kid_id)
+    data = known(db, [target for target in wanted if target[0] is not TargetKind.APP], now)
+    return {
+        target: apps[target[1]] if target[0] is TargetKind.APP else _item(target, data.get(target)) for target in wanted
+    }
 
 
 def lookup(db: Session, raw: str, now: datetime) -> LookupResponse:

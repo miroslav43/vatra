@@ -41,6 +41,7 @@ from app.db_kids import (
     KidTierAdvice,
     PairCode,
 )
+from app.db_phone import KidApp, KidAppUsage, KidMessageAlert, KidPhoneSettings, KidPhoneState
 from app.family import errors
 from app.kids import advice_store, usage
 from app.kids.access import KidAccess, guardian_ids
@@ -70,6 +71,7 @@ _PHONE = "Telefonul copilului nu se deconectează de aici. Se iese din cont de p
 
 # Tot ce ține de zona copilului, în afară de membru și de rândurile din `devices`. Orice tabel nou cu `kid_id` intră aici.
 _KID_TABLES = (
+    KidMessageAlert, KidAppUsage, KidPhoneState, KidApp, KidPhoneSettings,
     KidProfileCompare, KidAgentAction, KidParentProfile, KidAgentSettings,
     KidEvent, KidAlert, KidProfile, KidTierAdvice, KidRequest, KidApproval, PairCode, KidDevice,
     KidGuardian, KidSettings,

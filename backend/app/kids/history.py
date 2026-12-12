@@ -24,8 +24,10 @@ from app.contracts_kids import (
 from app.db import Member
 from app.db_agent import KidAgentAction, KidProfileCompare
 from app.db_kids import KidAlert, KidDevice, KidEvent, KidProfile
+from app.db_phone import KidApp
 from app.kids import youtube
 from app.kids.access import family_zone
+from app.kids.phone import usage
 from app.kids.push import forget_pushes
 
 log = logging.getLogger(__name__)
@@ -117,9 +119,9 @@ def _item(
 
 
 def clear(db: Session, kid_id: str) -> None:
-    """„Șterge istoricul”: evenimentele, alertele și tot ce s-a făcut din ele, plus urmele notificărilor.
+    """„Șterge istoricul”: evenimentele, alertele, minutele din aplicații și tot ce s-a făcut din ele, plus notificările.
 
-    Deciziile agentului rămân, ca orice aprobare, dar fără motive: ele spun ce a văzut copilul.
+    Deciziile agentului rămân, ca orice aprobare, dar fără motive: ele spun ce a văzut copilul. La fel și aplicațiile.
     """
     db.execute(select(Member.id).where(Member.id == kid_id).with_for_update())   # ca la delete_zone: vezi access.still_open
     forget_pushes(db, kid_id)
@@ -129,4 +131,6 @@ def clear(db: Session, kid_id: str) -> None:
     ]
     db.execute(delete(KidProfileCompare).where(KidProfileCompare.kid_id == kid_id))
     db.execute(update(KidAgentAction).where(KidAgentAction.kid_id == kid_id).values(reason=None))
+    db.execute(update(KidApp).where(KidApp.kid_id == kid_id).values(reason=None))
+    usage.clear(db, kid_id)
     log.info("kids.history_cleared kid_id=%s events=%d alerts=%d profiles=%d", kid_id, *counts)

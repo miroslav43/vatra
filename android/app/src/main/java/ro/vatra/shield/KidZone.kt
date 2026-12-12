@@ -13,6 +13,7 @@ import ro.vatra.core.db.VatraDb
 import ro.vatra.core.model.KidPolicy
 import ro.vatra.core.model.NoticeSeen
 import ro.vatra.core.net.Net
+import ro.vatra.guard.PhoneSyncWorker
 import ro.vatra.ui.theme.UiResult
 import ro.vatra.ui.theme.uiCall
 
@@ -78,6 +79,7 @@ object KidZone {
             is UiResult.Ok -> {
                 save(context, info.copy(noticeSeen = true))
                 put(context, KEY_SHOWN, listOf(info.kidId, KidNotice.VERSION, info.tier))
+                PhoneSyncWorker.schedule(context)  // abia de acum are voie telefonul să spună ce aplicații are
                 UiResult.Ok(Unit)
             }
             is UiResult.Error -> result

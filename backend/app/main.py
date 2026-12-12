@@ -29,6 +29,7 @@ from app.api import (
     routes_incidents,
     routes_journal_export,
     routes_kid_agent,
+    routes_kid_phone,
     routes_kid_profile,
     routes_kids,
     routes_me,
@@ -133,6 +134,7 @@ for _module in (
     routes_review,
     routes_pair,         # zona copilului: codul de pe TV sau din extensie
     routes_kid_agent,    # zona copilului: agentul, cele două profiluri, jurnalul
+    routes_kid_phone,    # zona copilului: aplicațiile și mesajele de pe telefonul copilului
     routes_kid_profile,  # zona copilului: profilul, propunerea de treaptă
     routes_kids,         # zona copilului: tutorele
     routes_me_kid,       # zona copilului: TV, extensie, telefonul copilului

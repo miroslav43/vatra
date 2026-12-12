@@ -37,9 +37,11 @@ object KidTexts {
     /** Acordul tutorelui, GUARDIAN_CONSENT_VERSION = 1. O schimbare de sens cere o versiune nouă. */
     val CONSENT_POINTS = listOf(
         "Ce vezi: video-urile YouTube pornite pe televizor și în browserul conectat, căutările de acolo, site-urile " +
-            "deschise în browser, încercările blocate (și de pe telefon) și un profil pe săptămână.",
-        "Ce nu vezi: mesajele, apelurile și site-urile obișnuite deschise pe telefon. Nici unele căutări în care " +
-            "copilul cere ajutor, de exemplu Telefonul Copilului.",
+            "deschise în browser, încercările blocate (și de pe telefon), aplicațiile de pe telefonul copilului cu " +
+            "minutele de folosire (și cele de după ora 22:00) și un profil pe săptămână.",
+        "Ce nu vezi: apelurile, conversațiile, ce face copilul în aplicații și site-urile obișnuite deschise pe " +
+            "telefon. Mesajele le vezi doar dacă pornești verificarea lor, cu acord separat, și atunci doar un " +
+            "mesaj periculos. Nici unele căutări în care copilul cere ajutor, de exemplu Telefonul Copilului.",
         "Dacă o căutare arată un pericol, afli felul pericolului și ora, nu și textul.",
         "Istoricul se ține 30 de zile, apoi se șterge singur.",
         "Copilul e informat: citește pe ecran ce vezi tu. Nimic nu pornește până nu apasă „Am înțeles”.",
@@ -97,6 +99,7 @@ object KidTexts {
             TargetKind.VIDEO -> "Video"
             TargetKind.CHANNEL -> "Canal YouTube"
             TargetKind.SITE -> "Site"
+            TargetKind.APP -> "Aplicație"
         }
         val channel = item.channelTitle.takeIf { item.kind == TargetKind.VIDEO }
         return listOfNotNull(kind, channel, item.durationS?.let(::duration)).joinToString(" · ")

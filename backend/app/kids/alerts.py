@@ -1,7 +1,8 @@
 """Alertele pentru tutore: doar categoria și ora, plus sfaturi fixe pentru discuția cu copilul.
 
-Textul căutării nu există nicăieri, deci sfaturile nu pornesc de la „ce ai căutat”. Copilul știe că un
-tutore a fost anunțat. Categoria nu intră niciodată în log.
+Textul căutării nu există nicăieri, deci sfaturile nu pornesc de la „ce ai căutat”. La un mesaj confirmat de model
+tutorele vede și aplicația, cine a scris și fragmentul (WP-K2): fără ele nu ar ști de cine să ferească copilul.
+Copilul știe că un tutore a fost anunțat. Categoria nu intră niciodată în log.
 """
 
 from __future__ import annotations
@@ -12,12 +13,15 @@ from datetime import datetime
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.contracts_kids import KidAlertCategory, KidAlertOut
+from app.contracts_kids import KidAlertCategory, KidAlertOut, MessageAlertOut
 from app.db_kids import KidAlert
+from app.db_phone import KidMessageAlert
+from app.kids.phone.messages import UNKNOWN_APP, app_titles
 
 log = logging.getLogger(__name__)
 
 MAX_ALERTS = 50
+_SEARCH_ONLY = "O căutare nu înseamnă că a încercat ceva. Poate e curiozitate sau grijă pentru un prieten."
 _CHILD_LINE = "La Telefonul Copilului, 116 111, puteți suna și voi, și copilul. E gratuit."
 
 ADVICE: dict[KidAlertCategory, list[str]] = {
@@ -37,7 +41,7 @@ ADVICE: dict[KidAlertCategory, list[str]] = {
         _CHILD_LINE,
     ],
     KidAlertCategory.DRUGS: [
-        "O căutare nu înseamnă că a încercat ceva. Poate e curiozitate sau grijă pentru un prieten.",
+        _SEARCH_ONLY,
         "Poți începe așa: „Se vorbește mult despre asta la școală? Tu ce ai auzit?”",
         "Spune-i clar și calm ce riscuri sunt, fără predică și fără amenințări.",
         "Promite-i că te poate suna oricând să-l iei dintr-un loc, fără ceartă în seara aceea.",
@@ -67,21 +71,50 @@ ADVICE: dict[KidAlertCategory, list[str]] = {
 }
 
 
+# Doar la un mesaj primit: ce păstrați și, la un străin care insistă, unde se poate raporta în România.
+_NOT_TRIED = "Un mesaj primit nu înseamnă că a încercat ceva. Contează cine a scris și ce vrea."
+_KEEP = "Nu ștergeți conversația: e dovada voastră. Faceți capturi de ecran înainte să blocați omul care a scris."
+_SHOTS = "Faceți capturi de ecran înainte să blocați omul care a scris."     # sfatul de a păstra mesajele e deja acolo
+_REPORT = (
+    "Puteți face plângere la cea mai apropiată secție de poliție sau la DIICOT. O pagină cu poze ale unui copil se poate "
+    "raporta, și anonim, la Linia de raportare de pe oradenet.ro."
+)
+_KEEP_SAID = (KidAlertCategory.GROOMING, KidAlertCategory.BULLYING)
+
+
+def message_advice(category: KidAlertCategory) -> list[str]:
+    lines = [_NOT_TRIED if line == _SEARCH_ONLY else line for line in ADVICE[category]]
+    lines.append(_SHOTS if category in _KEEP_SAID else _KEEP)
+    return [*lines, _REPORT] if category is KidAlertCategory.GROOMING else lines
+
+
 def list_alerts(db: Session, kid_id: str) -> list[KidAlertOut]:
-    """Cele mai noi întâi."""
-    rows = db.scalars(
-        select(KidAlert).where(KidAlert.kid_id == kid_id).order_by(KidAlert.created_at.desc()).limit(MAX_ALERTS)
+    """Cele mai noi întâi. Cele dintr-un mesaj spun și cine a scris, unde și ce."""
+    rows = db.execute(
+        select(KidAlert, KidMessageAlert)
+        .outerjoin(KidMessageAlert, KidMessageAlert.alert_id == KidAlert.id)
+        .where(KidAlert.kid_id == kid_id)
+        .order_by(KidAlert.created_at.desc())
+        .limit(MAX_ALERTS)
+    ).all()
+    titles = app_titles(db, kid_id, {message.package for _, message in rows if message is not None})
+    return [_alert_out(alert, message, titles) for alert, message in rows]
+
+
+def _alert_out(row: KidAlert, message: KidMessageAlert | None, titles: dict[str, str]) -> KidAlertOut:
+    category = KidAlertCategory(row.category)
+    return KidAlertOut(
+        id=row.id,
+        category=category,
+        created_at=row.created_at,
+        seen=row.seen_at is not None,
+        advice=ADVICE[category] if message is None else message_advice(category),
+        message=None
+        if message is None
+        else MessageAlertOut(
+            app_title=titles.get(message.package, UNKNOWN_APP), sender=message.sender, fragment=message.fragment
+        ),
     )
-    return [
-        KidAlertOut(
-            id=row.id,
-            category=KidAlertCategory(row.category),
-            created_at=row.created_at,
-            seen=row.seen_at is not None,
-            advice=ADVICE[KidAlertCategory(row.category)],
-        )
-        for row in rows
-    ]
 
 
 def mark_seen(db: Session, kid_id: str, now: datetime) -> None:

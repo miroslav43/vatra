@@ -14,7 +14,8 @@ nepotrivite și ține minutele de YouTube, după treapta copilului din aplicați
 5. Se deschide o pagină cu un cod mare. Pe telefonul tău, în Vatra, la „Copiii mei”, alege copilul și scrie codul.
    Codul merge 10 minute.
 6. Copilul citește ce se vede și apasă „Am înțeles”. Până atunci nu pleacă nimic din browserul acesta, chiar dacă a
-   citit deja pe televizor. Când crește treapta sau se schimbă textul, informarea apare din nou.
+   citit deja pe televizor. Textul e același peste tot, deci spune și ce se vede de pe telefon. Când crește treapta sau
+   se schimbă textul, informarea apare din nou.
 
 Dacă scrie „Actualizează Vatra ca să continui”, copiază directorul nou peste cel vechi și apasă „Reîncarcă” la Vatra, în
 `chrome://extensions`.
@@ -31,7 +32,7 @@ Cât nu e conectată, extensia nu blochează nimic. Semnul de pe iconiță spune
 | Alt profil în același browser | `HKLM\SOFTWARE\Policies\Google\Chrome`, DWORD `BrowserAddPersonEnabled` = 0 și `BrowserGuestModeEnabled` = 0 |
 | Aplicații și jocuri instalate pe laptop | Microsoft Family Safety |
 | YouTube Kids în browser | Nimic de făcut: extensia îl ține închis, fiindcă playerul lui nu trece prin lista ta |
-| Telefonul și televizorul | Au propriile aplicații Vatra |
+| Telefonul și televizorul | Au propriile aplicații Vatra. Aplicațiile și minutele de pe telefon se văd doar dacă Vatra e și acolo |
 
 ## Dacă extensia e oprită sau scoasă
 

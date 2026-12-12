@@ -1,6 +1,6 @@
 # Vatra
 
-Agentul AI al familiei, construit pe sprijin, nu pe control. Fiecare om are propriul însoțitor pe telefon, iar familia primește doar semnale („bunica are nevoie de ajutor: posibilă fraudă bancară”), niciodată conținut: nici transcrieri, nici mesaje, nici site-uri vizitate. Proiect pentru Hackathonul Digital Wellbeing, Cluj.
+Agentul AI al familiei, construit pe sprijin, nu pe control. Fiecare om are propriul însoțitor pe telefon, iar familia primește doar semnale („bunica are nevoie de ajutor: posibilă fraudă bancară”), niciodată conținut: nici transcrieri, nici mesaje, nici site-uri vizitate. Singura excepție, declarată, e „Zona copilului”, doar pentru minori și doar după ce copilul a citit ce se vede. Proiect pentru Hackathonul Digital Wellbeing, Cluj.
 
 - Specificația: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - Planul de implementare și pachetele de lucru: [`docs/plans/00-MASTER.md`](docs/plans/00-MASTER.md)
@@ -21,7 +21,20 @@ Fraudele telefonice („sunt de la bancă, mutați banii într-un cont sigur”,
 
 Plus **jurnalul de transparență**: fiecare vede ce semnal a plecat despre el, către cine, când și cu ce câmpuri, și poate opri oricând un tip de semnal.
 
-Și restul logicii din specificație:
+## Zona copilului
+
+Părintele o pornește pentru un minor, iar copilul citește întâi, pe fiecare dispozitiv, ce se vede despre el. Regulile sunt în [`docs/plans/WP-K0-copii.md`](docs/plans/WP-K0-copii.md).
+
+- **Televizorul și browserul:** o aplicație pentru Android TV / Google TV și o extensie pentru Chrome și Edge ([`extension/`](extension/README.md)). YouTube merge după treapta copilului, cu „Cer voie”, minute pe zi, istoric și un profil făcut din cifre, fără diagnostice sau note.
+- **Agentul familiei** ([`WP-K1`](docs/plans/WP-K1-agent.md)): răspunde singur la cazurile clare, după profilul scris de părinte. Îndoiala ajunge la părinte, totul e într-un jurnal cu „Întoarce”, iar decizia unui om nu se suprascrie.
+- **Aplicațiile de pe telefonul copilului** ([`WP-K2`](docs/plans/WP-K2-telefon.md)): părintele vede ce aplicații sunt și câte minute se folosesc. Agentul oprește doar ce e clar nepotrivit; telefonul, SMS-urile și setările nu se opresc niciodată, iar rețelele sociale rămân la hotărârea părintelui, în afară de cele marcate PEGI 18.
+- **Mesajele periculoase:** oprite la început, le pornește un părinte. Se citesc doar notificările aplicațiilor de mesaje, pe telefon, și pleacă la verificat doar ce recunoaște o regulă. Dacă pericolul se confirmă, părintele vede acel mesaj și cine l-a scris, iar copilul vede 116 111. Dacă cel care scrie pare din familie, ajutorul îl vede doar copilul.
+- **Ghidul pentru Instagram, WhatsApp, TikTok și Roblox:** ce protecții au chiar ele și cum se pornesc, cu legături spre paginile oficiale.
+
+Ce nu poate: nu vede ce scrie copilul, pozele, conversația deja deschisă pe ecran sau notificările cu textul ascuns. O permisiune oprită din setările telefonului oprește și partea ei; părintele vede ce lipsește.
+
+## Restul logicii din specificație
+
 
 - **Familia se configurează din aplicație:** „Creez o familie nouă”, invitații cu cod (le face un adult), iar fiecare om își alege singur oamenii de sprijin, ordinea lor și dacă cererea pleacă automat la risc mare (`GET /me/family`, `PUT /me/helpers`, `POST /me/consents`). Scoaterea cuiva din listă îi revocă acordul și accesul la cererile vechi.
 - **Vatra Coordonator** alege omul de sprijin pentru o cerere de ajutor (și la escaladare) dintre candidații permiși de reguli, după cine a fost activ recent și cine are deja cereri deschise; modelul vede doar câmpurile semnalului și date despre candidați, fără conținut. Rezerva: primul după prioritate. „Ajutor acum” nu cheamă niciodată modelul.
@@ -65,12 +78,13 @@ Structura repo-ului:
 
 | Director | Ce conține |
 | --- | --- |
-| `android/` | Aplicația (un singur modul `app`, package `ro.vatra`): `core`, `ui.*`, `sensors.share`, `sensors.call`, `sensors.context`, `shield` |
-| `backend/app/` | `api/` (rute), `gate/`, `family/`, `companions/`, `stt/`, `shield/`, `worker/`, `llm.py`, `contracts.py` |
+| `android/` | Aplicația (un singur modul `app`, package `ro.vatra`): `core`, `ui.*`, `sensors.share`, `sensors.call`, `sensors.context`, `shield`, `guard` (telefonul copilului); varianta pentru televizor e în `src/tv` |
+| `extension/` | Extensia pentru browserul copilului (Chrome și Edge) |
+| `backend/app/` | `api/` (rute), `gate/`, `family/`, `companions/`, `stt/`, `shield/`, `kids/` (zona copilului), `worker/`, `llm.py`, `contracts.py` |
 | `backend/app/web/` | Pagina web pentru omul de sprijin (`/v1/web/`) și, în `review/`, pagina recenzentului de contestații (`/v1/review/`): HTML, CSS și module JS fără biblioteci, cu CSP strict |
-| `backend/seed/` | Familia de demo, listele scutului, scenariile de apel și mesaj, alertele DNSC parafrazate |
+| `backend/seed/` | Familia de demo, listele scutului, scenariile de apel și mesaj, alertele DNSC parafrazate, sondele (`*_probe.py`) |
 | `backend/scripts/` | `fake_call.py` (apel simulat), `stream_wav.py` (un fișier de sunet prin transcrierea reală), `laptop_listener.py` (rezerva cu microfonul laptopului), `check_message.py`, `haiku_smoke.py`, `metrics.py` (măsurile citite din bază) |
-| `backend/eval/` | `run_scenarios.py`: măsurile pe scenarii (mai jos) |
+| `backend/eval/` | `run_scenarios.py`: măsurile pe scenarii (mai jos); `run_agent_cases.py` și `run_message_cases.py`: modelul pe cazurile din zona copilului |
 | `infra/` | Docker Compose, Dockerfile, nginx, `DEPLOY.md` |
 | `docs/` | Specificația, planurile pe pachete de lucru, interfețele, cercetarea |
 
@@ -88,6 +102,17 @@ docker compose exec api python -m eval.run_scenarios     # măsurile pe scenarii
 docker compose exec api python -m scripts.metrics        # timpul de răspuns al omului de sprijin, contestațiile
 docker compose exec worker python -m app.shield.onjn_sync --once   # lista ONJN acum (altfel la 24 h)
 docker compose exec api python -m scripts.fake_call --url ws://localhost:8000/v1/companion/call --token <token Maria> --scenario bank_fraud
+```
+
+**Sondele zonei copilului.** Primele patru verifică regulile din cod: își fac singure familiile și le șterg la final, dar tot pe serverul de dezvoltare se rulează, niciodată pe cel live. Ultimele două nu ating baza și cheamă modelul adevărat, deci cer `LLM_ENABLED=true` și `ANTHROPIC_API_KEY`:
+
+```bash
+docker compose exec api python -m seed.kids_probe          # tutori, informare, pericol, păstrarea datelor
+docker compose exec api python -m seed.agent_probe         # regulile agentului familiei
+docker compose exec api python -m seed.phone_probe         # aplicațiile de pe telefonul copilului și minutele
+docker compose exec api python -m seed.message_probe       # mesajele periculoase: cine află și ce se salvează
+docker compose exec api python -m eval.run_agent_cases     # agentul, pe eval/agent_cases.json
+docker compose exec api python -m eval.run_message_cases   # mesajele periculoase, pe eval/message_cases.json
 ```
 
 **Pagina web pentru omul de sprijin** (de exemplu Ioana, de pe laptop): `http://localhost:8000/v1/web/`, pe server `https://cluj.solemtrix.ro/v1/web/`. Intră cu codul de invitație, ca pe telefon (`IOANA1` sau `ANDREI1` local); arată cererile și starea scutului, cu „Preiau cererea” și „E în siguranță”. Numărul de telefon stă doar pe telefoane, deci apelul pleacă de pe telefon. Fără notificări în browser; lista se reîmprospătează la 5 s doar cât fila e vizibilă.

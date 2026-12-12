@@ -46,7 +46,7 @@ private const val CONSENT_REFUSED = "Fără acordul pentru VPN, scutul nu poate 
  * La minori scutul e mereu activ: dacă acordul pentru VPN există deja, ecranul îl pornește singur.
  *
  * Dacă un tutore a pornit zona copilului ([KidZone]), întâi apare informarea, textele spun ce vede tutorele și
- * apare „Ce știe Vatra despre mine”. Fără zonă, ecranul e cel dintotdeauna.
+ * apare „Ce știe Vatra despre mine”, iar [PhoneSetupScreen] explică permisiunile. Fără zonă, ecranul e cel dintotdeauna.
  */
 @Composable
 fun MinorHomeScreen(nav: NavController) {
@@ -54,6 +54,8 @@ fun MinorHomeScreen(nav: NavController) {
     val scope = rememberCoroutineScope()
     val zone = rememberKidZone()
     var noticeLater by rememberSaveable { mutableStateOf(false) }
+    val phone = rememberPhoneSetup(zone)
+    var phoneOpen by rememberSaveable { mutableStateOf(false) }
     val running by ShieldController.running.collectAsStateWithLifecycle()
     val startError by ShieldController.lastError.collectAsStateWithLifecycle()
     val blockedFlow = remember(context) { ShieldStats.observeToday(context.applicationContext) }
@@ -108,6 +110,10 @@ fun MinorHomeScreen(nav: NavController) {
         KidNoticeScreen(zone, onLater = { noticeLater = true }, onHelp = { HelpNowLauncher.open(nav) })
         return
     }
+    if (phone != null && phoneOpen) {
+        PhoneSetupScreen(phone, onBack = { phoneOpen = false })
+        return
+    }
 
     MinorHomeContent(
         state = MinorHomeState(
@@ -118,6 +124,7 @@ fun MinorHomeScreen(nav: NavController) {
             helpsSomeone = helpsSomeone,
             error = (consentError ?: startError).takeIf { !running },
             privateDnsStrict = privateDnsStrict,
+            phone = phone,
         ),
         actions = MinorHomeActions(
             onStartShield = onStart,
@@ -126,6 +133,7 @@ fun MinorHomeScreen(nav: NavController) {
             onReadNotice = { noticeLater = false },
             onRequests = { nav.navigate(Routes.helperInbox) },
             onAboutMe = { nav.navigate(Routes.kidAbout) },
+            onPhoneSetup = { phoneOpen = true },
         ),
         notices = {
             ConnectionSuggestion()  // agentul Legătură: doar pentru omul de pe acest telefon

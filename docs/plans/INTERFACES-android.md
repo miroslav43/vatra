@@ -31,9 +31,11 @@ adb -s <serial> install -r app/build/outputs/apk/phone/debug/app-phone-debug.apk
 | --- | --- | --- |
 | `ro.vatra.app` | `VatraApp.kt`, `NotificationChannels.kt`, `MainActivity.kt`, `Nav.kt`, `Shell.kt`, `RolePicker.kt` | Aplicația, canalele, activitatea, rutele, meniul de jos (părinte și copil), alegerea rolului |
 | `ro.vatra.app.onboarding` | `OnboardingScreen.kt`, `WelcomeStep.kt`, `InviteCodeStep.kt`, `CreateFamilyStep.kt`, … | Onboarding: cod de invitație sau familie nouă, apoi pașii rolului |
-| `ro.vatra.core` | `Session.kt` | Sesiunea peste DataStore |
+| `ro.vatra.core` | `Session.kt`, `KidNotice.kt` | Sesiunea peste DataStore; informarea copilului, aceeași pe telefon și pe TV, cuvânt cu cuvânt ca în `extension/pages/notice.js` |
 | `ro.vatra.core.model` | `Contracts.kt`, `ContractsApi.kt`, `ContractsWs.kt` | Oglinda `backend/app/contracts.py` |
+| `ro.vatra.core.model`, zona copilului | `KidsContracts.kt`, `KidAgentContracts.kt`, `KidPhoneContracts.kt` | Oglinda `contracts_kids.py`, `contracts_agent.py` și `contracts_phone.py` |
 | `ro.vatra.core.net` | `Api.kt`, `Net.kt`, `WsCodec.kt`, `NetErrors.kt`; `DebugInterceptors.kt` în `src/debug` și `src/release` | REST, WebSocket, erori |
+| `ro.vatra.core.net`, zona copilului | `KidsApi.kt`, `KidAgentApi.kt`, `KidPhoneApi.kt` | Rutele `/pair/*`, `/kids/*` și `/me/kid/*` |
 | `ro.vatra.core.db` | `VatraDb.kt`, `Entities.kt`, `Daos.kt`, `Converters.kt` | Room |
 | `ro.vatra.core.queue` | `HelpQueue.kt` | Stub, WP-C1 |
 | `ro.vatra.core.push` | `VatraMessagingService.kt`, `Push.kt` | Stub FCM (WP-C1) și verificarea Firebase |
@@ -46,6 +48,9 @@ adb -s <serial> install -r app/build/outputs/apk/phone/debug/app-phone-debug.apk
 | `ro.vatra.sensors.call` | `CallListenService.kt`, `VatraAccessibilityService.kt` | Stub-uri, WP-D2 |
 | `ro.vatra.sensors.context` | `VatraCallScreeningService.kt` | Stub, WP-D2 |
 | `ro.vatra.shield` | `ShieldController.kt`, `ShieldVpnService.kt` | Stub-uri, WP-C3 |
+| `ro.vatra.ui.kids` | `KidsScreen.kt`, `KidScreen.kt`, … | „Copiii mei”, pentru tutore. Telefonul copilului e în `KidPhone*.kt`, iar `KidSocialGuide.kt` e ghidul pentru Instagram, WhatsApp și celelalte |
+| `ro.vatra.guard` | `PhoneZone.kt`, `PhoneSyncWorker.kt`, `GuardPermissions.kt`, `GateActivity.kt`, … | Telefonul copilului (`WP-K2-telefon.md`): aplicațiile, minutele, permisiunile și ecranul „oprit”. Nimic de aici nu pornește pe telefonul unui adult |
+| `ro.vatra.guard.messages` | `MessageRules.kt`, `MessageGuardService.kt`, `WarningActivity.kt`, … | Mesajele periculoase din notificări: regulile de pe telefon și avertismentul copilului |
 
 ## 3. Semnăturile exacte
 
@@ -289,11 +294,21 @@ din `assets/rules/rules.json` (generat de `backend/scripts/export_rules.py`, vez
 
 ## 4. Manifestul și permisiunile
 
-**Permisiunile declarate de noi:** `INTERNET`, `ACCESS_NETWORK_STATE`, `POST_NOTIFICATIONS`, `RECORD_AUDIO`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE` și, pentru VPN, `FOREGROUND_SERVICE_SYSTEM_EXEMPTED`. Nu cerem SMS, jurnal de apeluri, contacte, `READ_PHONE_STATE` sau `CALL_PHONE`: apelurile se fac cu `Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone"))`.
+**Permisiunile declarate de noi:** `INTERNET`, `ACCESS_NETWORK_STATE`, `POST_NOTIFICATIONS`, `RECORD_AUDIO`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE` și, pentru VPN, `FOREGROUND_SERVICE_SYSTEM_EXEMPTED`. Pentru telefonul copilului (`WP-K2-telefon.md`), și `PACKAGE_USAGE_STATS`, `SYSTEM_ALERT_WINDOW` și `RECEIVE_BOOT_COMPLETED`. Nu cerem SMS, jurnal de apeluri, contacte, `READ_PHONE_STATE` sau `CALL_PHONE`: apelurile se fac cu `Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone"))`.
+
+**Telefonul copilului.** Trei accesuri se dau doar de om, din setările telefonului, după informare și numai pe telefonul unui copil (`GuardPermissions.kt`):
+
+- „Acces la utilizare” (`PACKAGE_USAGE_STATS`): ce aplicație e în față și minutele;
+- „Afișare peste alte aplicații” (`SYSTEM_ALERT_WINDOW`): ecranul „oprit” peste o aplicație oprită;
+- „Acces la notificări”, doar dacă un tutore a pornit verificarea mesajelor: până atunci `MessageGuardService` e oprit (`enabled="false"`) și nu apare în setări.
+
+`RECEIVE_BOOT_COMPLETED` e o permisiune normală, fără dialog: scutul și aplicațiile oprite rămân la fel după repornire. Lista aplicațiilor se citește prin `<queries>` (doar cele cu icoană, plus ecranul de pornire și telefonul), fără `QUERY_ALL_PACKAGES`.
+
+**Varianta de televizor** (`src/tv/AndroidManifest.xml`) scoate `PACKAGE_USAGE_STATS`, `SYSTEM_ALERT_WINDOW` și toate componentele din `guard/`. Păstrează `RECEIVE_BOOT_COMPLETED`, pentru `TvBootReceiver`.
 
 **Permisiunile adăugate de biblioteci la merge.** Sunt toate normale, acordate la instalare, fără dialog:
 
-- `WAKE_LOCK` și `RECEIVE_BOOT_COMPLETED`, de la WorkManager (replanificarea lucrărilor după repornire);
+- `WAKE_LOCK`, de la WorkManager; tot el cere și `RECEIVE_BOOT_COMPLETED`, pe care o declarăm și noi;
 - `com.google.android.c2dm.permission.RECEIVE`, de la FCM;
 - `ro.vatra.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, de la androidx.core (o permisiune internă, de semnătură).
 
@@ -321,6 +336,9 @@ Reguli pentru WP-C3:
 - `VatraCallScreeningService` (`BIND_SCREENING_SERVICE`);
 - `ShieldVpnService` (`BIND_VPN_SERVICE`, `systemExempted`);
 - `VatraMessagingService` (`MESSAGING_EVENT`);
+- `GateActivity` (ecranul „oprit”) și `WarningActivity` (avertismentul după un mesaj periculos), neexportate și fără loc în lista aplicațiilor recente;
+- `GuardBootReceiver` (`BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`);
+- `MessageGuardService` (`BIND_NOTIFICATION_LISTENER_SERVICE`, oprit în manifest);
 - canalul FCM implicit este `help`.
 
 Aplicația are `allowBackup="false"` și reguli de extragere a datelor care exclud tot.

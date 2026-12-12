@@ -20,11 +20,12 @@ SECONDS_PER_HOUR = 3600.0
 
 def run_once(stop: threading.Event | None = None) -> int:
     """Face profilurile scadente, câte unul pe tranzacție; întoarce câte a făcut."""
-    from sqlalchemy import func, select  # importurile cu baza: după init_db
+    from sqlalchemy import func, or_, select  # importurile cu baza: după init_db
 
     from app.contracts_kids import NOTICE_VERSION
     from app.db import Member, session_scope, utcnow
     from app.db_kids import KidEvent, KidProfile, KidSettings
+    from app.db_phone import KidAppUsage, KidPhoneState
     from app.family.errors import FamilyError
     from app.kids.access import day_start, family_zone
     from app.kids.agent import compare
@@ -36,9 +37,14 @@ def run_once(stop: threading.Event | None = None) -> int:
         kid_ids = db.scalars(
             select(KidSettings.kid_id).where(
                 KidSettings.notice_version >= NOTICE_VERSION,
-                select(KidEvent.seq)
-                .where(KidEvent.kid_id == KidSettings.kid_id, KidEvent.at > now - WEEK)
-                .exists(),
+                or_(
+                    select(KidEvent.seq)
+                    .where(KidEvent.kid_id == KidSettings.kid_id, KidEvent.at > now - WEEK)
+                    .exists(),
+                    select(KidAppUsage.kid_id)
+                    .where(KidAppUsage.kid_id == KidSettings.kid_id, KidAppUsage.day > (now - WEEK).date())
+                    .exists(),
+                ),
             )
         ).all()
     made = waiting = failed = 0
@@ -51,7 +57,11 @@ def run_once(stop: threading.Event | None = None) -> int:
                 if kid is None or settings is None:
                     continue
                 last = db.scalar(select(func.max(KidProfile.created_at)).where(KidProfile.kid_id == kid_id))
-                newest = db.scalar(select(func.max(KidEvent.at)).where(KidEvent.kid_id == kid_id))
+                latest = (
+                    db.scalar(select(func.max(KidEvent.at)).where(KidEvent.kid_id == kid_id)),
+                    db.scalar(select(func.max(KidPhoneState.reported_at)).where(KidPhoneState.kid_id == kid_id)),
+                )
+                newest = max((moment for moment in latest if moment is not None), default=None)
                 today = day_start(now, family_zone(db, kid))
                 if last is not None and (last >= today or newest is None or newest <= last):
                     continue

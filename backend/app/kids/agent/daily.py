@@ -27,6 +27,7 @@ from app.kids.agent.facts import collect
 from app.kids.agent.judge import Verdict, judge
 from app.kids.agent.pick import pick
 from app.kids.decisions import OPEN_TIER
+from app.kids.phone import apps
 from app.kids.push import KidPush, notify_guardians
 from app.kids.recommendations import channels
 from app.kids.youtube import YoutubeError
@@ -67,15 +68,16 @@ def run(db: Session, kid: Member, now: datetime) -> int | None:
 
 
 def digest(db: Session, kid: Member, now: datetime) -> bool:
-    """Seara, cel mult o notificare pe zi, doar dacă e ceva ce niciun tutore n-a văzut încă."""
+    """Seara, cel mult o notificare pe zi, doar dacă e ceva nou: o decizie nevăzută sau o aplicație de verificat."""
     zone = family_zone(db, kid)
     today = day_start(now, zone)
     agent = db.scalar(select(KidAgentSettings).where(KidAgentSettings.kid_id == kid.id).with_for_update())
     if agent is None or now.astimezone(zone).hour < DIGEST_FROM_HOUR:
         return False
-    if (agent.last_digest_at is not None and agent.last_digest_at >= today) or not ledger.unseen(
-        db, kid.id, after=agent.last_digest_at
-    ):
+    last = agent.last_digest_at
+    if last is not None and last >= today:
+        return False
+    if not ledger.unseen(db, kid.id, after=last) and not apps.to_check(db, kid.id, after=last):
         return False
     agent.last_digest_at = now
     notify_guardians(db, kid.id, KidPush.KID_AGENT, now)

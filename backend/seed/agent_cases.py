@@ -13,6 +13,7 @@ from uuid import uuid4
 from sqlalchemy import delete, select, update
 
 from app.api.ratelimit import SlidingWindowLimiter
+from app.contracts_kids import NOTICE_VERSION
 from app.db import Member, session_scope, utcnow
 from app.db_agent import KidProfileCompare
 from app.db_kids import KidProfile, KidSettings, KidTierAdvice, YoutubeItem
@@ -199,6 +200,6 @@ def probe_profile_kept(kid_id: str) -> None:
     with session_scope() as db:
         db.execute(delete(KidProfileCompare).where(KidProfileCompare.kid_id == kid_id))
     with patch.object(compare, "run_agent_sync", silent):
-        seen = [refresh(1), refresh(2), refresh(2)]
+        seen = [refresh(NOTICE_VERSION - 1), refresh(NOTICE_VERSION), refresh(NOTICE_VERSION)]
     check("comparația: după informare, și o singură dată când nu e nimic de spus", seen == [0, 1, 1], seen)
 

@@ -1,9 +1,9 @@
 """Curățenia zilnică a zonei copilului, pe un fir separat, ca `onjn_job.py`.
 
-Șterge tot ce s-a aflat despre copil mai vechi de HISTORY_DAYS (istoric, alerte, profiluri, propuneri, cereri la
-care s-a răspuns), notificările deja trimise, codurile de conectare expirate și datele YouTube care se
-apropie de 30 de zile; pe cele aprobate sau cerute le ia din nou prin `youtube.items_out`.
-Logurile: doar numere.
+Șterge tot ce s-a aflat despre copil mai vechi de HISTORY_DAYS (istoric, alerte, profiluri, propuneri, cereri la care
+s-a răspuns, minutele din aplicații), aplicațiile dezinstalate de mult, notificările deja trimise, codurile
+de conectare expirate și datele YouTube care se apropie de 30 de zile; pe cele aprobate sau cerute le ia din nou prin
+`youtube.items_out`. Logurile: doar numere.
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ from app.contracts_kids import HISTORY_DAYS, KidRequestState, TargetKind
 from app.db import Outbox, OutboxKind, OutboxStatus, session_scope, utcnow
 from app.db_agent import HelpTarget, KidAgentAction, KidProfileCompare
 from app.db_kids import KidAlert, KidApproval, KidEvent, KidProfile, KidRequest, KidTierAdvice, PairCode, YoutubeItem
+from app.db_phone import AppItem, KidApp, KidAppUsage, KidPhoneState
 
 log = logging.getLogger("vatra.worker.kids")
 
@@ -29,6 +30,7 @@ INTERVAL_S = 24 * 3600.0
 YOUTUBE_MAX_AGE = timedelta(days=29)
 PUSH_MAX_AGE = timedelta(days=3)
 HELP_TARGET_AGE = timedelta(days=365)   # doar o amprentă: cât mai poate fi cerută din nou
+APP_ITEM_AGE = timedelta(days=60)       # cele instalate se iau din nou la 30 de zile; ce e mai vechi nu mai are nimeni
 PAIR_CODE_GRACE = timedelta(hours=1)   # dispozitivul mai primește 410, nu 404, imediat după expirare
 _YOUTUBE_KINDS = (TargetKind.VIDEO.value, TargetKind.CHANNEL.value)
 
@@ -65,6 +67,10 @@ def _drop_old_traces(db: Session, limit: datetime, now: datetime) -> int:
         (HelpTarget, HelpTarget.created_on < (now - HELP_TARGET_AGE).date()),
         (KidTierAdvice, KidTierAdvice.created_at < limit),
         (KidRequest, KidRequest.answered_at < limit),
+        (KidApp, _gone_long_ago(limit)),
+        (KidAppUsage, KidAppUsage.day < limit.date()),
+        (KidPhoneState, KidPhoneState.reported_at < limit),
+        (AppItem, AppItem.fetched_at < now - APP_ITEM_AGE),
         (
             Outbox,
             (Outbox.kind == OutboxKind.KID_PUSH.value)
@@ -78,7 +84,18 @@ def _drop_old_traces(db: Session, limit: datetime, now: datetime) -> int:
         .where(KidAgentAction.created_at < limit, KidAgentAction.reason.is_not(None))
         .values(reason=None)
     )
+    db.execute(update(KidApp).where(KidApp.checked_at < limit, KidApp.reason.is_not(None)).values(reason=None))
     return sum(db.execute(delete(table).where(old)).rowcount or 0 for table, old in rows)
+
+
+def _gone_long_ago(limit: datetime):
+    """Dezinstalată și nefolosită de 30 de zile. Una hotărâtă de cineva rămâne: tutorele o vede printre cele oprite."""
+    from app.kids.phone.apps import undecided  # după init_db
+
+    used = select(KidAppUsage.day).where(
+        KidAppUsage.kid_id == KidApp.kid_id, KidAppUsage.package == KidApp.package, KidAppUsage.day >= limit.date()
+    )
+    return KidApp.installed.is_(False) & (KidApp.first_seen_at < limit) & ~used.exists() & undecided()[0]
 
 
 def _drop_old_items(db: Session, now: datetime) -> tuple[list[tuple[TargetKind, str]], int]:

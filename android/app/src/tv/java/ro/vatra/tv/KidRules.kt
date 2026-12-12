@@ -40,6 +40,7 @@ object KidRules {
         TargetKind.VIDEO -> videoAllowed(policy, item.target, item.channelId)
         TargetKind.CHANNEL -> channelAllowed(policy, item.target)
         TargetKind.SITE -> false   // televizorul nu deschide site-uri
+        TargetKind.APP -> false    // aplicațiile sunt doar pe telefon
     }
 
     /** Peste limită nu pornește nimic, la nicio treaptă. */

@@ -48,16 +48,16 @@ object KidAgentTexts {
     ).joinToString(" · ").replaceFirstChar(Char::uppercase).ifEmpty { null }
 
     /** „A schimbat minutele: 60 → 75 pe zi”. */
-    fun actionTitle(action: AgentActionOut): String = change(action)?.let { (from, to) -> "${verb(action.kind)}: $from → $to" }
-        ?: verb(action.kind)
+    fun actionTitle(action: AgentActionOut): String = change(action)?.let { (from, to) -> "${verb(action)}: $from → $to" }
+        ?: verb(action)
 
     /** La fel, pentru TalkBack, care ar citi săgeata ca pe un semn. */
     fun actionSpoken(action: AgentActionOut): String =
-        change(action)?.let { (from, to) -> "${verb(action.kind)}: de la $from la $to" } ?: verb(action.kind)
+        change(action)?.let { (from, to) -> "${verb(action)}: de la $from la $to" } ?: verb(action)
 
-    private fun verb(kind: AgentActionKind): String = when (kind) {
-        AgentActionKind.ALLOW -> "A aprobat"
-        AgentActionKind.DENY -> "A refuzat"
+    private fun verb(action: AgentActionOut): String = when (action.kind) {
+        AgentActionKind.ALLOW -> if (isApp(action)) "A lăsat o aplicație" else "A aprobat"
+        AgentActionKind.DENY -> if (isApp(action)) "A oprit o aplicație" else "A refuzat"
         AgentActionKind.ADD -> "A adăugat în listă"
         AgentActionKind.MINUTES -> "A schimbat minutele"
         AgentActionKind.TIER -> "A schimbat treapta"
@@ -79,11 +79,21 @@ object KidAgentTexts {
     }
 
     /** Un refuz întors devine „Da”-ul părintelui, deci butonul spune ce se întâmplă. */
-    fun undo(kind: AgentActionKind): String = if (kind == AgentActionKind.DENY) "Permite" else "Întoarce"
+    fun undo(action: AgentActionOut): String = when {
+        action.kind != AgentActionKind.DENY -> "Întoarce"
+        isApp(action) -> "Lasă aplicația"
+        else -> "Permite"
+    }
 
-    fun undone(kind: AgentActionKind): String = when (kind) {
-        AgentActionKind.DENY -> "Ai permis. Acum se poate deschide."
-        AgentActionKind.ALLOW, AgentActionKind.ADD -> "Ai întors decizia. Nu mai e în lista aprobată."
+    fun undone(action: AgentActionOut): String = when (action.kind) {
+        AgentActionKind.DENY ->
+            if (isApp(action)) "Ai lăsat aplicația. Se poate deschide din nou." else "Ai permis. Acum se poate deschide."
+        AgentActionKind.ALLOW, AgentActionKind.ADD ->
+            if (isApp(action)) {
+                "Ai întors decizia. Dacă vrei, o poți opri din „Telefonul copilului”."
+            } else {
+                "Ai întors decizia. Nu mai e în lista aprobată."
+            }
         AgentActionKind.MINUTES -> "Ai întors decizia. Minutele sunt ca înainte."
         AgentActionKind.TIER -> "Ai întors decizia. Treapta e ca înainte."
     }
@@ -94,6 +104,8 @@ object KidAgentTexts {
         if (min == null || max == null) return "Acum: Vatra nu schimbă minutele."
         return "Acum: între $min și ${KidTexts.minutes(max)} pe zi."
     }
+
+    private fun isApp(action: AgentActionOut): Boolean = action.item?.let(KidPhoneTexts::isApp) == true
 
     private const val NO_LIMIT = "fără limită"
 }

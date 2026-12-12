@@ -39,7 +39,7 @@ def list_actions(db: Session, kid_id: str, now: datetime) -> AgentActionsOut:
             .limit(MAX_ITEMS)
         )
     )
-    items = youtube.items_out(db, [_target(row) for row in rows if row.target], now)
+    items = youtube.items_out(db, [_target(row) for row in rows if row.target], now, kid_id)
     return AgentActionsOut(
         items=[
             AgentActionOut(

@@ -1,4 +1,4 @@
-"""Ce permite și ce blochează un tutore: video-uri, canale și site-uri, cu tema aleasă de el.
+"""Ce permite și ce blochează un tutore: video-uri, canale, site-uri și aplicații, cu tema aleasă de el.
 
 O singură decizie pe țintă: una nouă o înlocuiește pe cea veche și închide cererea deschisă a copilului
 pe aceeași țintă. Ordinea blocării e mereu decizia, apoi cererea. Țintele nu intră în log.
@@ -21,10 +21,15 @@ from app.family import errors
 from app.kids import youtube
 from app.kids.access import KidAccess
 from app.kids.agent import channels, ledger
+from app.kids.phone import apps
 
 log = logging.getLogger(__name__)
 
 _NOT_FOUND = "Nu am găsit această decizie. Poate a fost deja ștearsă."
+_PROTECTED = (
+    "Aplicația aceasta ține de telefon și nu se poate opri: copilul are nevoie de ea ca să sune, să scrie sau să "
+    "folosească telefonul."
+)
 ANSWER_STATE: dict[Decision, KidRequestState] = {
     Decision.ALLOW: KidRequestState.APPROVED,
     Decision.DENY: KidRequestState.DENIED,
@@ -44,7 +49,8 @@ def list_approvals(db: Session, kid_id: str, now: datetime) -> list[ApprovalOut]
 def approvals_out(db: Session, rows: Iterable[KidApproval], now: datetime) -> list[ApprovalOut]:
     rows = list(rows)
     by_agent = ledger.active_targets(db, rows[0].kid_id) if rows else set()
-    items = youtube.items_out(db, [(TargetKind(row.kind), row.target) for row in rows], now)
+    kid_id = rows[0].kid_id if rows else None
+    items = youtube.items_out(db, [(TargetKind(row.kind), row.target) for row in rows], now, kid_id)
     return [
         ApprovalOut(
             id=row.id,
@@ -75,7 +81,12 @@ def save(
     topic: KidTopic | None,
     now: datetime,
 ) -> KidApproval:
-    """Upsert pe (copil, fel, țintă), pentru o țintă deja normalizată. O decizie a agentului se înlocuiește."""
+    """Upsert pe (copil, fel, țintă), pentru o țintă deja normalizată. O decizie a agentului se înlocuiește.
+
+    422 la oprirea unei aplicații fără de care telefonul nu mai e telefon.
+    """
+    if kind is TargetKind.APP and decision is Decision.DENY and apps.is_protected(target):
+        raise errors.invalid(_PROTECTED)
     # Pe rând cu agentul (act.decide): altfel ar putea permite un video de pe canalul oprit chiar acum.
     db.execute(select(KidSettings.kid_id).where(KidSettings.kid_id == access.kid.id).with_for_update())
     changes = {

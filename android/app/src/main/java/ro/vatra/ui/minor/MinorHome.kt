@@ -45,6 +45,8 @@ data class MinorHomeState(
     val helpsSomeone: Boolean = false,
     val error: String? = null,
     val privateDnsStrict: Boolean = false,
+    /** Permisiunile telefonului (WP-K2); null fără zonă pornită sau cu informarea necitită. */
+    val phone: PhoneSetup? = null,
 )
 
 class MinorHomeActions(
@@ -54,6 +56,7 @@ class MinorHomeActions(
     val onReadNotice: () -> Unit,
     val onRequests: () -> Unit,
     val onAboutMe: () -> Unit,
+    val onPhoneSetup: () -> Unit = {},
 )
 
 /**
@@ -75,6 +78,7 @@ fun MinorHomeContent(state: MinorHomeState, actions: MinorHomeActions, notices: 
         if (state.privateDnsStrict) PrivateDnsWarning()
         HelpNowButton(onClick = actions.onHelpNow)
         notices()
+        if (state.phone != null && !state.phone.complete) PhoneSetupCard(state.phone, actions.onPhoneSetup)
         GroupedList {
             MenuRow("Verifică un mesaj", R.drawable.ic_chat, actions.onCheckMessage, detail = "Pare ciudat? Îl citim împreună.")
             if (state.helpsSomeone) {
@@ -84,6 +88,10 @@ fun MinorHomeContent(state: MinorHomeState, actions: MinorHomeActions, notices: 
             if (state.zone != null) {
                 RowDivider()
                 MenuRow("Ce știe Vatra despre mine", R.drawable.ic_visibility, actions.onAboutMe)
+            }
+            if (state.phone != null && state.phone.complete) {
+                RowDivider()
+                MenuRow("Protecția telefonului", R.drawable.ic_shield, actions.onPhoneSetup, detail = "Totul e pornit")
             }
         }
         Text(

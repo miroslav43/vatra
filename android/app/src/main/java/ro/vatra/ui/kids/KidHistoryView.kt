@@ -59,7 +59,7 @@ fun KidHistoryView(kid: KidOut, onBack: () -> Unit) {
     if (confirmClear) {
         ConfirmDialog(
             title = "Ștergi tot istoricul?",
-            text = "Se șterg video-urile, căutările și încercările blocate de până acum. Nu se pot aduce înapoi.",
+            text = "Se șterg video-urile, căutările, încercările blocate și alertele de până acum. Nu se pot aduce înapoi.",
             confirm = "Șterge",
             onConfirm = { actions.run("Am șters istoricul.", { kidCall("ștergerea istoricului") { clearHistory(kid.id) } }) },
             onDismiss = { confirmClear = false },
@@ -125,7 +125,7 @@ private fun DayGroup(day: HistoryDay) {
             if (index > 0) RowDivider()
             val blocked = entry.kind == KidEventKind.BLOCKED
             ListRow(
-                title = KidTexts.historyTitle(entry),
+                title = KidPhoneTexts.historyTitle(entry) ?: KidTexts.historyTitle(entry),
                 titleColor = if (blocked) MaterialTheme.colorScheme.error else Color.Unspecified,
                 detail = KidTexts.historyDetail(entry),
                 leading = { IconTile(historyIcon(entry.kind), historyColor(entry.kind)) },

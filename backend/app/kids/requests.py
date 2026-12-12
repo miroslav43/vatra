@@ -35,7 +35,7 @@ def list_open(db: Session, kid_id: str, now: datetime) -> list[KidRequestOut]:
             .order_by(KidRequest.created_at, KidRequest.id)
         )
     )
-    items = youtube.items_out(db, [(TargetKind(row.kind), row.target) for row in rows], now)
+    items = youtube.items_out(db, [(TargetKind(row.kind), row.target) for row in rows], now, kid_id)
     channel_ids = {
         item.channel_id for (kind, _), item in items.items() if kind is TargetKind.VIDEO and item.channel_id
     }

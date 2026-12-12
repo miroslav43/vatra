@@ -33,8 +33,8 @@ internal object KidZoneTexts {
             "Până citești ce vede tutorele și apeși „Am înțeles”, de pe telefonul acesta familia vede doar dacă " +
                 "scutul e pornit."
         else ->
-            "Tutorele tău vede ce site-uri a blocat scutul aici și ce vezi pe televizor și în browserul cu Vatra. " +
-                "Site-urile care se deschid normal pe telefon nu se văd."
+            "Tutorele tău vede ce aplicații ai aici și câte minute le folosești, ce site-uri a blocat scutul și ce vezi " +
+                "pe televizor și în browserul cu Vatra. Site-urile care se deschid normal pe telefon nu se văd."
     }
 
     /** Pe ecranul „Am blocat acest site”. */
@@ -74,8 +74,8 @@ internal fun KidNoticeScreen(zone: KidZoneInfo, onLater: () -> Unit, onHelp: () 
 
     VatraScreen(title = "Ceva nou, spus pe față") {
         Text(
-            "Tutorele tău a pornit zona copilului sau i-a schimbat treapta. De pe telefonul acesta nu trimitem nimic în plus " +
-                "despre tine până nu citești asta.",
+            "Tutorele tău a pornit zona copilului sau i-a schimbat treapta, ori s-a schimbat ce poate vedea. De pe " +
+                "telefonul acesta nu trimitem nimic în plus despre tine până nu citești asta.",
             style = MaterialTheme.typography.bodyLarge,
         )
         KidNoticeContent(zone.tier)

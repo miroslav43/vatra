@@ -149,6 +149,7 @@
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleInstance"
+            android:resizeableActivity="false"
             android:taskAffinity="" />
 
         <!-- Avertismentul copilului după un mesaj periculos, cu 116 111 (WP-K2). -->

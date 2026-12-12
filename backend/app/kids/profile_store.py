@@ -30,6 +30,7 @@ from app.db_kids import KidEvent, KidProfile, KidSettings
 from app.family import errors
 from app.kids import danger, events, tier_advice
 from app.kids.access import KidAccess, family_zone, still_open
+from app.kids.phone.usage import phone_week
 from app.kids.profile_agent import build_content
 from app.kids.profile_facts import (
     TOPIC_PREFIX,
@@ -50,8 +51,8 @@ PROFILE_TIER = 3             # de la treapta asta copilul vede profilul și poat
 _NONE_YET = "Încă nu există un profil. Apare după prima săptămână de folosire."
 _NOTICE_FIRST = "Copilul trebuie să vadă întâi informarea, pe dispozitivul lui."
 _NOT_ENOUGH = (
-    "Încă nu sunt destule date pentru un profil: e nevoie de cel puțin 20 de minute de YouTube "
-    "sau 5 activități în ultimele 7 zile."
+    "Încă nu sunt destule date pentru un profil: e nevoie de cel puțin 20 de minute de YouTube sau de aplicații "
+    "pe telefon, ori de 5 activități în ultimele 7 zile."
 )
 _CLOSED = "Zona copilului s-a schimbat între timp. Încearcă din nou."
 _TOO_SOON = "Profilul tocmai a fost făcut. Îl poți reface peste câteva minute."
@@ -102,7 +103,7 @@ def generate(db: Session, kid: Member, settings: KidSettings, now: datetime) -> 
     stats = week_stats(db, kid.id, zone, now)
     if not stats.enough:
         raise errors.conflict(_NOT_ENOUGH)
-    habits, active_days = habit_facts(db, settings, zone, now)
+    habits, active_days = habit_facts(db, settings, zone, now, stats.phone.days)
     facts = facts_out(stats) + habits
     queries = recent_queries(db, kid.id, now)
     titles = recent_titles(db, kid.id, now)
@@ -112,7 +113,9 @@ def generate(db: Session, kid: Member, settings: KidSettings, now: datetime) -> 
     content, source = build_content(stats, facts, queries, titles, active_days)
     if not still_open(db, KidAccess(kid=kid, settings=settings, caller=kid)):
         raise errors.conflict(_CLOSED)
-    if db.scalar(select(KidEvent.seq).where(KidEvent.seq == last_event)) is None:
+    events_gone = last_event is not None and db.scalar(select(KidEvent.seq).where(KidEvent.seq == last_event)) is None
+    phone_gone = bool(stats.phone.days) and not phone_week(db, kid.id, zone, now).days
+    if events_gone or phone_gone:
         raise errors.conflict(_CLOSED)   # „Șterge istoricul” între timp: profilul nu readuce ce s-a șters
     values = {"source": source.value, "content": content.model_dump(mode="json"), "created_at": now}
     better = KidProfile.source != ProfileSource.AI.value if source is not ProfileSource.AI else None
@@ -197,26 +200,29 @@ def explanation(tier: int) -> list[str]:
     if tier <= 1:
         return [
             "Vatra ține minte ce filmulețe vezi.",
+            "Pe telefon ține minte ce aplicații ai și câte minute le folosești.",
             "Când ceri voie, răspunde un om mare sau, uneori, un program.",
             "Le poate vedea și un om mare care are grijă de tine.",
             "Așa puteți vorbi despre ce îți place.",
         ]
     if tier == 2:
         return [
-            "Vatra ține minte, cel mult 30 de zile, ce video-uri vezi, ce cauți și ce site-uri deschizi "
-            "în browserul conectat.",
+            "Vatra ține minte, cel mult 30 de zile, ce video-uri vezi, ce cauți, ce site-uri deschizi "
+            "în browserul conectat și cât stai în fiecare aplicație de pe telefon.",
+            "De pe telefon se văd aplicațiile și minutele lor, nu și ce faci în ele.",
             "Părintele care are grijă de zona ta poate vedea lista și poate șterge oricând istoricul.",
-            "Vatra face un rezumat, cel mult o dată pe zi: la ce teme te-ai uitat și cât timp.",
+            "Vatra face un rezumat, cel mult o dată pe zi: la ce teme te-ai uitat, ce aplicații ai folosit și cât timp.",
             "Dacă părintele tău a pornit asta, când ceri voie îți răspunde uneori un program, după ce a scris el. "
             "Dacă mai ceri o dată, întrebarea ajunge la părinte.",
             "Rezumatul e ca să aveți despre ce vorbi. Nu e o notă și nu e o pedeapsă.",
         ]
-    sources = "din cifre și din căutări"
+    sources = "din cifre, din căutări și din aplicațiile folosite cel mai mult"
     if kids_settings.title_analysis:
-        sources = "din cifre, din căutări și din titlurile video-urilor"
+        sources = "din cifre, din căutări, din titlurile video-urilor și din aplicațiile folosite cel mai mult"
     return [
-        "Vatra ține cel mult 30 de zile ce video-uri vezi, ce cauți și ce site-uri deschizi în browserul conectat. "
-        "Părintele care are grijă de zona ta le poate vedea și le poate șterge.",
+        "Vatra ține cel mult 30 de zile ce video-uri vezi, ce cauți, ce site-uri deschizi în browserul conectat și cât "
+        "stai în fiecare aplicație de pe telefon. Părintele care are grijă de zona ta le poate vedea și le poate șterge.",
+        "De pe telefon se văd aplicațiile și minutele lor, în total și după ora 22:00, nu și ce faci în ele.",
         f"Profilul îl face un program, {sources}, fără numele tău. Poate greși.",
         "Vezi exact același profil ca părintele tău. Și el poate scrie câteva lucruri despre tine, ca programul să hotărască "
         "mai bine ce să-ți aprobe. Pe acelea nu le vezi aici, dar îl poți întreba.",

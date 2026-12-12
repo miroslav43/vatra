@@ -57,6 +57,19 @@ object RomanianNames {
         }
     }
 
+    /** Butonul omului de sprijin: „Sun-o acum” / „Sună-l acum” (ca pe pagina web); nume gol: „Sună acum”. */
+    fun callNow(name: String?): String {
+        val clean = name?.trim().orEmpty()
+        return when {
+            clean.isEmpty() -> "Sună acum"
+            isFeminine(clean) -> "Sun-o acum"
+            else -> "Sună-l acum"
+        }
+    }
+
+    /** Titlul ecranului bunicii sau al bunicului: „Ești protejată” / „Ești protejat”. */
+    fun youAreProtected(name: String): String = if (isFeminine(name)) "Ești protejată" else "Ești protejat"
+
     private val FEMININE_KINSHIP = setOf(
         "bunica", "buni", "mama", "mamaia", "mătușa", "matusa", "sora", "fiica", "nepoata", "tanti",
     )

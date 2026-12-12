@@ -25,6 +25,7 @@ import ro.vatra.app.onboarding.ProtectionSetup
 import ro.vatra.app.onboarding.isCallProtectionReady
 import ro.vatra.core.Session
 import ro.vatra.sensors.call.CallListenService
+import ro.vatra.sensors.share.RomanianNames
 import ro.vatra.ui.theme.BigButton
 import ro.vatra.ui.theme.HelpNowButton
 import ro.vatra.ui.theme.MessageBox
@@ -36,6 +37,9 @@ import ro.vatra.ui.theme.VatraScreen
 
 private const val LISTENING_TEXT = "Ascult apelul. Pune telefonul pe difuzor."
 private const val NO_MIC_TEXT = "Fără microfon nu pot asculta apelul. Îl poți permite din setările telefonului."
+
+/** Dacă sesiunea nu are numele (nu ar trebui), titlul rămâne la feminin, ca în demo. */
+private const val DEFAULT_ELDER_NAME = "Bunica"
 
 /**
  * Ecranul bunicii: un mesaj mare și butonul roșu „Ajutor acum”. Dedesubt, „Ascultă apelul”
@@ -51,12 +55,17 @@ fun ElderHomeScreen(nav: NavController) {
     var micDenied by remember { mutableStateOf(false) }
 
     var hasHelpers by remember { mutableStateOf(true) }
+    // Numele decide forma titlului („Ești protejată” / „Ești protejat”); fără nume, ca înainte.
+    var myName by remember { mutableStateOf<String?>(null) }
 
     LifecycleResumeEffect(Unit) {
         protectionReady = isCallProtectionReady(context)
         onPauseOrDispose { }
     }
-    LaunchedEffect(Unit) { hasHelpers = Session.helpers().isNotEmpty() }
+    LaunchedEffect(Unit) {
+        myName = Session.member()?.displayName ?: DEFAULT_ELDER_NAME
+        hasHelpers = Session.helpers().isNotEmpty()
+    }
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) CallListenService.start(context)
         micDenied = !granted
@@ -69,7 +78,7 @@ fun ElderHomeScreen(nav: NavController) {
     }
 
     VatraScreen(title = null) {
-        Text("Ești protejată", style = MaterialTheme.typography.displaySmall)
+        myName?.let { Text(RomanianNames.youAreProtected(it), style = MaterialTheme.typography.displaySmall) }
         Text("Dacă ceva nu e în regulă, apasă butonul roșu.", style = MaterialTheme.typography.bodyLarge)
         HelpNowButton(onClick = { HelpNowLauncher.open(nav) })
         if (!hasHelpers) {

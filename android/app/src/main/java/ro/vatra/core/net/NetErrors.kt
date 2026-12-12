@@ -17,7 +17,7 @@ object NetErrors {
 
     private fun httpMessage(code: Int): String = when (code) {
         400, 422 -> "Cererea nu este corectă."
-        401 -> "Telefonul nu mai este conectat la familie. Introdu din nou codul de invitație."
+        401 -> "Telefonul nu mai este conectat la familie. Intră din nou în cont."
         403 -> "Nu ai acces la această informație."
         404 -> "Nu am găsit ce ai cerut."
         409 -> "Cererea a fost deja trimisă."

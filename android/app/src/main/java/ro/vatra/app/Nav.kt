@@ -60,9 +60,15 @@ object Routes {
     const val familyDns = "familyDns"
     const val availability = "availability"
     const val kids = "kids"
+
+    /** Din notificare: dacă un singur copil are ceva de văzut, se deschide direct el. */
+    const val kidsNow = "kidsNow"
     const val kid = "kid/{kidId}"
     const val kidAbout = "kidAbout"
     const val settings = "settings"
+
+    /** „Contul meu”: parola, codul de recuperare, dispozitivele, ieșirea din cont. */
+    const val account = "account"
     const val check = "check"
     const val proposePlan = "proposePlan"
 
@@ -143,6 +149,7 @@ fun VatraNavHost(nav: NavHostController, startDestination: String, modifier: Mod
         composable(Routes.familyDns) { FamilyDnsScreen(nav) }
         composable(Routes.availability) { AvailabilityScreen(nav) }
         composable(Routes.kids) { KidsScreen(nav) }
+        composable(Routes.kidsNow) { KidsScreen(nav, openSingle = true) }
         composable(
             Routes.kid,
             arguments = listOf(navArgument(Routes.ARG_KID_ID) { type = NavType.StringType }),

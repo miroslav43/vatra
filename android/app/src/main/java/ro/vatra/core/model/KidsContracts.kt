@@ -133,10 +133,23 @@ data class KidOut(
     @SerialName("tier_advice") val tierAdvice: TierAdviceOut? = null,
     @SerialName("agent_enabled") val agentEnabled: Boolean = false,
     @SerialName("unseen_actions") val unseenActions: Int = 0,
+    /** Cu ce intră copilul pe dispozitivele lui; null = încă nu are cont. */
+    @SerialName("account_username") val accountUsername: String? = null,
+    /** false: „Ajutor acum” nu ajunge încă la nimeni. */
+    @SerialName("has_helpers") val hasHelpers: Boolean = true,
+    /** Propuși ca tutori, n-au acceptat încă. */
+    @SerialName("pending_guardians") val pendingGuardians: List<PersonRef> = emptyList(),
 )
 
+/** [unclaimed]: minorii fără tutore pe care îi poate prelua doar [claimsBy], cel mai vechi adult. */
 @Serializable
-data class KidsResponse(val kids: List<KidOut>, val claimable: List<PersonRef>)
+data class KidsResponse(
+    val kids: List<KidOut>,
+    val claimable: List<PersonRef>,
+    val unclaimed: List<PersonRef> = emptyList(),
+    @SerialName("claims_by") val claimsBy: String? = null,
+    val offers: List<GuardianOfferOut> = emptyList(),
+)
 
 @Serializable
 data class KidCreate(
@@ -154,13 +167,15 @@ data class KidClaim(
 @Serializable
 data class GuardianAdd(@SerialName("member_id") val memberId: String)
 
-/** Doar câmpurile ne-null se schimbă; [noLimit] scoate limita zilnică. */
+/** Doar câmpurile ne-null se schimbă; [noLimit] scoate limita zilnică, [clearPin] scoate PIN-ul. */
 @Serializable
 data class KidSettingsUpdate(
     val tier: Int? = null,
     @SerialName("daily_minutes") val dailyMinutes: Int? = null,
     @SerialName("no_limit") val noLimit: Boolean = false,
     val pin: String? = null,
+    @SerialName("clear_pin") val clearPin: Boolean = false,
+    @SerialName("display_name") val displayName: String? = null,
 )
 
 /** O țintă gata de afișat; la SITE [title] e domeniul. */
@@ -273,6 +288,8 @@ data class KidPolicy(
     val pending: List<String>,
     @SerialName("uninstall_url") val uninstallUrl: String? = null,
     @SerialName("poll_seconds") val pollSeconds: Int = 10,
+    /** Numele tutorilor: copilul știe cine îi vede zona. */
+    val guardians: List<String> = emptyList(),
 )
 
 @Serializable

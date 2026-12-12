@@ -15,7 +15,7 @@ import ro.vatra.core.model.SignalType
  *
  * Când aplicația e în fundal și mesajul are `notification`, îl afișează sistemul pe canalul implicit
  * (help) sau pe cel cerut de server; atingerea deschide MainActivity cu extra-ul `kind`, pe care MainActivity
- * îl duce la inbox, iar pentru zona copilului (KidPush) la „Copiii mei”.
+ * îl duce la inbox, iar pentru KidPush la „Copiii mei” sau la „Familia mea”.
  */
 class VatraMessagingService : FirebaseMessagingService() {
 
@@ -26,7 +26,7 @@ class VatraMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         val kind = message.data[KEY_KIND]
-        val known = KidPush.isKid(kind) || SignalType.entries.any { it.wire == kind }
+        val known = KidPush.isKid(kind) || KidPush.isFamily(kind) || SignalType.entries.any { it.wire == kind }
         Log.i(TAG, "Mesaj FCM primit, kind=${if (known) kind else "necunoscut"}")
         InboxEvents.requestRefresh()
         HelpNotifications.show(applicationContext, kind)

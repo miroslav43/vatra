@@ -54,7 +54,7 @@ import ro.vatra.ui.theme.VatraTheme
 
 /**
  * Extra-ul String cu ruta deschisă după pornire (convenție între benzi): notificările de ajutor
- * (helperInbox), cele ale zonei copilului (kids) și notificarea de blocare a scutului (Routes.block(...)). Folosiți
+ * (helperInbox), cele ale zonei copilului (kidsNow), ale familiei (family) și notificarea de blocare a scutului (Routes.block(...)). Folosiți
  * [MainActivity.intentFor]. Rutele permise sunt filtrate: o aplicație străină nu poate deschide
  * „Ajutor acum” (care trimite o cerere) sau onboarding-ul.
  */
@@ -224,6 +224,8 @@ private val EXTERNAL_ROUTES = setOf(
     Routes.journal,
     Routes.consents,
     Routes.kids,
+    Routes.kidsNow,
+    Routes.family,
 )
 
 /** Ruta cerută prin [EXTRA_ROUTE] sau, pentru o notificare FCM afișată de sistem, inbox-ul ori „Copiii mei”. */
@@ -236,7 +238,11 @@ private fun routeFromIntent(intent: Intent?): String? {
         return null
     }
     val kind = intent.getStringExtra(VatraMessagingService.KEY_KIND) ?: return null
-    return if (KidPush.isKid(kind)) Routes.kids else Routes.helperInbox
+    return when {
+        KidPush.isKid(kind) -> Routes.kidsNow
+        KidPush.isFamily(kind) -> Routes.family
+        else -> Routes.helperInbox
+    }
 }
 
 private fun isAllowedExternalRoute(route: String): Boolean {

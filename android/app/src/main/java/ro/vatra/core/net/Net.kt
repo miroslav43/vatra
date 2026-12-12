@@ -65,6 +65,8 @@ object Net {
 
     private val kidsApi: KidsApi by lazy { retrofit.create(KidsApi::class.java) }
 
+    private val accountApi: AccountApi by lazy { retrofit.create(AccountApi::class.java) }
+
     /**
      * Clientul comun, cu antetul Authorization adăugat din Session (dacă există token).
      * Pentru WebSocket cu ping: `Net.okHttp().newBuilder().pingInterval(15, SECONDS).build()`.
@@ -75,6 +77,9 @@ object Net {
 
     /** Zona copilului: TV, extensie, „Copiii mei”. */
     fun kids(): KidsApi = kidsApi
+
+    /** Contul meu, dispozitivele mele, familia mea; apelat prin [accountCall]. */
+    fun account(): AccountApi = accountApi
 
     /**
      * Cererea pentru un WebSocket de sub /v1, cu antetul Authorization.

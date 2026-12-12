@@ -1,0 +1,77 @@
+/* Pagina recenzentului: peste ../web/app.css (aceleași culori și butoane), doar ce e în plus. */
+
+.page { max-width: 48rem; }
+.topbar-inner { max-width: 48rem; }
+
+code { font-size: 0.95em; background: var(--paper); padding: 0 0.25rem; border-radius: 4px; }
+
+input[type="password"] {
+  width: 100%;
+  font: inherit;
+  padding: 0.7rem 0.9rem;
+  border: 2px solid var(--outline);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  margin-bottom: 1rem;
+}
+
+input[type="password"]:focus { border-color: var(--calm); }
+
+.stats {
+  background: var(--paper);
+  border-radius: var(--radius);
+  padding: 0.75rem var(--gap);
+  margin: 0 0 var(--gap);
+}
+
+.stats-line { margin: 0.2rem 0; font-size: 1rem; }
+
+.toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 var(--gap); }
+
+.chip {
+  min-height: 44px;
+  padding: 0.4rem 1rem;
+  border: 2px solid var(--calm);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--calm);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chip[aria-pressed="true"] { background: var(--calm); color: var(--paper); }
+.chip:hover:not([aria-pressed="true"]) { background: var(--calm-container); }
+
+.domain { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+
+.reasons { margin: 0.5rem 0 0; padding-left: 1.25rem; }
+.reasons li { margin: 0.15rem 0; overflow-wrap: anywhere; }
+
+.actions { margin-top: 0.75rem; }
+
+.category label { font-size: 1rem; margin: 0.5rem 0 0.25rem; }
+
+.category select {
+  width: 100%;
+  min-height: 44px;
+  font: inherit;
+  padding: 0.4rem 0.6rem;
+  border: 2px solid var(--outline);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.buttons .button { margin-top: 0.75rem; }
+
+.onjn { margin: 0 0 0.5rem; font-weight: 700; color: var(--danger); }
+
+.card .message { margin: 0.75rem 0 0; }
+
+@media (max-width: 30rem) {
+  .buttons { grid-template-columns: 1fr; }
+}

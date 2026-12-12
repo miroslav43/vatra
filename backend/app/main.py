@@ -2,6 +2,7 @@
 
 Pornire: `uvicorn app.main:app`. La pornire verifică variabilele de mediu și creează tabelele.
 Pagina web pentru omul de sprijin stă sub `/v1/web/` (`api/routes_web.py`, fișierele în `app/web/`).
+Recenzia contestațiilor: `/v1/review/*` și pagina `/v1/review/` (`api/routes_review.py`, REVIEW_TOKEN).
 Logurile conțin doar identificatori și durate, niciodată text, transcrieri sau domenii.
 """
 
@@ -24,6 +25,7 @@ from app.api import (
     routes_help,
     routes_incidents,
     routes_me,
+    routes_review,
     routes_shield,
     routes_web,
 )
@@ -101,6 +103,7 @@ for _module in (
     routes_companion,
     routes_shield,
     routes_web,
+    routes_review,
 ):
     app.include_router(_module.router, prefix=API_PREFIX)
 

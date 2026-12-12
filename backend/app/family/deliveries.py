@@ -57,7 +57,7 @@ def add_deliveries(
 ) -> tuple[str, ...]:
     """O livrare PENDING pe destinatar (unic pe request_id + recipient_id) și, la cerere, un PUSH.
 
-    Pentru un semnal care nu e urgent (`DEFERRABLE_PUSH_SIGNALS`, acum SHIELD_STATUS), PUSH-ul
+    Pentru un semnal care nu e urgent (`DEFERRABLE_PUSH_SIGNALS`: SHIELD_STATUS și PROPOSAL), PUSH-ul
     către cineva aflat în orele lui de liniște primește `run_after` = sfârșitul lor și, în payload,
     marcajul `deferred=quiet_hours`; livrarea apare oricum imediat în inbox. Notificările HELP_*
     pleacă mereu imediat.

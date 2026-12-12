@@ -26,6 +26,7 @@ from pydantic import BaseModel, ConfigDict, Field, create_model
 from sqlalchemy.orm import Session
 
 from app.config import settings
+from app.family.availability_store import preferred_candidates
 from app.family.candidates import family_local_time
 from app.llm import run_agent_sync
 
@@ -93,10 +94,12 @@ def output_model(candidate_ids: Sequence[str]) -> type[BaseModel]:
 def pick_candidate(
     db: Session, member_id: str, candidates: Sequence[ConnectionCandidate], now: datetime
 ) -> ConnectionCandidate:
-    """Candidatul sugerat; mereu unul din `candidates`."""
-    ordered = order_candidates(candidates)
-    if not ordered:
+    """Candidatul sugerat; mereu unul din `candidates`. Dacă cineva nu e acum în orele lui de
+    liniște, se aleg doar dintre aceștia (o propunere de apel nu trezește pe nimeni)."""
+    if not candidates:
         raise ValueError("Legătura are nevoie de cel puțin un candidat.")
+    awake = set(preferred_candidates(db, tuple(candidate.id for candidate in candidates), now))
+    ordered = order_candidates([candidate for candidate in candidates if candidate.id in awake])
     if len(ordered) == 1 or not settings.llm_enabled:
         _log(ordered, ordered[0], "single" if len(ordered) == 1 else "rules", 0)
         return ordered[0]

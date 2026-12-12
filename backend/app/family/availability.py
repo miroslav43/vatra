@@ -27,7 +27,7 @@ _CLOCK = re.compile(r"([01]\d|2[0-3]):([0-5]\d)")
 
 # Semnalele care nu sunt urgente: notificarea lor așteaptă sfârșitul orelor de liniște (livrarea
 # apare totuși imediat în inbox). HELP_REQUEST și HELP_NOW nu se amână niciodată.
-DEFERRABLE_PUSH_SIGNALS: frozenset[str] = frozenset({SignalType.SHIELD_STATUS.value})
+DEFERRABLE_PUSH_SIGNALS: frozenset[str] = frozenset({SignalType.SHIELD_STATUS.value, SignalType.PROPOSAL.value})
 
 UNKNOWN_ZONE = "Nu cunosc acest fus orar. Alege unul din listă, de exemplu Europe/Bucharest."
 BAD_CLOCK = "Ora se scrie ca HH:MM, de exemplu 22:00."

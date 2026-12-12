@@ -1,6 +1,5 @@
 package ro.vatra.core.net
 
-import kotlinx.serialization.json.JsonObject
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
@@ -14,6 +13,7 @@ import ro.vatra.core.model.CheckRequest
 import ro.vatra.core.model.CheckResponse
 import ro.vatra.core.model.ClassifyRequest
 import ro.vatra.core.model.ClassifyResponse
+import ro.vatra.core.model.ConsentCreate
 import ro.vatra.core.model.ConsentOut
 import ro.vatra.core.model.ConsentUpdate
 import ro.vatra.core.model.CreateFamilyRequest
@@ -23,11 +23,14 @@ import ro.vatra.core.model.EmptyRequest
 import ro.vatra.core.model.HealthResponse
 import ro.vatra.core.model.HelpRequest
 import ro.vatra.core.model.HelpResponse
+import ro.vatra.core.model.HelpersUpdate
 import ro.vatra.core.model.InboxItem
 import ro.vatra.core.model.IncidentOut
 import ro.vatra.core.model.InviteOut
 import ro.vatra.core.model.JournalEntryOut
+import ro.vatra.core.model.MyFamilyResponse
 import ro.vatra.core.model.OkResponse
+import ro.vatra.core.model.PersonRef
 import ro.vatra.core.model.PushTokenRequest
 import ro.vatra.core.model.ShieldListsResponse
 import ro.vatra.core.model.ShieldStatusRequest
@@ -53,13 +56,21 @@ interface VatraApi {
     @POST("invites/{code}/accept")
     suspend fun acceptInvite(@Path("code") code: String, @Body body: EmptyRequest = EmptyRequest()): AcceptResponse
 
-    /** Nefolosită în demo (familia vine din seed). Forma răspunsului nu e în §3: TODO de confirmat cu banda A. */
+    /** Fără token. Creează familia și primul membru (ADULT); răspunsul are aceeași formă ca `accept`. */
     @POST("families")
-    suspend fun createFamily(@Body body: CreateFamilyRequest): JsonObject
+    suspend fun createFamily(@Body body: CreateFamilyRequest): AcceptResponse
 
-    /** Nefolosită în demo (invitațiile vin din seed). */
+    /** Doar un ADULT al familiei. Codul e de unică folosință, valabil 7 zile. */
     @POST("families/{familyId}/invites")
     suspend fun createInvite(@Path("familyId") familyId: String, @Body body: CreateInviteRequest): InviteOut
+
+    /** Doar familia mea: membrii și legăturile mele active. */
+    @GET("me/family")
+    suspend fun myFamily(): MyFamilyResponse
+
+    /** Oamenii mei de sprijin, în ordinea priorității; cine iese din listă își pierde acordurile. */
+    @PUT("me/helpers")
+    suspend fun setHelpers(@Body body: HelpersUpdate): List<PersonRef>
 
     @POST("devices/push-token")
     suspend fun registerPushToken(@Body body: PushTokenRequest): OkResponse
@@ -68,6 +79,10 @@ interface VatraApi {
 
     @GET("me/consents")
     suspend fun consents(): List<ConsentOut>
+
+    /** Acord nou, doar către un om de sprijin activ al meu; 409 dacă există deja unul activ. */
+    @POST("me/consents")
+    suspend fun createConsent(@Body body: ConsentCreate): ConsentOut
 
     @PUT("me/consents")
     suspend fun updateConsent(@Body body: ConsentUpdate): ConsentOut

@@ -28,7 +28,7 @@ adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk   # pe un s
 | Pachet | Fișiere | Ce conține |
 | --- | --- | --- |
 | `ro.vatra.app` | `VatraApp.kt`, `NotificationChannels.kt`, `MainActivity.kt`, `Nav.kt`, `RolePicker.kt` | Aplicația, canalele, activitatea, rutele, alegerea rolului |
-| `ro.vatra.app.onboarding` | `OnboardingScreen.kt` | Stub, WP-C1 |
+| `ro.vatra.app.onboarding` | `OnboardingScreen.kt`, `WelcomeStep.kt`, `InviteCodeStep.kt`, `CreateFamilyStep.kt`, … | Onboarding: cod de invitație sau familie nouă, apoi pașii rolului |
 | `ro.vatra.core` | `Session.kt` | Sesiunea peste DataStore |
 | `ro.vatra.core.model` | `Contracts.kt`, `ContractsApi.kt`, `ContractsWs.kt` | Oglinda `backend/app/contracts.py` |
 | `ro.vatra.core.net` | `Api.kt`, `Net.kt`, `WsCodec.kt`, `NetErrors.kt`; `DebugInterceptors.kt` în `src/debug` și `src/release` | REST, WebSocket, erori |
@@ -36,6 +36,7 @@ adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk   # pe un s
 | `ro.vatra.core.queue` | `HelpQueue.kt` | Stub, WP-C1 |
 | `ro.vatra.core.push` | `VatraMessagingService.kt`, `Push.kt` | Stub FCM (WP-C1) și verificarea Firebase |
 | `ro.vatra.ui.{elder,helper,minor,journal,consents}` | câte un fișier pe ecran | Stub-uri de ecran |
+| `ro.vatra.ui.family` | `FamilyScreen.kt`, `InviteSection.kt`, `HelpersScreen.kt`, `HelpersEditor.kt`, `HelperCard.kt`, `FamilyData.kt` | „Familia mea” (membrii, invitațiile) și „Oamenii mei de sprijin” (alegere, ordine, acorduri, numere locale) |
 | `ro.vatra.ui.theme` | `Theme.kt`, `StubScreen.kt` | Tema (text mare, contrast mare), ecranul provizoriu |
 | `ro.vatra.sensors.share` | `ShareActivity.kt` | Stub, WP-D1 |
 | `ro.vatra.sensors.call` | `CallListenService.kt`, `VatraAccessibilityService.kt` | Stub-uri, WP-D2 |
@@ -62,9 +63,9 @@ object NotificationChannels {
 Sunt aceleași nume JSON (snake_case, prin `@SerialName`) și aceleași valori de enum ca în `contracts.py`. Proprietățile din Kotlin sunt în camelCase (`deviceToken` ↔ `device_token`).
 
 - **Enumerări:** `EventType`, `Pattern`, `Category`, `Risk`, `SignalType`, `Situation`, `Urgency`, `Role`, `IncidentState`, `DeliveryStatus`, `VerdictSource`, `ShieldAction`, `GateDecision`, `HelpKind`, `CheckSource`. Constantele au nume MAJUSCULE (`Pattern.CHANGED_NUMBER`). Fiecare are `val wire: String`, valoarea din JSON (`"changed_number"`); folosiți-o în rute (`Routes.block(domain, category.wire)`) și în texte.
-- **Constante:** `SIGNAL_FIELDS`, `MINOR_BLOCKED_CATEGORIES`, `REQUEST_ID_PATTERN`/`REQUEST_ID_REGEX`, `DOMAIN_PATTERN`/`DOMAIN_REGEX`, `DOMAIN_MAX_LENGTH`, limitele câmpurilor (`CHECK_TEXT_MAX_LENGTH = 5000`, `CHECK_SENDER_MAX_LENGTH = 200`, `APPEAL_REASON_MAX_LENGTH = 500`, `PUSH_TOKEN_MAX_LENGTH`, `NAME_MAX_LENGTH`), plus `isValidRequestId()` și `isValidDomain()`.
+- **Constante:** `MAX_HELPERS = 5`, `MEMBER_ID_MAX_LENGTH`, `SIGNAL_FIELDS`, `MINOR_BLOCKED_CATEGORIES`, `REQUEST_ID_PATTERN`/`REQUEST_ID_REGEX`, `DOMAIN_PATTERN`/`DOMAIN_REGEX`, `DOMAIN_MAX_LENGTH`, limitele câmpurilor (`CHECK_TEXT_MAX_LENGTH = 5000`, `CHECK_SENDER_MAX_LENGTH = 200`, `APPEAL_REASON_MAX_LENGTH = 500`, `PUSH_TOKEN_MAX_LENGTH`, `NAME_MAX_LENGTH`), plus `isValidRequestId()` și `isValidDomain()`.
 - **Zona privată și semnalele:** `Event` (cu `payload: JsonObject`), `Finding`, `HelpRequestSignal`, `HelpNowSignal`, `ShieldStatusSignal`.
-- **REST:** `EmptyRequest` (corpul `{}`), `HealthResponse`, `PersonRef`, `MemberOut`, `FamilyOut`, `AcceptResponse`, `CreateFamilyRequest`, `CreateInviteRequest`, `InviteOut`, `PushTokenRequest`, `OkResponse`, `ConsentOut`, `ConsentUpdate`, `JournalEntryOut`, `CheckRequest`, `CheckResponse`, `HelpRequest`, `HelpResponse`, `IncidentOut`, `InboxItem`, `StateResponse`, `ShieldListEntry`, `ShieldListsResponse`, `ClassifyRequest`, `ClassifyResponse`, `AppealRequest`, `AppealResponse`, `ShieldStatusRequest`, `DecisionResponse`.
+- **REST:** `EmptyRequest` (corpul `{}`), `HealthResponse`, `PersonRef`, `MemberOut`, `FamilyOut`, `AcceptResponse`, `CreateFamilyRequest`, `CreateInviteRequest`, `InviteOut`, `PushTokenRequest`, `OkResponse`, `ConsentOut`, `ConsentUpdate`, `ConsentCreate`, `FamilyDetail`, `MyFamilyResponse`, `HelpersUpdate`, `JournalEntryOut`, `CheckRequest`, `CheckResponse`, `HelpRequest`, `HelpResponse`, `IncidentOut`, `InboxItem`, `StateResponse`, `ShieldListEntry`, `ShieldListsResponse`, `ClassifyRequest`, `ClassifyResponse`, `AppealRequest`, `AppealResponse`, `ShieldStatusRequest`, `DecisionResponse`.
   - Cererile își verifică limitele în `init`, la fel ca `Field(...)` din Python: o cerere greșită aruncă `IllegalArgumentException` înainte să plece ceva în rețea. Un text partajat se taie înainte: `text.take(CHECK_TEXT_MAX_LENGTH)`.
   - Datele calendaristice (`created_at`, `expires_at`…) sunt `String`, ISO-8601, exact cum le trimite serverul.
 - **WebSocket:** `sealed interface WsClientMessage` (`WsCallStarted`, `WsAppForeground`, `WsCallEnded`, `WsListen`, `WsSegment`) și `sealed interface WsServerMessage` (`WsWarning`, `WsHelpOffer`, `WsHelpSent`). Valorile pentru `type` sunt în `WsTypes`.
@@ -75,8 +76,11 @@ Sunt aceleași nume JSON (snake_case, prin `@SerialName`) și aceleași valori d
 interface VatraApi {                        // căi RELATIVE, fără „/” la început și fără /v1
     suspend fun health(): HealthResponse
     suspend fun acceptInvite(code: String, body: EmptyRequest = EmptyRequest()): AcceptResponse
-    suspend fun createFamily(body: CreateFamilyRequest): JsonObject        // forma răspunsului nu e în §3
+    suspend fun createFamily(body: CreateFamilyRequest): AcceptResponse    // fără token; aceeași formă ca accept
     suspend fun createInvite(familyId: String, body: CreateInviteRequest): InviteOut
+    suspend fun myFamily(): MyFamilyResponse                               // GET me/family
+    suspend fun setHelpers(body: HelpersUpdate): List<PersonRef>           // PUT me/helpers
+    suspend fun createConsent(body: ConsentCreate): ConsentOut             // POST me/consents
     suspend fun registerPushToken(body: PushTokenRequest): OkResponse
     suspend fun consents(): List<ConsentOut>
     suspend fun updateConsent(body: ConsentUpdate): ConsentOut
@@ -125,6 +129,8 @@ object Session {
     suspend fun family(): FamilyOut?                     // în plus față de cerință
     suspend fun helpers(): List<PersonRef>               // în ordinea de prioritate de la server
     suspend fun supported(): List<PersonRef>
+    suspend fun setHelpers(helpers: List<PersonRef>)     // după PUT /me/helpers
+    suspend fun setLinks(helpers: List<PersonRef>, supported: List<PersonRef>) // după GET /me/family
     suspend fun setPhone(memberId: String, phone: String) // IllegalArgumentException dacă numărul nu e valid
     suspend fun phone(memberId: String): String?
     suspend fun clear()                                  // șterge tot, inclusiv numerele
@@ -155,6 +161,7 @@ object Routes {
     const val helperInbox = "helperInbox"; const val request = "request/{incidentId}"
     const val minorHome = "minorHome";    const val block = "block/{domain}/{category}"
     const val journal = "journal";        const val consents = "consents"
+    const val family = "family";          const val helpers = "helpers"
     fun request(incidentId: String): String
     fun block(domain: String, category: String): String   // category = Category.wire
     fun startFor(role: Role): String      // ELDER→elderHome, MINOR→minorHome, ADULT→helperInbox
@@ -176,8 +183,10 @@ Ecranele au nume exacte și stau fiecare în fișierul pachetului lui:
 | `ro.vatra.ui.minor.BlockScreen(nav: NavController, domain: String, category: String)` | `ui/minor/MinorScreens.kt` | WP-C3 |
 | `ro.vatra.ui.journal.JournalScreen(nav: NavController)` | `ui/journal/JournalScreen.kt` | WP-C2 |
 | `ro.vatra.ui.consents.ConsentsScreen(nav: NavController)` | `ui/consents/ConsentsScreen.kt` | WP-C2 |
+| `ro.vatra.ui.family.FamilyScreen(nav: NavController)` | `ui/family/FamilyScreen.kt` | configurarea familiei |
+| `ro.vatra.ui.family.HelpersScreen(nav: NavController)` | `ui/family/HelpersScreen.kt` | configurarea familiei |
 
-**Pornirea.** `MainActivity` citește `Session.token()`. Fără token deschide `Routes.rolePicker`, iar din etapa 1 deschide onboarding-ul. Cu token deschide `Routes.startFor(Session.member().role)`. `OnboardingScreen.onDone` duce la ecranul rolului și golește stiva. `NavHost` primește deja `safeDrawingPadding()`, deci ecranele nu trebuie să trateze singure marginile.
+**Pornirea.** `MainActivity` citește `Session.token()`. Fără token deschide `Routes.rolePicker`, iar din etapa 1 deschide onboarding-ul (primul ecran: „Am un cod de invitație” sau „Creez o familie nouă”; cel care creează e `ADULT`). La finalul onboarding-ului: „Invită-ți familia” pentru cel care tocmai a creat familia și „Oamenii tăi de sprijin” pentru cine intră într-o familie fără legături, ambele opționale. „Familia mea” și „Oamenii mei de sprijin” sunt în meniul fiecărui rol. După `PUT /me/helpers` și la fiecare `GET /me/family`, legăturile din `Session` se actualizează (folosite de „Ajutor acum”, de „Cererile de ajutor” la minor și de numerele locale). Cu token deschide `Routes.startFor(Session.member().role)`. `OnboardingScreen.onDone` duce la ecranul rolului și golește stiva. `NavHost` primește deja `safeDrawingPadding()`, deci ecranele nu trebuie să trateze singure marginile.
 
 **Tema.** `VatraTheme { … }` folosește Material3 cu text mare (corpul de 20–22sp, butoanele de 22sp) și contrast peste 7:1. Mai expune `VatraColors` și `VatraDimens` (`ButtonHeight = 72.dp`, `ScreenPadding`, `Gap`).
 

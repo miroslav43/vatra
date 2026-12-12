@@ -1,23 +1,63 @@
-"""Ce pleacă despre mine: consimțămintele și jurnalul de transparență (principiul 10).
+"""Ce pleacă despre mine: familia, oamenii mei de sprijin, consimțămintele și jurnalul.
 
+Principiul 5: fiecare om își alege SINGUR oamenii de sprijin (`PUT /me/helpers`) și ce semnale
+pleacă despre el (`POST`/`PUT /me/consents`); nicio rută de aici nu scrie în numele altcuiva.
 `PUT /me/consents` comută `auto_send` sau revocă; orice schimbare crește versiunea.
 Revocarea anulează livrările încă nevăzute ale acelui consimțământ (vezi `family/consents.py`).
 """
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.api.auth import current_member
-from app.contracts import ConsentOut, ConsentUpdate, JournalEntryOut
+from app.contracts import (
+    ConsentCreate,
+    ConsentOut,
+    ConsentUpdate,
+    HelpersUpdate,
+    JournalEntryOut,
+    MyFamilyResponse,
+    PersonRef,
+)
 from app.db import Member, get_db, utcnow
+from app.family.consents import create_consent as create_consent_row
 from app.family.consents import list_consents as list_consent_rows
 from app.family.consents import update_consent as update_consent_rows
 from app.family.errors import FamilyError
 from app.family.journal import list_entries
+from app.family.support import my_family, set_helpers
 
 router = APIRouter(tags=["me"])
+
+
+@router.get("/me/family", response_model=MyFamilyResponse)
+def get_family(
+    member: Member = Depends(current_member),
+    db: Session = Depends(get_db),
+) -> MyFamilyResponse:
+    """Doar familia mea: numele, fusul orar, membrii și legăturile mele active."""
+    try:
+        return my_family(db, member)
+    except FamilyError as exc:
+        raise HTTPException(exc.http_status, exc.message) from None
+
+
+@router.put("/me/helpers", response_model=list[PersonRef])
+def put_helpers(
+    body: HelpersUpdate,
+    member: Member = Depends(current_member),
+    db: Session = Depends(get_db),
+) -> list[PersonRef]:
+    """Oamenii mei de sprijin, în ordinea priorității; cine iese din listă își pierde acordurile."""
+    try:
+        helpers = set_helpers(db, member, body.helper_ids, utcnow())
+    except FamilyError as exc:
+        db.rollback()
+        raise HTTPException(exc.http_status, exc.message) from None
+    db.commit()
+    return helpers
 
 
 @router.get("/me/consents", response_model=list[ConsentOut])
@@ -26,6 +66,22 @@ def list_consents(
     db: Session = Depends(get_db),
 ) -> list[ConsentOut]:
     return list_consent_rows(db, member.id)
+
+
+@router.post("/me/consents", response_model=ConsentOut, status_code=status.HTTP_201_CREATED)
+def create_consent(
+    body: ConsentCreate,
+    member: Member = Depends(current_member),
+    db: Session = Depends(get_db),
+) -> ConsentOut:
+    """Acord nou, cu mine titular, doar către un om de sprijin activ al meu (409 altfel)."""
+    try:
+        consent = create_consent_row(db, member, body, utcnow())
+    except FamilyError as exc:
+        db.rollback()
+        raise HTTPException(exc.http_status, exc.message) from None
+    db.commit()
+    return consent
 
 
 @router.put("/me/consents", response_model=ConsentOut)

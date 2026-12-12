@@ -10,10 +10,14 @@ import kotlinx.serialization.SerializationException
 import retrofit2.HttpException
 import ro.vatra.core.Session
 import ro.vatra.core.db.VatraDb
+import ro.vatra.core.model.CreateFamilyRequest
+import ro.vatra.core.model.NAME_MAX_LENGTH
 import ro.vatra.core.model.PersonRef
 import ro.vatra.core.model.Role
 import ro.vatra.core.net.Net
 import ro.vatra.core.net.NetErrors
+import ro.vatra.ui.family.loadFamily
+import ro.vatra.ui.theme.UiResult
 import java.io.IOException
 
 private const val TAG = "VatraOnboarding"
@@ -25,24 +29,43 @@ private const val HTTP_NOT_FOUND = 404
 private const val HTTP_GONE = 410
 private const val HTTP_UNPROCESSABLE = 422
 
-/** Pașii de după codul de invitație, în ordinea în care apar. */
-enum class OnboardingStep { HELPER_PHONES, PROTECTION, SUPPORTED_PHONES }
+/** Pașii de după intrarea în familie, în ordinea în care apar. */
+enum class OnboardingStep { HELPER_PHONES, PROTECTION, SUPPORTED_PHONES, INVITE_FAMILY, CHOOSE_HELPERS }
 
-/** Ce pași are omul, după rolul și legăturile primite la `accept`. */
+/**
+ * Ce pași are omul, după rolul și legăturile lui:
+ *  - familia din seed: numerele oamenilor de sprijin / ale celor sprijiniți, ca înainte;
+ *  - cel care tocmai a creat familia (singur în ea): pasul opțional „Invită-ți familia”;
+ *  - cine intră într-o familie nouă, fără oameni de sprijin: pasul opțional „Oamenii tăi de sprijin”.
+ * Dacă `GET /me/family` nu merge (fără rețea), pașii de familie se sar; ecranele rămân în meniu.
+ */
 data class OnboardingPlan(
     val role: Role?,
     val helpers: List<PersonRef>,
     val supported: List<PersonRef>,
+    val familyId: String? = null,
+    val othersInFamily: Int = 0,
 ) {
     val steps: List<OnboardingStep> = buildList {
         if (helpers.isNotEmpty()) add(OnboardingStep.HELPER_PHONES)
         if (role == Role.ELDER) add(OnboardingStep.PROTECTION)
         if (supported.isNotEmpty()) add(OnboardingStep.SUPPORTED_PHONES)
+        if (familyId != null && role == Role.ADULT && othersInFamily == 0) add(OnboardingStep.INVITE_FAMILY)
+        if (familyId != null && othersInFamily > 0 && helpers.isEmpty()) add(OnboardingStep.CHOOSE_HELPERS)
     }
 
     companion object {
-        suspend fun load(): OnboardingPlan =
-            OnboardingPlan(role = Session.member()?.role, helpers = Session.helpers(), supported = Session.supported())
+        suspend fun load(): OnboardingPlan {
+            val me = Session.member()
+            val family = (loadFamily() as? UiResult.Ok)?.value
+            return OnboardingPlan(
+                role = me?.role,
+                helpers = Session.helpers(),
+                supported = Session.supported(),
+                familyId = family?.family?.id,
+                othersInFamily = family?.members?.count { it.id != me?.id } ?: 0,
+            )
+        }
     }
 }
 
@@ -74,6 +97,35 @@ suspend fun acceptInvite(context: Context, rawCode: String): String? {
         NetErrors.userMessage(e)
     } catch (e: SerializationException) {
         Log.w(TAG, "Răspuns necunoscut la cod (${e.javaClass.simpleName})")
+        NetErrors.userMessage(e)
+    }
+}
+
+/**
+ * `POST /families` → Session.save (răspunsul are forma de la `accept`; cel care creează e ADULT).
+ * @return null dacă a reușit, altfel mesajul pentru om.
+ */
+suspend fun createFamily(context: Context, rawFamilyName: String, rawMyName: String): String? {
+    val familyName = rawFamilyName.trim()
+    val myName = rawMyName.trim()
+    if (familyName.isEmpty() || myName.isEmpty()) return "Scrie numele familiei și numele tău."
+    if (familyName.length > NAME_MAX_LENGTH || myName.length > NAME_MAX_LENGTH) {
+        return "Numele este prea lung: cel mult $NAME_MAX_LENGTH de litere."
+    }
+    return try {
+        val response = Net.api().createFamily(CreateFamilyRequest(familyName = familyName, displayName = myName))
+        Session.save(response)
+        VatraDb.get(context).journal().deleteAll()
+        Log.i(TAG, "Familie nouă creată, rolul ${response.member.role.wire}")
+        null
+    } catch (e: HttpException) {
+        Log.w(TAG, "Familia nu a fost creată: HTTP ${e.code()}")
+        if (e.code() == HTTP_UNPROCESSABLE) "Numele nu sunt bune. Verifică-le și încearcă din nou." else NetErrors.userMessage(e)
+    } catch (e: IOException) {
+        Log.w(TAG, "Cererea nu a ajuns la server (${e.javaClass.simpleName})")
+        NetErrors.userMessage(e)
+    } catch (e: SerializationException) {
+        Log.w(TAG, "Răspuns necunoscut la crearea familiei (${e.javaClass.simpleName})")
         NetErrors.userMessage(e)
     }
 }

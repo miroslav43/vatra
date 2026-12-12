@@ -25,9 +25,9 @@ import ro.vatra.ui.theme.MessageBox
 import ro.vatra.ui.theme.MessageKind
 import ro.vatra.ui.theme.VatraScreen
 
-/** Primul pas: codul de invitație primit de la familie. */
+/** Codul de invitație primit de la familie. */
 @Composable
-fun InviteCodeStep(onAccepted: () -> Unit) {
+fun InviteCodeStep(onAccepted: () -> Unit, onBack: (() -> Unit)? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var code by rememberSaveable { mutableStateOf("") }
@@ -45,7 +45,7 @@ fun InviteCodeStep(onAccepted: () -> Unit) {
         }
     }
 
-    VatraScreen(title = "Bine ai venit în Vatra") {
+    VatraScreen(title = "Am un cod de invitație", onBack = if (loading) null else onBack) {
         Text(
             "Scrie codul de invitație primit de la familie.",
             style = MaterialTheme.typography.bodyLarge,

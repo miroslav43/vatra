@@ -47,6 +47,7 @@ import ro.vatra.shield.ShieldController
 import ro.vatra.shield.ShieldStats
 import ro.vatra.shield.ShieldTexts
 import ro.vatra.ui.elder.HelpNowLauncher
+import ro.vatra.ui.family.loadFamily
 import ro.vatra.ui.theme.VatraDimens
 
 private const val TAG = "VatraMinor"
@@ -73,6 +74,9 @@ fun MinorHomeScreen(nav: NavController) {
     LaunchedEffect(Unit) {
         helpsSomeone = Session.supported().isNotEmpty()
         if (!ShieldController.running.value && prepareVpnIntent(context).isPrepared) ShieldController.start(context)
+        // Altcineva (ex. bunica) l-a putut alege om de sprijin după ce a intrat în familie.
+        loadFamily()
+        helpsSomeone = Session.supported().isNotEmpty()
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { privateDnsStrict = isPrivateDnsStrict(context) }
 
@@ -120,6 +124,8 @@ fun MinorHomeScreen(nav: NavController) {
         Text(ShieldTexts.blockedToday(blockedToday), style = MaterialTheme.typography.titleMedium)
         BigButton("Ajutor acum", onClick = { HelpNowLauncher.open(nav) })
         if (helpsSomeone) BigOutlinedButton("Cererile de ajutor", onClick = { nav.navigate(Routes.helperInbox) })
+        BigOutlinedButton("Familia mea", onClick = { nav.navigate(Routes.family) })
+        BigOutlinedButton("Oamenii mei de sprijin", onClick = { nav.navigate(Routes.helpers) })
         BigOutlinedButton("Jurnal", onClick = { nav.navigate(Routes.journal) })
         BigOutlinedButton("Ce se trimite despre mine", onClick = { nav.navigate(Routes.consents) })
     }

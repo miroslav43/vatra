@@ -107,6 +107,46 @@ data class ConsentUpdate(
     val revoked: Boolean? = null,
 )
 
+/** `POST /me/consents`: acordul meu pentru un om de sprijin activ (titularul sunt eu). */
+@Serializable
+data class ConsentCreate(
+    @SerialName("recipient_id") val recipientId: String,
+    @SerialName("auto_send") val autoSend: Boolean,
+    @SerialName("signal_type") val signalType: SignalType = SignalType.HELP_REQUEST,
+) {
+    init {
+        require(recipientId.length in 1..MEMBER_ID_MAX_LENGTH) { "recipient_id: 1–$MEMBER_ID_MAX_LENGTH caractere" }
+        require(signalType == SignalType.HELP_REQUEST) { "signal_type: doar HELP_REQUEST" }
+    }
+}
+
+@Serializable
+data class FamilyDetail(
+    val id: String,
+    val name: String,
+    @SerialName("time_zone") val timeZone: String,
+)
+
+/** `GET /me/family`: doar familia mea; `helpers`/`supported` ca la `accept`, din legăturile active. */
+@Serializable
+data class MyFamilyResponse(
+    val family: FamilyDetail,
+    val members: List<MemberOut>,
+    val helpers: List<PersonRef> = emptyList(),
+    val supported: List<PersonRef> = emptyList(),
+)
+
+/** `PUT /me/helpers`: oamenii mei de sprijin, în ordinea priorității (primul e anunțat primul). */
+@Serializable
+data class HelpersUpdate(
+    @SerialName("helper_ids") val helperIds: List<String>,
+) {
+    init {
+        require(helperIds.size <= MAX_HELPERS) { "helper_ids: cel mult $MAX_HELPERS" }
+        require(helperIds.all { it.length in 1..MEMBER_ID_MAX_LENGTH }) { "helper_ids: id-uri invalide" }
+    }
+}
+
 @Serializable
 data class JournalEntryOut(
     val id: String,

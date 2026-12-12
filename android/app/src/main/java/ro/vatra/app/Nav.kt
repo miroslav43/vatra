@@ -24,6 +24,8 @@ import ro.vatra.core.model.Role
 import ro.vatra.ui.consents.ConsentsScreen
 import ro.vatra.ui.elder.ElderHomeScreen
 import ro.vatra.ui.elder.HelpNowScreen
+import ro.vatra.ui.family.FamilyScreen
+import ro.vatra.ui.family.HelpersScreen
 import ro.vatra.ui.helper.HelperInboxScreen
 import ro.vatra.ui.helper.RequestScreen
 import ro.vatra.ui.journal.JournalScreen
@@ -47,6 +49,8 @@ object Routes {
     const val block = "block/{domain}/{category}"
     const val journal = "journal"
     const val consents = "consents"
+    const val family = "family"
+    const val helpers = "helpers"
 
     const val ARG_INCIDENT_ID = "incidentId"
     const val ARG_DOMAIN = "domain"
@@ -105,6 +109,8 @@ fun VatraNavHost(nav: NavHostController, startDestination: String, modifier: Mod
         }
         composable(Routes.journal) { JournalScreen(nav) }
         composable(Routes.consents) { ConsentsScreen(nav) }
+        composable(Routes.family) { FamilyScreen(nav) }
+        composable(Routes.helpers) { HelpersScreen(nav) }
     }
 }
 

@@ -170,6 +170,10 @@ const val PUSH_TOKEN_MAX_LENGTH = 4096
 const val CHECK_TEXT_MAX_LENGTH = 5000
 const val CHECK_SENDER_MAX_LENGTH = 200
 const val APPEAL_REASON_MAX_LENGTH = 500
+const val MEMBER_ID_MAX_LENGTH = 80
+
+/** Câți oameni de sprijin își poate alege cineva (`PUT /me/helpers`); ordinea = cine e anunțat primul. */
+const val MAX_HELPERS = 5
 
 fun isValidRequestId(value: String): Boolean = REQUEST_ID_REGEX.matches(value)
 

@@ -1,7 +1,9 @@
 """`GET /inbox`: cererile pentru omul de sprijin și starea scutului pentru adulți.
 
 Fără conținut: doar tipul, cine, situația din catalog, urgența, starea. Accesul se
-recalculează la fiecare citire (regula 9). Citirea marchează livrările ca DELIVERED.
+recalculează la fiecare citire (regula 9, `family.access`): HELP_NOW doar cât destinatarul e
+om de sprijin activ, HELP_REQUEST doar cu acordul sub care a plecat cererea. Citirea marchează
+livrările ca DELIVERED.
 """
 
 from __future__ import annotations
@@ -21,7 +23,7 @@ from app.contracts import (
     Urgency,
 )
 from app.db import Delivery, Incident, Member, Signal
-from app.family.access import may_receive, owners_granting
+from app.family.access import RecipientRights, may_receive, recipient_rights
 from app.family.deliveries import mark_delivered
 
 INBOX_LIMIT = 50
@@ -56,11 +58,11 @@ def _help_items(db: Session, member: Member, now: datetime) -> tuple[list[InboxI
         .order_by(Signal.created_at.desc())
         .limit(INBOX_LIMIT)
     ).all()
-    owners = owners_granting(db, member.id, SignalType.HELP_REQUEST, now)
+    rights = recipient_rights(db, member.id, (row[1] for row in rows), now)
     items: list[InboxItem] = []
     delivery_ids: list[str] = []
     for delivery_id, signal, incident_id, state, subject_row in rows:
-        if not may_receive(signal.type, subject_row, member, owners):
+        if not may_receive(signal, subject_row, member, rights):
             continue
         delivery_ids.append(delivery_id)
         items.append(
@@ -96,7 +98,7 @@ def _shield_items(db: Session, member: Member) -> tuple[list[InboxItem], list[st
     items: list[InboxItem] = []
     delivery_ids: list[str] = []
     for delivery_id, signal, subject_row in rows:
-        if not may_receive(signal.type, subject_row, member, ()):
+        if not may_receive(signal, subject_row, member, RecipientRights()):
             continue
         delivery_ids.append(delivery_id)
         items.append(

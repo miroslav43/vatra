@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Texte doar pentru componentele benzii D (sensors/share, sensors/call, sensors/context). -->
+<resources>
+    <string name="accessibility_description_call">Vatra vede doar ce aplicație este deschisă (de exemplu, aplicația băncii în timpul unui apel) și îți arată avertizările mari peste ecranul de apel. Cât timp serviciul este pornit, Vatra poate asculta apelul pus pe difuzor, numai cu o notificare vizibilă; sunetul nu se salvează nicăieri. Nu citește ce scrie pe ecran și nu apasă nimic în locul tău. Poți opri serviciul oricând din setări.</string>
+</resources>

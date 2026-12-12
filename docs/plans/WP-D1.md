@@ -66,3 +66,36 @@ WP-B1 durează 5 h, WP-D1 3 h, iar acceptarea 1 h după E2.
 ## Note de la agent
 
 _Aici agentul notează ce lipsește din contracte, ce a rămas de verificat pe telefon și orice abatere._
+
+**Ce s-a făcut (pachetul `ro.vatra.sensors.share`)**
+- `ShareActivity` primește `ACTION_SEND` cu `text/plain` și `image/*` (citește și din `ClipData` când lipsește `EXTRA_STREAM`/`EXTRA_TEXT`). Fără sesiune: „Deschide întâi Vatra și intră în familie”, cu butonul „Deschide Vatra”.
+- `Ocr.extractText(context, uri)` folosește ML Kit Latin, local. Imaginea nu pleacă de pe telefon; serverul primește doar textul, cu `source = share_image`.
+- `ShareViewModel`: textul e tăiat la `CHECK_TEXT_MAX_LENGTH`, apoi `VatraApi.check` cu limită de 10 s. Când nu e rețea, la timeout, la 5xx sau la un răspuns care nu se poate citi, trece la `LocalRules`. Ecranul arată atunci „Verificare fără internet”. Un 4xx afișează `NetErrors.userMessage(e)`.
+- `LocalRules.check(text)` are 6 reguli: număr schimbat, cerere de cod (cu negația „nu da codul nimănui” tratată ca SMS legitim), „cont sigur”, link cu taxă (plus colet), premiu, urgență cu bani. Textul e normalizat (fără diacritice, litere mici).
+- `CheckResultScreen`: titlu, etichete românești (`PatternLabels`), detaliu și trei butoane:
+  - „Sun pe cineva cunoscut” face `ACTION_DIAL` către primul helper (`HelperActions`);
+  - „Cere părerea lui X” face `HelpQueue.enqueue(HELP_REQUEST, ASKED_FOR_OPINION, requestId = "req_" + checkId.removePrefix("chk_"))`. După apăsare, butonul se dezactivează și ecranul arată starea din outbox;
+  - „Sar peste” închide ecranul fără să trimită nimic.
+- Când riscul e `none`: „Nu am observat nimic suspect” și un singur buton, „Bine”.
+- Genitivul și acordul pentru nume sunt în `RomanianNames` („lui Andrei”, „Ioanei”, „L-am anunțat pe…/Am anunțat-o pe…”).
+
+**Abateri**
+- La verificarea fără internet nu există `check_id`, așa că `request_id` e `req_<uuid>`, nou pentru fiecare rezultat. Apăsările repetate pe același ecran rămân o singură cerere.
+- Un rezultat lăsat în fundal (omul pleacă spre Telefon sau Acasă) se închide singur. Altfel, o partajare nouă aducea în față rezultatul VECHI (văzut pe emulator). Ecranul stins și rotirea nu îl închid.
+- `ShareActivity` servește și ca ecran întreg de rezervă pentru avertizările din apel (`CallAlerts.ACTION_SHOW`, vezi WP-D2), pentru că nu aveam voie să adaug activități noi în manifest.
+
+**Verificat pe emulator (API 36, backend fals local)**
+- Ecranul fără sesiune.
+- Verificarea online: cererea are doar `source` și `text`, apoi apar titlul, etichetele, detaliul și cele 3 butoane.
+- „Cere părerea” apăsat de mai multe ori dă un singur rând în outbox (`ASKED_FOR_OPINION`, `PENDING`).
+- „Sun pe cineva” deschide aplicația Telefon cu numărul helperului, fără apel automat.
+- Mesajul legitim („Coletul… ajunge azi”) dă „Nu am observat nimic suspect” și butonul „Bine”.
+- Fără rețea, apare eticheta „Verificare fără internet” cu „Nu da niciun cod!”.
+- O imagine (captură de ecran) e citită cu OCR, iar serverul primește doar textul (`share_image`).
+- `assembleDebug lintDebug`: 0 erori. Singurul avertisment e `UnusedResources` pentru `accessibility_description` din `strings.xml` (banda C), care acum e înlocuit de `accessibility_description_call`.
+
+**De verificat pe telefon**
+- Partajare din WhatsApp și din Mesaje: text, apoi captură de ecran. Unele aplicații dau URI-uri care expiră repede.
+- OCR pe o captură reală cu diacritice.
+- Capăt la capăt cu backendul real: `/v1/companion/check` și golirea outbox-ului de către workerul HelpQueue (WP-C1; acum e stub).
+

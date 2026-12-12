@@ -70,11 +70,16 @@
                 android:resource="@xml/accessibility_config" />
         </service>
 
-        <!-- F1: ascultarea apelului pe difuzor, cu notificare vizibilă (WP-D2). -->
+        <!--
+          F1: ascultarea apelului pe difuzor, cu notificare vizibilă (WP-D2).
+          shortService (fără permisiune) e doar plasa de siguranță din Android 14+: dacă sistemul refuză
+          tipul microphone pentru o pornire din fundal, serviciul intră scurt în prim-plan și se oprește
+          imediat, în loc ca sistemul să închidă aplicația. Microfonul se folosește doar cu tipul microphone.
+        -->
         <service
             android:name=".sensors.call.CallListenService"
             android:exported="false"
-            android:foregroundServiceType="microphone" />
+            android:foregroundServiceType="microphone|shortService" />
 
         <!-- F1: număr necunoscut; lasă mereu apelul să treacă (WP-D2). -->
         <service

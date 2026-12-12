@@ -69,7 +69,9 @@ class OutboxStatus(StrEnum):
 
 class AppealStatus(StrEnum):
     OPEN = "OPEN"
-    RESOLVED = "RESOLVED"
+    RESOLVED = "RESOLVED"  # nefolosit; rămâne pentru rândurile vechi
+    ACCEPTED = "ACCEPTED"  # recenzentul a deblocat domeniul (ALLOW)
+    REJECTED = "REJECTED"  # recenzentul l-a lăsat blocat (BLOCK)
 
 
 # ------------------------------------------------------------------ motorul
@@ -314,3 +316,6 @@ class DomainAppeal(Base):
     reason: Mapped[str] = mapped_column(String(APPEAL_REASON_LENGTH), default="")
     status: Mapped[str] = mapped_column(String(ENUM_LENGTH), default=AppealStatus.OPEN.value)
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+from app import db_shield_lists  # noqa: E402,F401  (tabelele noi ale scutului, pentru create_all)

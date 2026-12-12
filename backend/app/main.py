@@ -1,6 +1,7 @@
 """Aplicația FastAPI: toate routerele sub /v1, `GET /v1/health`.
 
 Pornire: `uvicorn app.main:app`. La pornire verifică variabilele de mediu și creează tabelele.
+Pagina web pentru omul de sprijin stă sub `/v1/web/` (`api/routes_web.py`, fișierele în `app/web/`).
 Logurile conțin doar identificatori și durate, niciodată text, transcrieri sau domenii.
 """
 
@@ -24,6 +25,7 @@ from app.api import (
     routes_incidents,
     routes_me,
     routes_shield,
+    routes_web,
 )
 from app.config import settings
 from app.contracts import HealthResponse
@@ -98,6 +100,7 @@ for _module in (
     routes_me,
     routes_companion,
     routes_shield,
+    routes_web,
 ):
     app.include_router(_module.router, prefix=API_PREFIX)
 

@@ -314,3 +314,7 @@ class DomainAppeal(Base):
     reason: Mapped[str] = mapped_column(String(APPEAL_REASON_LENGTH), default="")
     status: Mapped[str] = mapped_column(String(ENUM_LENGTH), default=AppealStatus.OPEN.value)
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+# Tabelele noi din coloana „Țintă” (Legătură, PROPOSAL, ALL_GOOD): importate aici ca să intre în metadata.
+from app import db_connection  # noqa: E402,F401

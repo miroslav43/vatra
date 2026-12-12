@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.contracts import GateDecision
 from app.db import Signal, utcnow
+from app.family.connection_signals import record_connection_signal
 from app.family.deliveries import record_status_signal
 from app.family.helpers import names_in_order
 from app.family.incidents import existing_outcome, open_incident
@@ -28,8 +29,14 @@ from app.gate.result import GateResult, Reason
 log = logging.getLogger("vatra.gate")
 
 
-def submit(db: Session, signal: Mapping[str, Any], *, auto: bool = False) -> GateResult:
-    """Trece semnalul prin poartă. `auto=True`: pornit fără apăsarea omului (ex. apelul la risc mare)."""
+def submit(
+    db: Session, signal: Mapping[str, Any], *, auto: bool = False, to: str | None = None
+) -> GateResult:
+    """Trece semnalul prin poartă. `auto=True`: pornit fără apăsarea omului (ex. apelul la risc mare).
+
+    `to`: destinatarul, doar pentru PROPOSAL și ALL_GOOD (nu e câmp al semnalului; poarta verifică
+    legătura, respectiv acordul). Celelalte tipuri își iau destinatarii din reguli.
+    """
     started = time.monotonic()
     if not isinstance(signal, Mapping):
         _log("", None, None, auto, GateDecision.REJECT, Reason.BAD_VALUE.value, 0, started)
@@ -45,7 +52,7 @@ def submit(db: Session, signal: Mapping[str, Any], *, auto: bool = False) -> Gat
         return replay
 
     now = utcnow()
-    evaluation = evaluate(signal, load_context(db, subject_id), now, auto=auto)
+    evaluation = evaluate(signal, load_context(db, subject_id), now, auto=auto, to=to)
     if evaluation.decision is GateDecision.REJECT:
         _journal(db, evaluation, evaluation.recipients, now)
         _log_evaluation(evaluation, auto, 0, started)
@@ -101,6 +108,8 @@ def _deliver(db: Session, evaluation: Evaluation, now: datetime) -> DeliveredSig
             request_id=request_id_of(record.signal_id),
             now=now,
         )
+    if record.details_row() is not None:
+        return record_connection_signal(db, record, evaluation.recipients, now)  # PROPOSAL, ALL_GOOD
     return record_status_signal(db, record, evaluation.recipients, now)
 
 

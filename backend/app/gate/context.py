@@ -51,6 +51,12 @@ class GateContext:
     helpers: tuple[str, ...] = ()        # legăturile active, după prioritate
     grants: tuple[GrantInfo, ...] = ()   # consimțămintele în care subiectul este titular
     adults: tuple[str, ...] = ()         # membrii ADULT ai familiei subiectului, fără el
+    supported: tuple[str, ...] = ()      # cei pe care subiectul îi sprijină (legături active)
+    family: tuple[str, ...] = ()         # toți membrii familiei subiectului, fără el
+
+    def linked(self, member_id: str) -> bool:
+        """Legătură activă în oricare sens, cu un membru din aceeași familie (PROPOSAL)."""
+        return member_id in self.family and (member_id in self.helpers or member_id in self.supported)
 
     def grant(self, grant_id: str) -> GrantInfo | None:
         return next((g for g in self.grants if g.id == grant_id), None)
@@ -106,4 +112,20 @@ def load_context(db: Session, subject_id: str | None) -> GateContext:
             .order_by(Member.created_at, Member.id)
         )
     )
-    return GateContext(subject=subject, helpers=helpers, grants=grants, adults=adults)
+    supported = tuple(
+        db.scalars(
+            select(SupportLink.supported_id)
+            .where(SupportLink.helper_id == subject.id, SupportLink.active.is_(True))
+            .order_by(SupportLink.supported_id)
+        )
+    )
+    family = tuple(
+        db.scalars(
+            select(Member.id)
+            .where(Member.family_id == subject.family_id, Member.id != subject.id)
+            .order_by(Member.created_at, Member.id)
+        )
+    )
+    return GateContext(
+        subject=subject, helpers=helpers, grants=grants, adults=adults, supported=supported, family=family
+    )

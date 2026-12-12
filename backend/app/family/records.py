@@ -6,13 +6,21 @@ nimic în afara câmpurilor din `SIGNAL_FIELDS` (00-MASTER §3).
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
 from app.contracts import SignalType
 
 SIGNAL_ID_PREFIX = "sig_"
+# Coloanele tabelului `signals`. Restul câmpurilor semnalelor noi (PROPOSAL, ALL_GOOD) stau în
+# `signal_details` (create_all nu adaugă coloane la un tabel existent).
+SIGNAL_COLUMNS: tuple[str, ...] = (
+    "signal_id", "type", "subject_id", "created_at", "situation", "urgency",
+    "grant_id", "grant_version", "active",
+)
+DETAIL_COLUMNS: tuple[str, ...] = ("kind", "period_days", "messages_checked", "warnings", "help_requests")
+_WITH_DETAILS: frozenset[str] = frozenset({SignalType.PROPOSAL.value, SignalType.ALL_GOOD.value})
 
 
 @dataclass(frozen=True)
@@ -26,9 +34,21 @@ class SignalRecord:
     grant_id: str | None = None
     grant_version: int | None = None
     active: bool | None = None
+    kind: str | None = None                 # PROPOSAL: valoarea din ProposalKind
+    period_days: int | None = None          # ALL_GOOD: doar numere
+    messages_checked: int | None = None
+    warnings: int | None = None
+    help_requests: int | None = None
 
     def as_row(self) -> dict[str, Any]:
-        return asdict(self)
+        """Rândul din `signals` (fără câmpurile din `signal_details`)."""
+        return {name: getattr(self, name) for name in SIGNAL_COLUMNS}
+
+    def details_row(self) -> dict[str, Any] | None:
+        """Rândul din `signal_details`, doar pentru PROPOSAL și ALL_GOOD."""
+        if self.type not in _WITH_DETAILS:
+            return None
+        return {"signal_id": self.signal_id, **{name: getattr(self, name) for name in DETAIL_COLUMNS}}
 
     @property
     def is_help(self) -> bool:

@@ -25,10 +25,13 @@ log = logging.getLogger("vatra.worker.fcm")
 TITLE = "Vatra"
 HELP_BODY = "Ai o cerere de ajutor"
 SHIELD_BODY = "O protecție s-a oprit"
+PROPOSAL_BODY = "Cineva din familie vrea să vorbiți"  # fără nume: numele se vede doar în aplicație
 BODIES: dict[str, str] = {
     SignalType.HELP_REQUEST.value: HELP_BODY,
     SignalType.HELP_NOW.value: HELP_BODY,
     SignalType.SHIELD_STATUS.value: SHIELD_BODY,
+    SignalType.PROPOSAL.value: PROPOSAL_BODY,
+    # ALL_GOOD nu are notificare (principiul 9): rezumatul se vede doar în inbox.
 }
 _APP_NAME = "vatra"
 

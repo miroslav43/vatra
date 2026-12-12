@@ -60,6 +60,14 @@ class SignalType(StrEnum):
     HELP_REQUEST = "HELP_REQUEST"
     HELP_NOW = "HELP_NOW"
     SHIELD_STATUS = "SHIELD_STATUS"
+    PROPOSAL = "PROPOSAL"      # „aș vrea să vorbim”, apăsat de om (coloana Țintă)
+    ALL_GOOD = "ALL_GOOD"      # rezumatul săptămânal, doar numere (coloana Țintă)
+
+
+class ProposalKind(StrEnum):
+    """Catalogul fix al propunerilor: nu poate transporta text liber."""
+
+    CALL_ME = "CALL_ME"  # „aș vrea să vorbim”
 
 
 class Situation(StrEnum):
@@ -134,6 +142,13 @@ SIGNAL_FIELDS: dict[SignalType, frozenset[str]] = {
     ),
     SignalType.SHIELD_STATUS: frozenset(
         {"signal_id", "type", "subject_id", "active", "created_at"}
+    ),
+    SignalType.PROPOSAL: frozenset(
+        {"signal_id", "type", "subject_id", "kind", "created_at"}
+    ),
+    SignalType.ALL_GOOD: frozenset(
+        {"signal_id", "type", "subject_id", "period_days", "messages_checked",
+         "warnings", "help_requests", "created_at"}
     ),
 }
 
@@ -284,10 +299,13 @@ class ConsentUpdate(Model):
 
 
 class ConsentCreate(Model):
-    """`POST /me/consents`: acordul meu pentru un om de sprijin activ (titularul sunt eu)."""
+    """`POST /me/consents`: acordul meu pentru un om de sprijin activ (titularul sunt eu).
+
+    ALL_GOOD (rezumatul săptămânal) pleacă automat, deci cere `auto_send=true`; un minor nu îl poate da.
+    """
 
     recipient_id: str = Field(min_length=1, max_length=MEMBER_ID_MAX_LENGTH)
-    signal_type: Literal[SignalType.HELP_REQUEST]
+    signal_type: Literal[SignalType.HELP_REQUEST, SignalType.ALL_GOOD]
     auto_send: bool
 
 
@@ -374,6 +392,13 @@ class InboxItem(Model):
     active: bool | None = None
     state: IncidentState | None = None
     created_at: datetime
+    # PROPOSAL și ALL_GOOD (fără incident): semnalul, propunerea din catalog și numerele rezumatului
+    signal_id: str | None = None
+    proposal_kind: ProposalKind | None = None
+    period_days: int | None = None
+    messages_checked: int | None = None
+    warnings: int | None = None
+    help_requests: int | None = None
 
 
 class StateResponse(Model):

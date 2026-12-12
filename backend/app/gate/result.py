@@ -22,6 +22,10 @@ class Reason(StrEnum):
     NO_RECIPIENT = "NO_RECIPIENT"
     BAD_VALUE = "BAD_VALUE"                 # un câmp are tipul sau forma greșită
     DUPLICATE_SIGNAL = "DUPLICATE_SIGNAL"   # signal_id folosit deja de alt titular
+    # coloana „Țintă” (PROPOSAL, ALL_GOOD)
+    MANUAL_ONLY = "MANUAL_ONLY"             # PROPOSAL pornit automat: pleacă doar apăsat de om
+    NOT_LINKED = "NOT_LINKED"               # PROPOSAL către cineva fără legătură activă cu titularul
+    MINOR_SUBJECT = "MINOR_SUBJECT"         # ALL_GOOD despre un minor (principiul 6)
 
 
 @dataclass(frozen=True)

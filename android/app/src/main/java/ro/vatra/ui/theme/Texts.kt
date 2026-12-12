@@ -23,11 +23,13 @@ private val RO: Locale = Locale.forLanguageTag("ro-RO")
 private val TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", RO)
 private val DATE_TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMMM, HH:mm", RO)
 
-/** Numele tipului de semnal: „Cerere de ajutor”, „Ajutor acum”, „Starea scutului”. */
+/** Numele tipului de semnal: „Cerere de ajutor”, „Ajutor acum”, „Starea scutului”, „Rezumat săptămânal”. */
 fun signalTypeLabel(type: SignalType): String = when (type) {
     SignalType.HELP_REQUEST -> "Cerere de ajutor"
     SignalType.HELP_NOW -> "Ajutor acum"
     SignalType.SHIELD_STATUS -> "Starea scutului"
+    SignalType.PROPOSAL -> "Propunere: hai să vorbim"
+    SignalType.ALL_GOOD -> "Rezumat săptămânal"
 }
 
 /** Situația, așa cum o citește omul de sprijin (fără conținut: doar categoria din catalog). */

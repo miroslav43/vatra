@@ -20,6 +20,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.navigation.NavController
+import ro.vatra.ui.connection.ConnectionSuggestion
+import ro.vatra.ui.connection.FamilySignalsSection
 import ro.vatra.app.Routes
 import ro.vatra.app.onboarding.ProtectionSetup
 import ro.vatra.app.onboarding.isCallProtectionReady
@@ -85,6 +87,8 @@ fun ElderHomeScreen(nav: NavController) {
             MessageBox("Nu ai ales încă oamenii tăi de sprijin. Fără ei, cererea de ajutor nu are cui să plece.", MessageKind.INFO)
             BigButton(text = "Alege oamenii de sprijin", color = VatraColors.Calm, onClick = { nav.navigate(Routes.helpers) })
         }
+        ConnectionSuggestion()  // agentul Legătură: doar pentru omul de pe acest telefon
+        FamilySignalsSection()  // propunerile „ar vrea să vorbiți” și rezumatele primite
 
         if (listening) {
             SecondaryButton(text = "Oprește ascultarea", onClick = { CallListenService.stop(context) })

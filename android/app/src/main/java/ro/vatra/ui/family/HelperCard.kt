@@ -31,6 +31,7 @@ data class HelperCardActions(
     val onAutoSend: (Boolean) -> Unit,
     val onAllowManual: () -> Unit,
     val onPhone: () -> Unit,
+    val onSummary: ((Boolean) -> Unit)? = null,  // rezumatul săptămânal; null = nu se poate (minor)
 )
 
 /**
@@ -48,6 +49,7 @@ fun HelperCard(
     phone: String?,
     busy: Boolean,
     actions: HelperCardActions,
+    summary: ConsentOut? = null,
 ) {
     InfoCard {
         Text("$position. ${person.displayName}", style = MaterialTheme.typography.titleLarge)
@@ -64,7 +66,36 @@ fun HelperCard(
         AutoSendRow(checked = grant?.autoSend == true, enabled = !busy, onChange = actions.onAutoSend)
         Text(consentText(person.displayName, grant), style = MaterialTheme.typography.bodyMedium)
         if (grant == null) SmallLink("Permite cererile, doar când le trimit eu", onClick = actions.onAllowManual)
+        actions.onSummary?.let { onSummary ->
+            SummaryRow(person.displayName, checked = summary != null, enabled = !busy, onChange = onSummary)
+        }
         PhoneRow(person.displayName, phone, actions.onPhone)
+    }
+}
+
+/** „Trimite-i lui Andrei un rezumat săptămânal (doar numere)”: acordul ALL_GOOD. */
+@Composable
+private fun SummaryRow(name: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = VatraDimens.ButtonHeight)
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
+    ) {
+        Text(
+            "Trimite-i ${RomanianNames.genitive(name)} un rezumat săptămânal (doar numere)",
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f),
+        )
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+    }
+    if (checked) {
+        Text(
+            "O dată pe săptămână: câte mesaje ai verificat, câte avertizări și câte cereri de ajutor. " +
+                "Fără mesaje, fără nume, fără ore.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 

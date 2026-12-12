@@ -67,6 +67,29 @@ object RomanianNames {
         }
     }
 
+    /** Sugestia Legăturii: „Vrei să-l suni pe Andrei?” / „Vrei s-o suni pe Ioana?”. */
+    fun wantToCall(name: String?): String {
+        val clean = name?.trim().orEmpty()
+        return when {
+            clean.isEmpty() -> "Vrei să suni pe cineva din familie?"
+            isFeminine(clean) -> "Vrei s-o suni pe $clean?"
+            else -> "Vrei să-l suni pe $clean?"
+        }
+    }
+
+    /** „Anunță-l că vrei să vorbiți” / „Anunț-o că vrei să vorbiți”. */
+    fun letKnowYouWantToTalk(name: String?): String {
+        val clean = name?.trim().orEmpty()
+        return when {
+            clean.isEmpty() -> "Anunță că vrei să vorbiți"
+            isFeminine(clean) -> "Anunț-o că vrei să vorbiți"
+            else -> "Anunță-l că vrei să vorbiți"
+        }
+    }
+
+    /** „Am anunțat-o pe Ioana că vrei să vorbiți.” / „L-am anunțat pe Andrei că vrei să vorbiți.” */
+    fun notifiedWantToTalk(name: String?): String = notified(name).removeSuffix(".") + " că vrei să vorbiți."
+
     /** Titlul ecranului bunicii sau al bunicului: „Ești protejată” / „Ești protejat”. */
     fun youAreProtected(name: String): String = if (isFeminine(name)) "Ești protejată" else "Ești protejat"
 

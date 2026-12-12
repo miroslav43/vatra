@@ -13,6 +13,11 @@ private val MAIN_FIELD_LABELS = mapOf(
     "situation" to "situația",
     "urgency" to "urgența",
     "active" to "dacă scutul e pornit",
+    "kind" to "propunerea (de exemplu „hai să vorbim”)",
+    "period_days" to "câte zile cuprinde rezumatul",
+    "messages_checked" to "câte mesaje ai verificat",
+    "warnings" to "câte avertizări ai primit",
+    "help_requests" to "câte cereri de ajutor ai trimis",
 )
 
 /** Câmpurile tehnice: coduri și ore, fără informație despre om. */
@@ -34,6 +39,11 @@ private val REJECTION_REASONS = mapOf(
     "NOT_AUTO_SEND" to "nu ai ales trimiterea automată",
     "UNKNOWN_TYPE" to "tip de semnal necunoscut",
     "NO_RECIPIENT" to "nu era nimeni care să-l primească",
+    "BAD_VALUE" to "o valoare nu era corectă",
+    "DUPLICATE_SIGNAL" to "codul semnalului era folosit deja",
+    "MANUAL_ONLY" to "pleacă doar când apeși tu",
+    "NOT_LINKED" to "nu e unul dintre oamenii tăi de sprijin",
+    "MINOR_SUBJECT" to "despre copii nu pleacă rezumate",
 )
 
 /**

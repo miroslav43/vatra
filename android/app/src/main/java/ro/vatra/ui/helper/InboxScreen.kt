@@ -13,6 +13,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavController
 import kotlinx.coroutines.sync.Mutex
+import ro.vatra.ui.connection.ConnectionSuggestion
+import ro.vatra.ui.connection.FAMILY_SIGNAL_KINDS
+import ro.vatra.ui.connection.FamilySignalList
 import ro.vatra.app.Routes
 import ro.vatra.core.model.InboxItem
 import ro.vatra.core.model.SignalType
@@ -70,7 +73,12 @@ fun HelperInboxScreen(nav: NavController) {
         if (current == null) {
             if (error == null) LoadingBlock()
         } else {
-            InboxContent(current, onOpen = { incidentId -> nav.navigate(Routes.request(incidentId)) })
+            ConnectionSuggestion()  // agentul Legătură: doar pentru omul de pe acest telefon
+            InboxContent(
+                current,
+                onOpen = { incidentId -> nav.navigate(Routes.request(incidentId)) },
+                onFamilyChanged = { InboxEvents.requestRefresh() },
+            )
         }
         SmallLink("Familia mea", onClick = { nav.navigate(Routes.family) })
         SmallLink("Oamenii mei de sprijin", onClick = { nav.navigate(Routes.helpers) })
@@ -80,15 +88,18 @@ fun HelperInboxScreen(nav: NavController) {
 }
 
 @Composable
-private fun InboxContent(items: List<InboxItem>, onOpen: (String) -> Unit) {
-    val requests = items.filter { it.kind != SignalType.SHIELD_STATUS }
+private fun InboxContent(items: List<InboxItem>, onOpen: (String) -> Unit, onFamilyChanged: () -> Unit) {
+    val requests = items.filter { it.kind != SignalType.SHIELD_STATUS && it.kind !in FAMILY_SIGNAL_KINDS }
     val shields = items.filter { it.kind == SignalType.SHIELD_STATUS }
-    if (requests.isEmpty()) {
+    val family = items.filter { it.kind in FAMILY_SIGNAL_KINDS }
+    if (requests.isEmpty() && family.none { it.kind == SignalType.PROPOSAL }) {
         Text(
             "Nicio cerere acum. Te anunțăm când cineva are nevoie de tine.",
             style = MaterialTheme.typography.bodyLarge,
         )
     }
+    // „Maria ar vrea să vorbiți” (cu „Sun-o acum” și „Am vorbit”) și rezumatele săptămânale, doar citire
+    FamilySignalList(family, onChanged = onFamilyChanged)
     requests.forEach { item -> HelpRequestCard(item, onOpen) }
     if (shields.isNotEmpty()) {
         Text("Protecții", style = MaterialTheme.typography.titleLarge)

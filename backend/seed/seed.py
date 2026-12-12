@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import delete, text
+from sqlalchemy import delete, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -22,6 +22,7 @@ from app.contracts import Role, SignalType
 from app.db import (
     Base,
     ConsentGrant,
+    Device,
     Family,
     Invite,
     Member,
@@ -155,8 +156,14 @@ def main(argv: Sequence[str] | None = None) -> None:
         if args.reset:
             reset_all(db)
         elif args.codes == "random":
-            # codurile vechi (inclusiv cele de demo) nu mai trebuie să meargă
+            # codurile vechi (inclusiv cele de demo) nu mai trebuie să meargă, iar dispozitivele
+            # intrate cu ele se deconectează: telefoanele intră din nou cu codurile noi
             db.execute(delete(Invite))
+            db.execute(
+                update(Device)
+                .where(Device.member_id.in_([m["id"] for m in MEMBERS]), Device.revoked_at.is_(None))
+                .values(revoked_at=utcnow(), push_token=None)
+            )
         inserted = seed_family(db, codes)
 
     summary = ", ".join(f"{table} +{count}" for table, count in inserted.items())
@@ -167,6 +174,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             f"{member['display_name']}: {code}" for member, code in zip(MEMBERS, codes, strict=True)
         )
         print(f"coduri de invitație (notează-le acum, nu se mai afișează): {names}")
+        print("dispozitivele vechi ale familiei de demo sunt deconectate; intrați din nou cu codurile noi")
 
 
 if __name__ == "__main__":

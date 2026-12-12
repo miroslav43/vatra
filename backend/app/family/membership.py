@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import secrets
+import unicodedata
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -26,6 +27,7 @@ _CODE_ATTEMPTS = 5
 _BAD_TIME_ZONE = "Fusul orar nu este valid (exemplu: Europe/Bucharest)."
 _ONLY_ADULTS = "Doar un adult din această familie poate crea invitații."
 _NO_CODE = "Nu am putut genera un cod de invitație. Încearcă din nou."
+_BAD_NAME = "Numele nu poate conține tab, rând nou sau alte caractere ascunse. Scrie-l din nou."
 
 
 @dataclass(frozen=True)
@@ -41,11 +43,11 @@ def create_family(db: Session, body: CreateFamilyRequest, token_hash: str, now: 
         ZoneInfo(body.time_zone)
     except (ZoneInfoNotFoundError, ValueError) as exc:
         raise errors.invalid(_BAD_TIME_ZONE) from exc
-    family = Family(id=new_id("fam"), name=body.family_name.strip(), time_zone=body.time_zone)
+    family = Family(id=new_id("fam"), name=_clean_name(body.family_name), time_zone=body.time_zone)
     member = Member(
         id=new_id("mem"),
         family_id=family.id,
-        display_name=body.display_name.strip(),
+        display_name=_clean_name(body.display_name),
         role=Role.ADULT.value,
         is_minor=False,
         created_at=now,
@@ -67,13 +69,14 @@ def create_invite(
     """Cod de unică folosință, valabil 7 zile; membrul nou se creează la `accept`."""
     if member.family_id != family_id or member.role != Role.ADULT.value:
         raise errors.forbidden(_ONLY_ADULTS)
+    display_name = _clean_name(body.display_name)
     code = _unused_code(db)
     db.add(
         Invite(
             code=code,
             family_id=family_id,
             role=body.role.value,
-            display_name=body.display_name.strip(),
+            display_name=display_name,
             member_id=None,
             expires_at=now + INVITE_TTL,
             max_uses=INVITE_MAX_USES,
@@ -83,7 +86,14 @@ def create_invite(
     db.flush()
     # Codul nu intră în log (este un secret de unică folosință).
     log.info("invite.created family_id=%s role=%s by=%s", family_id, body.role.value, member.id)
-    return InviteOut(code=code, role=body.role, display_name=body.display_name.strip())
+    return InviteOut(code=code, role=body.role, display_name=display_name)
+
+
+def _clean_name(value: str) -> str:
+    """Numele fără spațiile de la capete; refuză caracterele de control (tab, rând nou, …)."""
+    if any(unicodedata.category(char) == "Cc" for char in value.strip()):
+        raise errors.invalid(_BAD_NAME)
+    return value.strip()
 
 
 def _unused_code(db: Session) -> str:

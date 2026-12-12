@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -42,6 +43,7 @@ import ro.vatra.core.model.NAME_MAX_LENGTH
 import ro.vatra.core.model.Role
 import ro.vatra.core.net.Net
 import ro.vatra.sensors.share.RomanianNames
+import ro.vatra.sensors.share.ShareActivity
 import ro.vatra.ui.theme.BigButton
 import ro.vatra.ui.theme.InfoCard
 import ro.vatra.ui.theme.LoadingBlock
@@ -205,8 +207,11 @@ private fun shareCode(context: Context, code: String): Boolean {
     val send = Intent(Intent.ACTION_SEND)
         .setType("text/plain")
         .putExtra(Intent.EXTRA_TEXT, inviteShareText(code))
+    // Fără „Verifică cu Vatra” în listă: codul ar pleca la verificarea mesajelor, nu la om.
+    val chooser = Intent.createChooser(send, "Trimite codul")
+        .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(context, ShareActivity::class.java)))
     return try {
-        context.startActivity(Intent.createChooser(send, "Trimite codul"))
+        context.startActivity(chooser)
         true
     } catch (e: ActivityNotFoundException) {
         Log.w(TAG, "Nicio aplicație pentru ACTION_SEND (${e.javaClass.simpleName})")

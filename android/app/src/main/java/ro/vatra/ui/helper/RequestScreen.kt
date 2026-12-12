@@ -20,6 +20,7 @@ import ro.vatra.core.model.IncidentState
 import ro.vatra.core.model.PersonRef
 import ro.vatra.core.model.SignalType
 import ro.vatra.core.net.Net
+import ro.vatra.sensors.share.RomanianNames
 import ro.vatra.ui.theme.BigButton
 import ro.vatra.ui.theme.InfoCard
 import ro.vatra.ui.theme.LoadingBlock
@@ -44,7 +45,7 @@ private const val HTTP_CONFLICT = 409
 
 /**
  * O cerere de ajutor (`GET /incidents/{id}`, reîmprospătată la 3 s cât ecranul e deschis).
- * „Sun-o acum” = `accept` (în paralel) + ACTION_DIAL cu numărul salvat local; dacă numărul lipsește,
+ * „Sun-o acum” / „Sună-l acum” = `accept` (în paralel) + ACTION_DIAL cu numărul salvat local; dacă numărul lipsește,
  * un dialog îl cere și îl salvează doar pe telefon. „E în siguranță” = `close`, apoi înapoi.
  */
 @Composable
@@ -99,7 +100,7 @@ private fun RequestScreenContent(nav: NavController, incidentId: String) {
             SecondaryButton(text = "Înapoi la cereri", onClick = { nav.popBackStack() })
             return@VatraScreen
         }
-        BigButton(text = "Sun-o acum", onClick = {
+        BigButton(text = RomanianNames.callNow(current.subjectName), onClick = {
             if (current.state == IncidentState.HELP_REQUESTED) {
                 acceptInBackground(scope, current) { result -> incident = result.first; actionError = result.second }
             }

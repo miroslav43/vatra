@@ -131,11 +131,22 @@ def mark_removed(db: Session, key: str, now: datetime) -> None:
     Dacă un tutore deconectase deja extensia, scoaterea ei nu mai e o veste.
     """
     device_id, _, signature = key.partition(".")
-    if not hmac.compare_digest(_signature(device_id).encode(), signature.encode()):
-        return
+    if hmac.compare_digest(_signature(device_id).encode(), signature.encode()):
+        device_removed(db, device_id, now)
+
+
+def device_removed(db: Session, device_id: str, now: datetime) -> None:
+    """Un TV sau o extensie iese din familie altfel decât prin tutore (dezinstalare, `/devices/logout`).
+
+    Telefonul copilului nu intră aici: ieșirea lui o spune scutul.
+    """
     kid_id = db.scalar(
         update(KidDevice)
-        .where(KidDevice.device_id == device_id, KidDevice.removed_at.is_(None))
+        .where(
+            KidDevice.device_id == device_id,
+            KidDevice.kind != KidDeviceKind.PHONE.value,
+            KidDevice.removed_at.is_(None),
+        )
         .values(removed_at=now)
         .returning(KidDevice.kid_id)
     )
@@ -149,4 +160,4 @@ def mark_removed(db: Session, key: str, now: datetime) -> None:
     )
     if revoked is not None:
         notify_guardians(db, kid_id, KidPush.KID_REMOVED, now)
-    log.info("kids.extension_removed kid_id=%s device_id=%s", kid_id, device_id)
+    log.info("kids.device_removed kid_id=%s device_id=%s", kid_id, device_id)

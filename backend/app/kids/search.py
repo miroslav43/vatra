@@ -21,7 +21,6 @@ from app.db_kids import KidDevice
 from app.family import errors
 from app.kids import danger, events, youtube
 from app.kids.access import KidAccess, require_notice
-from app.kids.danger import DangerAction
 from app.kids.decisions import OPEN_TIER, load_rules
 from app.kids.pause import is_paused
 from app.kids.policy import open_targets
@@ -54,16 +53,18 @@ def search(db: Session, access: KidAccess, device: KidDevice, query: str, now: d
         raise errors.too_many(_TOO_MANY)
     _per_kid.hit(kid.id)
     paused = is_paused(device, now)
+    fields = None   # ce intră în istoric; în „Pauză pentru adulți”, nimic
     if not paused:
         db.commit()   # eliberează conexiunea cât durează modelul
         checked = danger.assess(query)
-        if checked.action is not DangerAction.SAVE:
+        fields = events.search_fields(query, checked)
+        if fields is None:
             card = events.respond(db, kid.id, [checked], now)
             db.commit()
             return KidSearchResponse(items=[], help=card)
     youtube.require_search()
-    if not paused:
-        events.save(db, [events.event_row(kid.id, device, new_id("srv"), KidEventKind.SEARCH, now, query=query)])
+    if fields is not None:
+        events.save(db, [events.event_row(kid.id, device, new_id("srv"), KidEventKind.SEARCH, now, **fields)])
     db.commit()
     items = youtube.search(db, query, now)
     rules = load_rules(db, kid.id, access.settings.tier)

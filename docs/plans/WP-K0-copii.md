@@ -37,7 +37,9 @@ Serverul ține doar treapta, nu data nașterii. Limita zilnică se măsoară în
    - ceva grav (`KidAlertCategory`) → copilul vede ajutorul, tutorele primește categoria și ora, textul
      căutării nu se salvează, `guardian_told=true`;
    - la îndoială între abuz și altceva grav → se tratează ca abuz;
-   - restul → istoric.
+   - restul → istoric, cu text doar dacă modelul a apucat să verifice căutarea. Model oprit, timeout sau eroare:
+     în istoric rămâne „O căutare”, fără text, ca o căutare despre abuz nerecunoscută de reguli să nu ajungă la
+     tutore. Cu `LLM_ENABLED=false` părintele nu vede deci textul niciunei căutări.
 4. **Fără diagnostice, scoruri sau note** în profil. Fiecare observație trimite la cifrele din care vine.
 5. **YouTube:** fără elemente peste player, fără blocarea reclamelor, cu `Referer` corect. Nu spunem că un
    video e „sigur” și nu-i deducem categoria; tema o alege părintele. Datele din API: cel mult 30 de zile.
@@ -45,6 +47,8 @@ Serverul ține doar treapta, nu data nașterii. Limita zilnică se măsoară în
    analiza AI cât `KIDS_TITLE_ANALYSIS=false`.
 6. **Logurile** au doar id-uri interne, numere și durate. Niciodată titluri, căutări, domenii, ID-uri YouTube,
    coduri sau categoria unei alerte.
+   Răspunsul copilului la profil trece prin același filtru: dacă pare abuz în familie, nu se trimite, iar
+   copilul primește numerele de ajutor.
 7. Istoricul: 30 de zile, șters oricând de tutore. Notificările: generice, fără nume.
 8. Granița: `app/kids/` nu importă `app.gate` și `app.companions`; `app/family/` nu importă `app.kids`.
 

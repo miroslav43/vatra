@@ -26,7 +26,7 @@ from app.contracts_kids import (
 from app.db import Member, new_id
 from app.db_kids import KidProfile, KidSettings
 from app.family import errors
-from app.kids import tier_advice
+from app.kids import danger, tier_advice
 from app.kids.access import family_zone
 from app.kids.profile_agent import build_content
 from app.kids.profile_facts import TOPIC_PREFIX, facts_out, recent_queries, recent_titles, week_stats
@@ -133,6 +133,12 @@ def my_profile(db: Session, settings: KidSettings) -> MyProfileResponse:
     )
 
 
+_REPLY_HELP = (
+    "Nu am trimis răspunsul, fiindcă îl citește un părinte. Dacă cineva de acasă îți face rău, "
+    "sună la 116 111 sau, dacă e urgent, la 112."
+)
+
+
 def save_reply(db: Session, settings: KidSettings, text: str) -> None:
     """Răspunsul se pune pe ultimul profil; un răspuns nou îl înlocuiește pe cel vechi."""
     if settings.tier < PROFILE_TIER:
@@ -140,6 +146,8 @@ def save_reply(db: Session, settings: KidSettings, text: str) -> None:
     row = latest(db, settings.kid_id)
     if row is None:
         raise errors.not_found(_NONE_YET)
+    if danger.assess(text).action is danger.DangerAction.HELP_ONLY:
+        raise errors.invalid(_REPLY_HELP)   # posibil abuz în familie: răspunsul îl citește tutorele
     row.reply = text.strip() or None
     log.info("kids.profile_reply kid_id=%s profile_id=%s", settings.kid_id, row.id)
 

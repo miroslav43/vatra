@@ -19,6 +19,7 @@ from uuid import uuid4
 import httpx
 from sqlalchemy import Text, delete, func, literal_column, select
 
+from app.config import settings
 from app.db import Base, Family, Member, Outbox, OutboxKind, session_scope, utcnow
 
 BASE_URL = "http://127.0.0.1:8000/v1/"
@@ -161,12 +162,16 @@ def probe_notice(parent: Caller, device: Caller, kid_id: str) -> None:
     version = device.ask("GET", "me/kid/policy")["notice_version"]
     device.ask("POST", "me/kid/notice", {"version": version})
     accepted = [device.ask("POST", "me/kid/events", body)["accepted"] for _ in range(2)]
-    rows = sum(mark in query for query in searches(parent, kid_id))
-    found = tables_with(mark)   # dovada că „nicăieri în bază”, de la căutările grave, chiar caută
+    rows = kid_rows(kid_id).get("kid_events", 0)
+    check("eveniment retrimis → un singur rând", accepted == [1, 0] and rows == 1, f"acceptate {accepted}, rânduri {rows}")
+    if settings.llm_enabled:
+        return   # cu modelul pornit, textul se vede sau nu, după cum răspunde el
+    found = tables_with(mark)
+    control = "kid_settings" in tables_with(kid_id)   # dovada că tables_with chiar caută
     check(
-        "eveniment retrimis → un singur rând",
-        accepted == [1, 0] and rows == 1 and found == ["kid_events"],
-        f"acceptate {accepted}, rânduri {rows}, tabele {found}",
+        "căutare neverificată de model → fără text",
+        not found and not searches(parent, kid_id) and control,
+        f"tabele {found}, căutarea de control {'merge' if control else 'nu merge'}",
     )
 
 
@@ -236,6 +241,19 @@ def probe_disconnect(parent: Caller, device: Caller, kid_id: str) -> None:
     check("dispozitiv deconectat", len(card["devices"]) == 1 and seen == UNAUTHORIZED, seen)
 
 
+def probe_logout(http: httpx.Client, parent: Caller, kid_id: str) -> None:
+    """Copilul scoate tokenul din extensie și iese singur: tutorii trebuie să afle."""
+    screen = Caller(http)
+    pair = screen.ask("POST", "pair/start", {"kind": "BROWSER", "label": "Alt browser de probă"})
+    parent.ask("POST", f"kids/{kid_id}/devices", {"code": pair["code"]})
+    device = Caller(http, screen.ask("POST", "pair/poll", {"poll_secret": pair["poll_secret"]})["session"])
+    device.ask("POST", "devices/logout", {})
+    sent = sum(item["kind"] == "KID_REMOVED" for item in pushes(kid_id))
+    (card,) = [kid for kid in parent.ask("GET", "kids")["kids"] if kid["id"] == kid_id]
+    removed = [item["removed"] for item in card["devices"]]
+    check("extensia iese prin logout → tutorele află", sent == 1 and True in removed, f"KID_REMOVED {sent}, scoase {removed}")
+
+
 def probe_delete(parent: Caller, kid_id: str) -> None:
     before = kid_rows(kid_id)
     parent.ask("DELETE", f"kids/{kid_id}")
@@ -271,6 +289,7 @@ def run(http: httpx.Client, families: list[str], kids: list[str]) -> None:
     probe_approvals(parent, device, kid_id)
     probe_pause(parent, device, kid_id)
     probe_disconnect(parent, device, kid_id)
+    probe_logout(http, parent, kid_id)
     probe_delete(parent, kid_id)
 
 

@@ -38,6 +38,8 @@ BODIES: dict[str, str] = {
     KidPush.KID_REMOVED.value: SHIELD_BODY,
     # ALL_GOOD nu are notificare (principiul 9): rezumatul se vede doar în inbox.
 }
+# Cu aplicația în fundal, canalul îl alege sistemul: fără asta, „Cer voie” ar suna ca o cerere de ajutor.
+CHANNELS: dict[str, str] = {KidPush.KID_REQUEST.value: "kids", KidPush.KID_REMOVED.value: "kids"}
 _APP_NAME = "vatra"
 
 
@@ -96,7 +98,9 @@ def send_generic(tokens: Sequence[str], kind: str) -> PushResult:
         tokens=list(tokens),
         notification=messaging.Notification(title=TITLE, body=BODIES.get(kind, HELP_BODY)),
         data={"kind": kind},
-        android=messaging.AndroidConfig(priority="high"),
+        android=messaging.AndroidConfig(
+            priority="high", notification=messaging.AndroidNotification(channel_id=CHANNELS.get(kind))
+        ),
     )
     try:
         response = messaging.send_each_for_multicast(message, app=app)

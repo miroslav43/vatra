@@ -115,8 +115,7 @@ def _rows(
     for event in events:
         fields: dict[str, Any] | None = None
         if event.kind is KidEventKind.SEARCH:
-            if event.query and checked[event.query].action is DangerAction.SAVE:
-                fields = {"query": event.query}
+            fields = search_fields(event.query, checked[event.query]) if event.query else None
         elif event.kind is KidEventKind.SITE:
             fields = _site_fields(event.domain)
         elif event.video_id and (event.kind is KidEventKind.BLOCKED or event.seconds > 0):
@@ -126,6 +125,13 @@ def _rows(
         if fields is not None:
             rows.append(event_row(access.kid.id, device, event.event_id, event.kind, event.at, **fields))
     return rows
+
+
+def search_fields(query: str, checked: Assessment) -> dict[str, Any] | None:
+    """Textul intră în istoric doar dacă modelul l-a verificat; altfel rămâne doar că a fost o căutare."""
+    if checked.action is DangerAction.SAVE:
+        return {"query": query}
+    return {"query": None} if checked.action is DangerAction.UNCHECKED else None
 
 
 def _site_fields(raw: str | None) -> dict[str, Any] | None:

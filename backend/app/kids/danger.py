@@ -1,7 +1,9 @@
 """Pericolul într-o căutare, verificat ÎNAINTE de orice salvare (WP-K0, regula 3).
 
 Întâi regulile scrise de mână (`danger_rules.py`), apoi, doar cu LLM_ENABLED, agentul, pentru căutările pe
-care nicio regulă nu le recunoaște. Ordinea: linie de ajutor, abuz în familie, restul. La îndoială între
+care nicio regulă nu le recunoaște. Fără un răspuns al modelului (oprit, timeout, eroare) căutarea rămâne
+UNCHECKED: merge mai departe, dar textul ei nu se salvează. Altfel, o căutare despre abuz pe care regulile nu
+o prind ar ajunge la tutore tocmai când modelul nu răspunde. Ordinea: linie de ajutor, abuz în familie, restul. La îndoială între
 abuz și altceva grav (o rudă pomenită într-o căutare gravă) → HELP_ONLY: niciun tutore nu află.
 
 Nimic de aici nu se loghează: nici textul, nici acțiunea, nici categoria.
@@ -35,6 +37,7 @@ class DangerAction(StrEnum):
     SKIP = "SKIP"            # caută o linie de ajutor: nu se salvează nimic
     HELP_ONLY = "HELP_ONLY"  # posibil abuz în familie: doar copilul vede ajutorul
     ALERT = "ALERT"          # copilul vede ajutorul, tutorii află categoria
+    UNCHECKED = "UNCHECKED"  # modelul n-a răspuns: în istoric intră doar „O căutare”, fără text
 
 
 @dataclass(frozen=True)
@@ -46,6 +49,7 @@ class Assessment:
 SAVE = Assessment(DangerAction.SAVE)
 SKIP = Assessment(DangerAction.SKIP)
 HELP_ONLY = Assessment(DangerAction.HELP_ONLY)
+UNCHECKED = Assessment(DangerAction.UNCHECKED)
 
 # Site-urile de ajutor nu intră în istoric: și o vizită acolo înseamnă „caută o linie de ajutor”.
 _HELP_SITES = frozenset({
@@ -121,7 +125,7 @@ def _by_rules(text: str) -> Assessment | None:
 
 
 def _by_model(query: str) -> Assessment:
-    """Agentul; la timeout sau eroare rămâne ce au spus regulile, adică nimic."""
+    """Agentul; la timeout, eroare sau refuz, căutarea rămâne neverificată."""
     outcome = run_agent_sync(
         AGENT_NAME,
         _SYSTEM,
@@ -131,6 +135,8 @@ def _by_model(query: str) -> Assessment:
         lambda: _Output(label=_Label.SAFE, maybe_family=False),
         max_tokens=_MAX_TOKENS,
     )
+    if outcome.used_fallback:
+        return UNCHECKED
     label = outcome.value.label
     if label is _Label.SAFE:
         return SAVE
@@ -146,7 +152,7 @@ def assess(query: str) -> Assessment:
     found = _by_rules(normalize(query))
     if found is not None:
         return found
-    return _by_model(query) if settings.llm_enabled else SAVE
+    return _by_model(query) if settings.llm_enabled else UNCHECKED
 
 
 def assess_all(queries: Sequence[str]) -> dict[str, Assessment]:

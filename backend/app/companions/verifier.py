@@ -203,6 +203,8 @@ async def verify(
     if not (numbers or links or patterns):
         return EMPTY_REPORT
     truth = _direct_report(numbers, links, patterns)
+    if thresholds.VERIFIER_MODE == "direct":
+        return truth
     data = (
         f"Numere: {', '.join(numbers) or 'niciunul'}\n"
         f"Linkuri: {', '.join(links) or 'niciunul'}\n"

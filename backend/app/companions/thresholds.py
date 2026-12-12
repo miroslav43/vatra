@@ -60,6 +60,10 @@ TIMEOUT_CONTENT = _float("TIMEOUT_CONTENT", 5.0)
 CHECK_BUDGET_S = _float("CHECK_BUDGET_S", 5.0)
 # Triajul pentru MESSAGE_SHARED: „rules” (implicit, economisește un apel din buget) sau „model”.
 MESSAGE_TRIAGE = _choice("MESSAGE_TRIAGE", "rules", frozenset({"rules", "model"}))
+# Verificatorul: „direct” (implicit) cheamă uneltele din cod, în câteva milisecunde; „model” le dă
+# modelului (3–4 s cu claude-haiku-5-5), iar Judecătorul și Explicatorul rămân atunci fără timp în
+# bugetul de 5 s. Numărul și linkul vin oricum din unelte (precizarea 10 din plan).
+VERIFIER_MODE = _choice("VERIFIER_MODE", "direct", frozenset({"direct", "model"}))
 
 # Apelul în timp real (F1, WP-B2): bugetul lanțului pe un segment (ținta din specificație:
 # sub 6 s; restul din cele 15 s rămâne pentru captură, rețea și transcriere) și triajul

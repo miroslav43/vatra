@@ -41,6 +41,7 @@ from starlette.concurrency import run_in_threadpool
 from app import gate
 from app.companions import explainer, memory, rules, thresholds
 from app.companions.call_logic import (
+    identity_claim_only,
     context_risk,
     merge_by_pattern,
     merge_reports,
@@ -333,6 +334,8 @@ class CallSession:
         if base == Risk.NONE or not patterns:
             return
         external = external_evidence(state.report)
+        if identity_claim_only(patterns, state.banking_open, external):
+            return  # doar „sun de la bancă”, fără nicio cerere
         ceiling = Risk.HIGH if external else base
         if thresholds.risk_rank(ceiling) <= thresholds.risk_rank(state.sent_risk):
             return  # nimic nou de spus: o singură avertizare pe nivel

@@ -1,14 +1,21 @@
-"""Ce pleacă despre mine: consimțămintele și jurnalul de transparență (WP-A2)."""
+"""Ce pleacă despre mine: consimțămintele și jurnalul de transparență (principiul 10).
+
+`PUT /me/consents` comută `auto_send` sau revocă; orice schimbare crește versiunea.
+Revocarea anulează livrările încă nevăzute ale acelui consimțământ (vezi `family/consents.py`).
+"""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app.api import not_implemented
 from app.api.auth import current_member
 from app.contracts import ConsentOut, ConsentUpdate, JournalEntryOut
-from app.db import Member, get_db
+from app.db import Member, get_db, utcnow
+from app.family.consents import list_consents as list_consent_rows
+from app.family.consents import update_consent as update_consent_rows
+from app.family.errors import FamilyError
+from app.family.journal import list_entries
 
 router = APIRouter(tags=["me"])
 
@@ -18,7 +25,7 @@ def list_consents(
     member: Member = Depends(current_member),
     db: Session = Depends(get_db),
 ) -> list[ConsentOut]:
-    raise not_implemented("WP-A2")
+    return list_consent_rows(db, member.id)
 
 
 @router.put("/me/consents", response_model=ConsentOut)
@@ -27,7 +34,13 @@ def update_consent(
     member: Member = Depends(current_member),
     db: Session = Depends(get_db),
 ) -> ConsentOut:
-    raise not_implemented("WP-A2")
+    try:
+        consent = update_consent_rows(db, member, body, utcnow())
+    except FamilyError as exc:
+        db.rollback()
+        raise HTTPException(exc.http_status, exc.message) from None
+    db.commit()
+    return consent
 
 
 @router.get("/me/journal", response_model=list[JournalEntryOut])
@@ -35,4 +48,5 @@ def get_journal(
     member: Member = Depends(current_member),
     db: Session = Depends(get_db),
 ) -> list[JournalEntryOut]:
-    raise not_implemented("WP-A2")
+    """Jurnalul meu, cele mai noi primele: destinatar, câmpuri (doar nume), decizie, motiv."""
+    return list_entries(db, member.id)

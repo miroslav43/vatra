@@ -74,4 +74,34 @@ FCM, înlocuit cu polling cât aplicația e deschisă; escaladarea o arătăm di
 
 ## Note de la agent
 
-_Aici agentul notează ce lipsește din contracte, ce a rămas de verificat pe telefon și orice abatere._
+Făcut împreună cu WP-A2, pe același branch. Interfețele sunt în `docs/plans/INTERFACES-backend.md`.
+
+**Decizii, documentate aici:**
+
+- `api/auth.py` era deja complet din WP-00a (`last_seen_at` cel mult o dată pe minut), deci a rămas neschimbat.
+- `POST /families` nu cere Bearer, fiindcă cine creează familia nu are încă un dispozitiv. Creează familia, primul membru `ADULT` și dispozitivul lui, verifică fusul orar (422 dacă e greșit) și întoarce `AcceptResponse` (201). Nu are limită de cereri: oricine poate crea familii. În demo familia vine din seed.
+- `POST /families/{id}/invites` merge doar pentru membrii `ADULT` ai acelei familii. Pentru o familie străină răspunsul e tot 403, ca să nu se afle dacă familia există. Codul are 10 caractere (fără 0/O, 1/I), e de unică folosință și valabil 7 zile. Membrul nou se creează la `accept`, **fără legături de sprijin și fără consimțăminte**: contractul nu are rute pentru ele (lipsă din contract; în demo le dă seed-ul).
+- `POST /companion/help`:
+  - `HELP_NOW` cu `situation` → 422; `HELP_REQUEST` fără `situation` → 422.
+  - Respingerea se scrie în jurnal (commit), nu se deschide niciun incident, iar răspunsul e o eroare cu mesaj în română: **403** pentru `NO_CONSENT`, `REVOKED`, `EXPIRED`, `NOT_AUTO_SEND`; **409** pentru `NO_RECIPIENT` (de exemplu Andrei, care nu are oameni de sprijin) și `DUPLICATE_SIGNAL`; **422** în rest.
+  - `urgency` este mereu `high`, ca în interfața `request_help` cerută de banda B.
+- `HELP_REQUEST` pleacă doar la **primul** om de sprijin cu consimțământ valid: semnalul are un singur `grant_id`. Escaladarea îl trimite la următorul om de sprijin cu consimțământ valid, după `ESCALATION_SECONDS`, pe un singur nivel. Decizia trece tot prin `gate.evaluate`, se scrie în jurnalul titularului, iar incidentul se reasignează.
+- `GET /inbox` întoarce cererile deschise și pe cele închise în ultimele 24 h (cu `state`), cel mult 50, cele mai noi primele. Pentru un `ADULT` adaugă cel mai recent `SHIELD_STATUS` al fiecărui minor. Livrările întoarse trec din `PENDING`/`SENT` în `DELIVERED`.
+- `accept`: îl poate face doar un destinatar care are încă acces (titularul primește 403, cine n-a primit cererea 404). Pe o cerere deja `ACCEPTED` răspunde tot `ACCEPTED`, iar pe una închisă dă 409. Cine preia devine `assigned_helper_id`, livrarea lui trece în `ACKNOWLEDGED` și `ESCALATE` se anulează. `close` îl pot face titularul sau un destinatar cu acces; e idempotent.
+- Worker-ul, când FCM nu are credențiale sau destinatarul nu are token, trece livrarea în `SENT` și rândul `PUSH` în `DONE`. Așa, starea „trimisă” merge și fără FCM, iar cererea se citește prin polling. La o eroare FCM reîncearcă de 3 ori (după 2, 4 și 8 s), apoi trece rândul pe `FAILED`; livrarea rămâne `PENDING` și o găsește polling-ul. `PUSH` nu mai pleacă dacă livrarea nu mai e `PENDING` (revocată sau deja citită) ori dacă cererea s-a închis. Tokenurile FCM respinse ca neînregistrate se șterg.
+- `SHIELD_STATUS` cu `active=true` (scutul a repornit) creează livrarea, dar fără notificare: textul notificării există doar pentru oprire. Principiul 9 cere oricum să nu trimitem notificări care aduc omul înapoi în aplicație.
+
+**Verificat efectiv** (postgres:16 în Docker, API pe :8101, worker, `LLM_ENABLED=false`, `ESCALATION_SECONDS=10`, `seed --reset`):
+
+- `accept` pe cele trei coduri întoarce trei tokenuri.
+- `HELP_NOW` trimis de două ori cu același `request_id` dă același `incident_id`.
+- Inbox-ul lui Andrei și al Ioanei arată `HELP_NOW` fără conținut.
+- Un `HELP_REQUEST` nepreluat apare după 10 s în inbox-ul Ioanei, iar la bunica `helper_name` devine „Ioana”.
+- `accept` și apoi `close` funcționează. Bunica vede pe rând `PENDING` → `DELIVERED` → `ACKNOWLEDGED` și `HELP_REQUESTED` → `ACCEPTED` → `CLOSED`.
+- Codurile de eroare se potrivesc: 403 (bunica dă `accept`), 409 (`accept` după închidere), 404, 401, 422 (validări), 409 (`HELP_NOW` de la Andrei).
+- Preluarea imediată anulează `ESCALATE`.
+- `POST /families` dă 201, iar un fus orar greșit dă 422. O invitație nouă dă 201, primul `accept` 200, al doilea 410. Invitațiile cerute de un minor sau de un adult din altă familie dau 403.
+- Logul worker-ului arată `worker.fcm_disabled fără credențiale`, iar livrarea trece în `SENT`.
+- Logurile nu conțin conținut.
+
+**Neverificat:** FCM real (nu avem cont de serviciu; codul de trimitere `send_each_for_multicast` n-a rulat niciodată), telefoanele (pașii 1–6), cronometrarea sub 3 s pe telefon și deploy-ul pe VM (pasul 8).

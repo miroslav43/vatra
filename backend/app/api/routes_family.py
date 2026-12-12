@@ -1,7 +1,8 @@
 """Familia, invitațiile și dispozitivele.
 
-Implementate deja (deblochează Android-ul): `POST /invites/{code}/accept` și
-`POST /devices/push-token`. Restul: WP-A1.
+`POST /families` nu cere Bearer (cine creează familia nu are încă un dispozitiv): creează
+familia, primul membru ADULT și dispozitivul lui și întoarce tokenul, ca `accept`.
+`POST /families/{id}/invites` e permisă doar membrilor ADULT ai acelei familii.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.api import EmptyRequest, not_implemented
+from app.api import EmptyRequest
 from app.api.auth import current_device, current_member, issue_device_token
 from app.contracts import (
     AcceptResponse,
@@ -28,6 +29,9 @@ from app.contracts import (
     Role,
 )
 from app.db import Device, Family, Invite, Member, SupportLink, get_db, new_id, utcnow
+from app.family.errors import FamilyError
+from app.family.membership import create_family as create_family_rows
+from app.family.membership import create_invite as create_invite_row
 
 log = logging.getLogger(__name__)
 
@@ -38,7 +42,25 @@ _INVITE_CODE = re.compile(r"[A-Z0-9]{4,32}")
 
 @router.post("/families", response_model=AcceptResponse, status_code=status.HTTP_201_CREATED)
 def create_family(body: CreateFamilyRequest, db: Session = Depends(get_db)) -> AcceptResponse:
-    raise not_implemented("WP-A1")
+    """Familie nouă cu primul membru ADULT; fără Bearer, întoarce tokenul dispozitivului."""
+    token, token_hash = issue_device_token()
+    try:
+        created = create_family_rows(db, body, token_hash, utcnow())
+    except FamilyError as exc:
+        db.rollback()
+        raise HTTPException(exc.http_status, exc.message) from None
+    member, family = created.member, created.family
+    response = AcceptResponse(
+        device_token=token,
+        member=MemberOut(
+            id=member.id, display_name=member.display_name, role=Role(member.role), is_minor=member.is_minor
+        ),
+        family=FamilyOut(id=family.id, name=family.name),
+        helpers=[],
+        supported=[],
+    )
+    db.commit()
+    return response
 
 
 @router.post(
@@ -50,8 +72,16 @@ def create_invite(
     family_id: str,
     body: CreateInviteRequest,
     member: Member = Depends(current_member),
+    db: Session = Depends(get_db),
 ) -> InviteOut:
-    raise not_implemented("WP-A1")
+    """Cod de unică folosință, valabil 7 zile, pentru un rol; doar adulții familiei."""
+    try:
+        invite = create_invite_row(db, family_id, member, body, utcnow())
+    except FamilyError as exc:
+        db.rollback()
+        raise HTTPException(exc.http_status, exc.message) from None
+    db.commit()
+    return invite
 
 
 @router.post("/invites/{code}/accept", response_model=AcceptResponse)

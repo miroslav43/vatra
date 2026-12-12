@@ -1,34 +1,34 @@
 """Poarta de consimțământ: singurul drum dintre zona privată și zona familiei.
 
-Deocamdată stub: orice semnal este respins cu NOT_IMPLEMENTED.
-WP-A1 scrie versiunea minimă (gate/submit.py), WP-A2 regulile complete (gate/evaluate.py).
+Cod determinist, fără model (ARCHITECTURE, „Poarta de consimțământ”, regulile 1–10):
+
+- `evaluate.py`: funcția pură `evaluate(signal, ctx, now, *, auto=False) -> Evaluation`;
+- `context.py`: `load_context(db, subject_id) -> GateContext` (consimțăminte, legături, roluri);
+- `submit.py`: `submit(db, signal, *, auto=False) -> GateResult` (jurnal, incident sau livrări);
+- `help.py`: `help_now(...)`, `request_help(...)` (semnalele de ajutor construite pe server);
+- `escalate.py`: `escalate(db, incident_id)` (worker-ul, la un HELP_REQUEST nepreluat).
+
+Apelantul face commit.
 """
 
 from __future__ import annotations
 
-import logging
-from dataclasses import dataclass
-from typing import Any
+from app.gate.context import GateContext, load_context
+from app.gate.escalate import escalate
+from app.gate.evaluate import Evaluation, evaluate
+from app.gate.help import help_now, request_help
+from app.gate.result import GateResult, Reason
+from app.gate.submit import submit
 
-from sqlalchemy.orm import Session
-
-from app.contracts import GateDecision
-
-log = logging.getLogger(__name__)
-
-
-@dataclass(frozen=True)
-class GateResult:
-    decision: GateDecision
-    reason: str | None
-    signal_id: str
-    incident_id: str | None = None
-    recipients: tuple[str, ...] = ()
-
-
-def submit(db: Session, signal: dict[str, Any], *, auto: bool = False) -> GateResult:
-    """Evaluează semnalul, scrie jurnalul și, la ALLOW, deschide incidentul sau livrările."""
-    raw_id = signal.get("signal_id")
-    signal_id = raw_id if isinstance(raw_id, str) else ""
-    log.info("gate.submit stub signal_id=%s auto=%s decision=REJECT", signal_id, auto)
-    return GateResult(decision=GateDecision.REJECT, reason="NOT_IMPLEMENTED", signal_id=signal_id)
+__all__ = [
+    "Evaluation",
+    "GateContext",
+    "GateResult",
+    "Reason",
+    "escalate",
+    "evaluate",
+    "help_now",
+    "load_context",
+    "request_help",
+    "submit",
+]

@@ -1,0 +1,6 @@
+# Laptopul de rezervă (scripts/laptop_listener.py) și clientul de test (scripts/fake_call.py).
+# Separat de backend: pe laptop nu trebuie restul dependențelor.
+#   python3 -m venv .venv-laptop && .venv-laptop/bin/pip install -r scripts/requirements-laptop.txt
+sounddevice>=0.4,<1
+numpy>=1.26
+websockets>=13,<18

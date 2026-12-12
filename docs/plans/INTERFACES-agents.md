@@ -214,3 +214,125 @@ alertele DNSC”; numerele și linkurile sunt fictive.
 4. **Merge cu WP-00a:** WP-00a creează un `llm.py` stub și directorul `companions/`; la merge
    rămâne versiunea din WP-B1. `backend/requirements.txt` (banda A) ar trebui să fixeze
    `anthropic>=2.20,<3` (API-ul folosit: `output_config`, `transform_schema`, `httpx2`).
+
+---
+
+# F1 · Apelul în timp real (WP-B2)
+
+Punctele 1 și 2 de mai sus sunt făcute: `POST /v1/companion/check` e legat la `check_message`
+(503 cu mesaj în română la orice eroare în afara validării; 422 pentru `ValueError`), iar lanțul pe
+segment stă în `companions/call_session.py`. Note complete și verificarea în `WP-B2.md`.
+
+## Cum se rulează (fără telefon)
+
+```bash
+cd backend && source .venv/bin/activate        # + pip install websockets (vine cu uvicorn[standard])
+LLM_ENABLED=false STT_PROVIDER=fake uvicorn app.main:app --port 8000   # serverul complet
+python -m scripts.fake_call --token $TM --scenario bank_fraud         # warning medium 0 s, high 19 s, help_sent
+python -m scripts.fake_call --token $TM --scenario bank_legit         # nimic
+python -m scripts.fake_call --token $TM --scenario bank_fraud --segments            # replicile din script
+python -m scripts.fake_call --token $TM --scenario bank_fraud --app-foreground-at 3 # high la 3 s
+python -m scripts.fake_call --token $TM --listen --duration 120       # „telefonul” care doar primește
+python scripts/laptop_listener.py --url wss://cluj.solemtrix.ro/v1/companion/call --token $TL  # rezerva
+```
+
+## `app/stt/` (transcrierea)
+
+```python
+Speaker = Literal["other", "elder", "unknown"]
+
+@dataclass(frozen=True)
+class Segment:                       # repr fără text
+    speaker: Speaker
+    text: str
+    is_final: bool
+
+class SttError(RuntimeError):        # .code se poate loga; mesajul (în română) e pentru om
+    code: str                        # unknown_provider | missing_key | missing_sdk | connect_failed |
+                                     # provider_error | provider_closed | model_failed |
+                                     # transcribe_failed | unknown_scenario | bad_scenario
+
+class SttSession(Protocol):
+    async def feed(self, pcm: bytes) -> None          # PCM s16le, 16 kHz, mono
+    def segments(self) -> AsyncIterator[Segment]      # se termină la close(); ridică SttError dacă furnizorul cade
+    async def close(self) -> None
+
+class SttEngine(Protocol):
+    name: str
+    async def start_session(self, *, scenario: str | None = None) -> SttSession   # SttError la pornire
+
+def make_stt(options: SttOptions | None = None) -> SttEngine     # după settings.stt_provider
+def stt_options() -> SttOptions                                  # settings + STT_URL, STT_LANGUAGE, STT_MODEL
+def split_sentences(pending: str, fragment: str) -> tuple[list[str], str]
+```
+
+| `STT_PROVIDER` | Fișier | Ce face | Cheie / pachet |
+| --- | --- | --- | --- |
+| `fake` | `fake.py` | redă `seed/scenarios/calls/<scenariu>.json` cu timpii `t`; `inject()` pentru cadrele `segment`; sunetul doar se numără | — |
+| `speechmatics` | `speechmatics_rt.py` | `AsyncClient`, `language="ro"`, `model="enhanced"`, `max_delay=2.0`, `PCM_S16LE` 16 kHz, doar `AddTranscript`; bucățile se lipesc în propoziții (punctuație, `EndOfUtterance` după 0,8 s, sau 1,5 s fără text) | `STT_API_KEY`, `speechmatics-rt` |
+| `assemblyai` | `assemblyai_rt.py` | WS v3, `speech_model=assemblyai-stt-3-7-realtime-agent`, doar `Turn` cu `end_of_turn`; cadre de 100 ms–1 s; închidere cu `Terminate` | `STT_API_KEY`, `websockets>=13` |
+| `whisper_local` | `whisper_local.py` | `faster-whisper` (`small`, CPU, int8) pe ferestre de 4 s, într-un fir; cel mult 3 ferestre în coadă | `faster-whisper` |
+
+- Scenariul `fake`: din cadrul `call_started` (cheia `scenario`, doar în modul fake; `"none"` = fără
+  redare) sau din `DEMO_CALL_SCENARIO`. Numele e validat (`[a-z0-9_]`), fără căi.
+- Loggerul `speechmatics` stă pe WARNING (la DEBUG SDK-ul scrie mesajele cu transcrierea); conexiunea
+  AssemblyAI are un logger propriu pe WARNING din același motiv.
+
+## `companions/call_session.py`
+
+```python
+class CallSession:
+    def __init__(self, subject_id: str, send: Callable[[BaseModel], Awaitable[None]], *,
+                 session_id: str | None = None, unknown_number: bool = True) -> None
+    session_id: str; key: str                        # memoria: "call_<session_id>"
+    async def on_segment(self, speaker: str, text: str) -> None    # nu blochează; lanțul rulează în fundal
+    async def on_app_foreground(self, category: str) -> None      # "banking"
+    async def close(self, reason: str = "call_ended") -> bool     # memory.clear; True dacă exista intrarea
+    state: CallState                                 # imuabil: sent_risk, help_requested, banking_open, report, contoare
+
+def situation_for(patterns: list[Pattern]) -> Situation
+def merge_by_pattern(findings: list[Finding]) -> list[Finding]
+def strong_patterns(findings: list[Finding]) -> list[Pattern]
+def context_risk(base: Risk, banking_open: bool) -> Risk
+def merge_reports(old: VerifierReport, new: VerifierReport) -> VerifierReport
+```
+
+Lanțul, pe fereastra cea mai nouă (ultimele 6 replici): Triaj (`VATRA_CALL_TRIAGE=rules` implicit;
+cu `model`, Apeluri pornește oricum) → `analyze_call` ∥ `verify` (doar dacă Triajul îl cere) →
+`filter_findings([*analyze_call, *rules.detect_segments, *findings_from_report])` → `merge_by_pattern`
+→ constatările noi intră în memorie → riscul pe TOATE constatările apelului (`risk_from_findings`,
+deci două tipare diferite în același apel = high) → regula aplicației bancare → dacă riscul posibil
+nu depășește nivelul deja trimis, stop (fără model) → Judecător ∥ Explicator → `combine_risk`
+(indicii = tipare + aplicația bancară; dovezile externe adunate pe tot apelul) → `WsWarning` doar dacă
+riscul urcă. La primul `high`: `gate.request_help(db, subject_id, situation, auto=True,
+request_id=f"call_{session_id}")` într-un fir (`run_in_threadpool` + `session_scope`) → ALLOW cu
+`incident_id` → `WsHelpSent(incident_id, recipient_names[0] sau null)`; altfel (REJECT, excepție,
+`request_help` lipsă) → `WsHelpOffer(situation)`. O singură cerere pe apel.
+
+Bugetul pe analiză: `VATRA_CALL_BUDGET_S=6`, împărțit ca în F2 (3 s după Triaj, 1,6 s după
+specialiști, 0,2 s la final). Logurile (`vatra.call`): `call.analysis` (triage_ms, specialists_ms,
+decide_ms, total_ms, since_segment_ms), `call.warning` (risc, nr. de tipare, latency_ms de la
+segmentul-cheie), `call.help_sent`/`call.help_offer` (gate_ms, motivul), `call.closed`
+(`memory_entry_removed`, `memory_size`). Fără text, fără numele tiparelor.
+
+Maparea situației: `bank_impersonation`/`safe_account`/`code_request`/`remote_access` →
+`POSSIBLE_BANK_FRAUD`; `relative_in_trouble`/`changed_number` → `POSSIBLE_IMPERSONATION`; restul →
+`URGENT` (primul tipar, în ordinea priorității din `rules.PRIORITY`, care are o mapare).
+
+## `WS /v1/companion/call` (`api/routes_companion.py`)
+
+- Autentificare: `Authorization: Bearer <token>` → `get_member_from_token` (în fir, cu `session_scope`).
+  Serverul acceptă întâi conexiunea, apoi o închide cu **4401** dacă tokenul lipsește sau e greșit
+  (ca telefonul să primească exact codul); **1011** dacă baza de date nu răspunde.
+- Registrul în proces (`registry`): conexiunile pe membru; `warning`, `help_offer`, `help_sent` pleacă
+  la toate conexiunile membrului. Un singur proces API (uvicorn fără `--workers`), altfel registrul
+  nu vede conexiunile din celelalte procese.
+- Cadre text (validate cu `contracts.py`; altfel ignorate, log doar cu motivul):
+  `call_started` (pornește STT + `CallSession`; un al doilea `call_started` repornește apelul),
+  `app_foreground`, `call_ended` (închide și șterge memoria), `listen` (doar primește),
+  `segment` (doar cu `STT_PROVIDER=fake` și apel pornit). `app_foreground`/`call_ended` de la o
+  conexiune fără apel ajung la apelurile celorlalte conexiuni ale membrului (telefonul în `listen`
+  + laptopul).
+- Cadre binare: `stt.feed()` doar cu apel pornit și sub 64 KB; altfel ignorate (numărate).
+- **4503**: transcrierea nu pornește (cheie/SDK/scenariu) sau cade în timpul apelului; închiderea nu
+  are text. La deconectare: apelul se închide, memoria se șterge, conexiunea iese din registru.

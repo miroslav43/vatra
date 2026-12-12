@@ -61,6 +61,12 @@ CHECK_BUDGET_S = _float("CHECK_BUDGET_S", 5.0)
 # Triajul pentru MESSAGE_SHARED: „rules” (implicit, economisește un apel din buget) sau „model”.
 MESSAGE_TRIAGE = _choice("MESSAGE_TRIAGE", "rules", frozenset({"rules", "model"}))
 
+# Apelul în timp real (F1, WP-B2): bugetul lanțului pe un segment (ținta din specificație:
+# sub 6 s; restul din cele 15 s rămâne pentru captură, rețea și transcriere) și triajul
+# pentru CALL_SEGMENT, „rules” (implicit) sau „model”.
+CALL_BUDGET_S = _float("CALL_BUDGET_S", 6.0)
+CALL_TRIAGE = _choice("CALL_TRIAGE", "rules", frozenset({"rules", "model"}))
+
 # Durate
 MEMORY_TTL_S = _float("MEMORY_TTL_S", 600.0)  # memoria incidentului: 10 minute fără activitate
 AI_VERDICT_DAYS = _float("AI_VERDICT_DAYS", 30.0)  # cât ține un verdict AI al scutului

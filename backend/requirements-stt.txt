@@ -1,0 +1,13 @@
+# Furnizorii reali de transcriere (WP-B2b), OPȚIONALI: nu intră în imaginea de bază.
+# Cu STT_PROVIDER=fake nu trebuie nimic de aici; importurile sunt leneșe, la pornirea sesiunii.
+#   pip install -r requirements-stt.txt        (sau doar linia furnizorului ales)
+
+# STT_PROVIDER=speechmatics (principal): SDK-ul real-time, verificat pe 1.3.0
+speechmatics-rt>=1.3,<2
+
+# STT_PROVIDER=assemblyai (rezervă): WebSocket brut, API-ul asyncio din websockets>=13
+# (vine deja cu uvicorn[standard]; aici ca să fie fixat explicit)
+websockets>=13,<18
+
+# STT_PROVIDER=whisper_local (planul C, fără rețea): aduce și ctranslate2, numpy, onnxruntime
+faster-whisper>=1.2,<2

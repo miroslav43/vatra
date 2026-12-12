@@ -37,6 +37,9 @@ data class ShieldDecision(
 
 /**
  * Regulile scutului: listele din `assets/shield/` + lista dinamică din Room (ShieldDomain).
+ * Un rând ALLOW din Room (din `remove` la `GET /shield/lists`) e o excepție: intrarea din assets cu
+ * exact același nume nu mai blochează. Nu acoperă alte reguli: un subdomeniu listat separat sau un
+ * domeniu-părinte blocat (în assets sau în Room) blochează în continuare. Pe dubiu, telefonul e mai strict.
  *
  * AI-ul clasifică, regulile blochează: aici nu ajunge niciun model, doar liste. Blocăm numai
  * categoriile din MINOR_BLOCKED_CATEGORIES (pariuri, adulți). Potrivirea se face pe domeniu și pe sufix:
@@ -77,7 +80,13 @@ object ShieldRules {
     private class Snapshot(
         val staticLists: Map<String, Category>,
         val dynamic: Map<String, ShieldDomain>,
-    )
+    ) {
+        /** Domeniul nu mai e blocat pe server (deblocat de recenzent sau scos din ONJN): ShieldSyncWorker. */
+        fun isException(domain: String): Boolean = dynamic[domain]?.action == ShieldAction.ALLOW
+
+        fun isDynamicBlock(domain: String): Boolean =
+            dynamic[domain]?.let { it.action == ShieldAction.BLOCK && it.category in MINOR_BLOCKED_CATEGORIES } == true
+    }
 
     @Volatile
     private var snapshot = Snapshot(emptyMap(), emptyMap())
@@ -130,12 +139,16 @@ object ShieldRules {
         if (suffixes.isEmpty()) return ShieldDecision.ALLOW_UNKNOWN
         val current = snapshot
 
+        // Un BLOCK dinamic pe orice sufix blochează (de la cel mai specific); o excepție nu acoperă un părinte blocat.
+        val blockKey = suffixes.firstOrNull { current.isDynamicBlock(it) }
+        val blockHit = blockKey?.let { current.dynamic[it] }
+        if (blockHit != null) {
+            return ShieldDecision(ShieldAction.BLOCK, blockHit.category, listed = true, suspicious = false, matched = blockKey)
+        }
         val dynamicKey = suffixes.firstOrNull { current.dynamic.containsKey(it) }
         val dynamicHit = dynamicKey?.let { current.dynamic[it] }
-        if (dynamicHit != null && dynamicHit.action == ShieldAction.BLOCK && dynamicHit.category in MINOR_BLOCKED_CATEGORIES) {
-            return ShieldDecision(ShieldAction.BLOCK, dynamicHit.category, listed = true, suspicious = false, matched = dynamicKey)
-        }
-        val staticKey = suffixes.firstOrNull { current.staticLists.containsKey(it) }
+        // O excepție de la server (`remove` → ALLOW în Room) acoperă intrarea din assets cu același nume.
+        val staticKey = suffixes.firstOrNull { current.staticLists.containsKey(it) && !current.isException(it) }
         val staticHit = staticKey?.let { current.staticLists[it] }
         if (staticHit != null && staticHit in MINOR_BLOCKED_CATEGORIES) {
             return ShieldDecision(ShieldAction.BLOCK, staticHit, listed = true, suspicious = false, matched = staticKey)

@@ -107,3 +107,41 @@ Cu `STT_PROVIDER=fake`, serverul redă scenariul în ritmul lui, oricum ar suna 
 | 1:15–1:50 | Un jurat dictează un mesaj suspect pe telefonul Mariei și îl partajează către Vatra | F2 |
 | 1:50–2:30 | Scutul lui Andrei blochează un cazino; Andrei oprește VPN-ul, iar Ioana află doar că „protecția s-a oprit” | F3 |
 | 2:30–3:00 | Jurnalul Mariei: ce semnal a plecat, către cine și când, fără conținut | Jurnal |
+
+## E. Verificat pe emulator (Android 16)
+
+Pe 12 decembrie, pe un emulator Pixel 6 (`android-36`, `google_apis`, arm64, fără ecran), legat cu `adb reverse tcp:8000 tcp:8000` de stiva din Docker de pe laptop, cu codul din `main` (`LLM_ENABLED=false`, `STT_PROVIDER=fake`, fără FCM). APK-ul de debug a fost construit din acest branch. Pentru tokenurile lui Andrei și Ioana s-a folosit `curl` pe `/v1/invites/{COD}/accept`. Permisiunile s-au dat din dialogurile sistemului, nu cu `pm grant`: notificări, microfon, serviciul de accesibilitate (din Setări), rolul de filtrare a apelurilor și VPN-ul. Excepția e ultima reinstalare, unde notificările s-au dat cu `pm grant`. „DNS privat” a fost oprit cu `settings put global private_dns_mode off`. După reparații: `./gradlew assembleDebug lintDebug` reușit, cu „No issues found”.
+
+| Nr. | Ce s-a verificat | Rezultat |
+| --- | --- | --- |
+| 1 | Onboarding Maria: `MARIA1` → numerele de sprijin (`+40700000101/102`) → microfon, accesibilitate, filtrarea apelurilor → ecranul bunicii | Merge. Pe o a doua instalare, „Mai târziu” la toți pașii duce tot pe ecranul bunicii, unde apare „Pornește protecția la apeluri” |
+| 2 | „Ajutor acum” | Contactele apar imediat. Starea trece prin „Trimisă” → „Primită” (după ce Andrei citește inbox-ul) → „Preluată” („Andrei a preluat cererea și te sună”) → „Închisă” (preluare și închidere cu `curl`). Merge și „Sunt bine, închide cererea” |
+| 2 | „Ajutor acum” în mod avion | „În așteptare”, cu mesajul „Pleacă singură imediat ce ai internet”. După ce revine rețeaua, cererea pleacă o singură dată (numărul de incidente a crescut de la 1 la 2) |
+| 3 | „Ce se trimite despre mine” | Arată „Cerere de ajutor → Andrei/Ioana”. Comutatorul `auto_send` se schimbă pe server (`GET /me/consents`: `false`, versiunea 2, apoi înapoi `true`). „Oprește” cere confirmare, apoi `revoked_at` e completat și cardul arată „Oprit. Nu mai pleacă nimic spre Ioana.” |
+| 4 / 5 / 12 | Jurnalul după cereri și după `seed.gate_probe` | Arată destinatarul, ora („azi, 03:22”), câmpurile („tipul, urgența”, „tipul, situația, urgența”), „Trimis” sau „Respins: îi lipseau date / nu ai ales trimiterea automată” și versiunea acordului. Nu arată conținut |
+| 1 / 6 | F2: partajarea mesajului de test (`am start … ShareActivity`) | Avertizare mare: „Atenție: cineva spune că are număr nou”, cu număr schimbat, urgență și cerere de bani |
+| 1 | „Cere părerea lui Andrei” apăsat de trei ori, apoi același SMS partajat din nou și cerut încă o dată | Un singur incident `ASKED_FOR_OPINION` |
+| — | Mesajul curierului | „Nu am observat nimic suspect” |
+| 11 | „Sar peste” la mesajul cu taxa de colet | Jurnalul (9 intrări) și inbox-ul lui Andrei (3 cereri) au rămas la fel |
+| 3 | F2 fără internet | Vezi nota 1. Cu `adb reverse` scos: „Verificare fără internet: am verificat doar pe telefon”, tot cu risc mare. „Cere părerea” arată „Pleacă imediat ce e internet”, iar cererea pleacă o dată când revine rețeaua |
+| F1 | „Ascultă apelul” | Apare notificarea „Vatra ascultă apelul ca să te apere”, cu „Oprește”. În log: `call_ws.connected`, `call_started provider=fake`. Avertizarea medie vine la 0 s, cea fermă la 19 s, apoi `help_sent`. Pe ecran apare overlay-ul de accesibilitate (`TYPE_ACCESSIBILITY_OVERLAY`): „L-am anunțat pe Andrei. Nu da niciun cod. Nu muta bani.” Andrei vede `POSSIBLE_BANK_FRAUD` |
+| F1 | Apel GSM simulat (`adb emu gsm call 0700000999`) | `VatraCallScreeningService` lasă apelul să treacă și pornește ascultarea (`unknown_number=true`). Overlay-ul „S-ar putea să nu fie banca” apare încă din timpul apelului care sună, fiindcă serverul fals redă scenariul imediat. La răspuns: `NORMAL → IN_CALL`, se deschide microfonul (`VOICE_RECOGNITION`). La închidere (`gsm cancel`): `IN_CALL → NORMAL`, apoi `call_ended`, microfonul e eliberat și notificarea dispare |
+| F3 | Andrei (`ANDREI1`), după `pm clear` → „Pornește scutul” → dialogul VPN | „Scutul este activ”, 3.058 de domenii locale. `ping 1xbet.com` / `bet365.com` dau „unknown host” (NXDOMAIN); `google.com` se rezolvă. Apare notificarea „Am blocat un site · jocuri de noroc”, fără domeniu, iar contorul arată „Azi am blocat 2 site-uri” |
+| F3 | Atingerea notificării → „Cred că e o greșeală” | Se deschide ecranul „Am blocat acest site: jocuri de noroc / admiral.ro”, apoi „Am trimis. Până se verifică, regula rămâne activă.” Apare un rând `OPEN` în `domain_appeals` |
+| 10 | VPN oprit din Setări („Disconnect”) | Aplicația trimite `shield/status active=false`. Ioana vede în inbox `SHIELD_STATUS active=false`, fără alt detaliu. Când Andrei redeschide aplicația, scutul pornește singur (așa e făcut pentru minori) |
+| — | Andrei: „Cererile de ajutor” → „Sun-o acum” | Incidentul devine `ACCEPTED`, iar telefonul deschide dialer-ul cu numărul Mariei |
+| — | Logurile | Niciun text partajat, domeniu sau număr în logurile `api`/`worker` și în logcat |
+
+**Reparat pe drum** (commit-uri separate `fix: …`):
+
+- Ecranul bunicii rămânea pe „Oprește ascultarea / Ascult apelul” după sfârșitul apelului, după „Oprește” din notificare sau după 2 minute fără apel. Ascultarea pornită de un număr necunoscut nu apărea deloc. Acum ecranul urmărește `CallListenService.running`.
+- Pe Android 16, notificarea de blocare era strânsă cu „Scutul este activ” într-un grup automat. Atingerea grupului strâns deschidea doar aplicația, nu ecranul „Am blocat acest site”. Notificarea are acum grupul ei, cu rezumat.
+- Texte: „Scrie numărul lui Ioana”, „Numărul lui Ioana”, „ajutorul lui Ioana” au devenit „Ioanei” (prin `RomanianNames.genitive`).
+
+**Note:**
+
+1. Cu `adb reverse`, modul avion nu taie `localhost:8000`, fiindcă traficul trece prin adb. Coada de ajutor așteaptă oricum rețeaua (constrângerea WorkManager), dar verificarea mesajului ajunge la server. Pe emulator, „fără internet” se simulează cu `adb reverse --remove tcp:8000`.
+2. Când mesajul e partajat fără internet, `request_id` e ales la întâmplare. Același SMS partajat de două ori fără rețea dă deci două cereri; cu rețea dă una singură (`check_id` de pe server).
+3. Backend-ul din Docker e comun: în timpul verificării, altcineva a acceptat `MARIA1` și a rulat `fake_call`, de unde un incident `POSSIBLE_BANK_FRAUD` în plus la 03:38.
+
+**Nu se poate pe emulator; rămâne pentru telefoane:** sunetul real pe difuzor (dacă `VOICE_RECOGNITION` aude ambele voci) și transcrierea reală; overlay-ul peste ecranul de apel al Samsung/Xiaomi (aici dialer-ul nu a trecut în prim-plan); `app_foreground` cu o aplicație bancară reală; FCM și notificările push la Andrei/Ioana; escaladarea la Ioana (consimțământul ei fusese revocat la punctul 3); partajarea din WhatsApp/Mesaje și OCR pe capturi; pagina `casino-test.solemtrix.ro` în Chrome (punctul 9); un apel de la un coleg care citește `bank_legit.md` (punctul 7).

@@ -17,6 +17,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import ro.vatra.core.Session
 import ro.vatra.core.model.WsAppForeground
@@ -126,6 +129,7 @@ class CallListenService : Service() {
     private fun begin(listenOnly: Boolean, unknownNumber: Boolean) {
         val current = ListenSession(listenOnly, unknownNumber)
         session = current
+        runningState.value = true
         CallAlerts.newCall()
         current.modeWatcher.start()
         current.callSeen = current.modeWatcher.inCall
@@ -225,6 +229,7 @@ class CallListenService : Service() {
     private fun teardown(sendEnded: Boolean) {
         val current = session ?: return
         session = null
+        runningState.value = false
         main.removeCallbacks(noCallTimeout)
         current.streamer?.stop()
         current.streamer = null
@@ -264,6 +269,14 @@ class CallListenService : Service() {
         fun stop(context: Context) {
             context.stopService(Intent(context, CallListenService::class.java))
         }
+
+        private val runningState = MutableStateFlow(false)
+
+        /**
+         * Adevărat cât rulează o ascultare (cu sau fără microfon), oricum ar fi pornit (butonul, un număr
+         * necunoscut) și oricum s-ar fi oprit (sfârșitul apelului, „Oprește” din notificare, fără apel 2 min).
+         */
+        val running: StateFlow<Boolean> = runningState.asStateFlow()
 
         /** Adevărat cât rulează o ascultare (cu sau fără microfon). */
         val isRunning: Boolean get() = active?.get()?.session != null

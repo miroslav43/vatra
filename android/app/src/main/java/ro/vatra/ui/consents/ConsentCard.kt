@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import ro.vatra.core.model.ConsentOut
 import ro.vatra.core.model.SignalType
+import ro.vatra.sensors.share.RomanianNames
 import ro.vatra.ui.theme.InfoCard
 import ro.vatra.ui.theme.SecondaryButton
 import ro.vatra.ui.theme.VatraDimens
@@ -40,7 +41,7 @@ fun ConsentCard(
             AutoSendRow(checked = consent.autoSend, enabled = !busy, onChange = onAutoSendChange)
             Text(
                 if (consent.autoSend) {
-                    "Dacă Vatra vede un pericol mare, îi cere singură ajutorul lui ${consent.recipientName}."
+                    "Dacă Vatra vede un pericol mare, îi cere singură ajutorul ${RomanianNames.genitive(consent.recipientName)}."
                 } else {
                     "Vatra te întreabă întâi, apoi trimite cererea doar dacă vrei tu."
                 },

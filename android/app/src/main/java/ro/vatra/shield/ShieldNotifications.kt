@@ -34,6 +34,14 @@ object ShieldNotifications {
 
     const val ONGOING_ID = 4301
     private const val BLOCKED_ID = 4302
+    private const val BLOCKED_SUMMARY_ID = 4304
+
+    /**
+     * Notificarea de blocare stă în grupul ei, cu un rezumat care deschide același ecran. Fără el, Android 16
+     * o strânge cu „Scutul este activ” într-un grup automat, iar atingerea grupului strâns deschide doar
+     * aplicația, nu ecranul „Am blocat acest site”.
+     */
+    private const val GROUP_BLOCKED = "ro.vatra.shield.blocked"
     private const val WARN_ID = 4303
 
     private const val REQUEST_OPEN_APP = 4310
@@ -65,17 +73,22 @@ object ShieldNotifications {
             intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val notification = NotificationCompat.Builder(context, NotificationChannels.SHIELD)
+        post(context, BLOCKED_SUMMARY_ID, blocked(context, category, pending, summary = true))
+        post(context, BLOCKED_ID, blocked(context, category, pending, summary = false))
+    }
+
+    private fun blocked(context: Context, category: Category, pending: PendingIntent, summary: Boolean) =
+        NotificationCompat.Builder(context, NotificationChannels.SHIELD)
             .setSmallIcon(android.R.drawable.ic_lock_lock)
             .setContentTitle("Am blocat un site · ${ShieldTexts.categoryLabel(category)}")
             .setContentText("Atinge ca să vezi de ce și ce poți face.")
             .setContentIntent(pending)
+            .setGroup(GROUP_BLOCKED)
+            .setGroupSummary(summary)
             .setAutoCancel(true)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .build()
-        post(context, BLOCKED_ID, notification)
-    }
 
     /** Verdict WARN de la server: o notificare blândă, fără blocare și fără domeniu. */
     fun showWarning(context: Context) {

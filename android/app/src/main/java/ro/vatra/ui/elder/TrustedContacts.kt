@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import ro.vatra.core.Session
 import ro.vatra.core.model.PersonRef
+import ro.vatra.sensors.share.RomanianNames
 import ro.vatra.ui.theme.BigButton
 import ro.vatra.ui.theme.EMERGENCY_NUMBER
 import ro.vatra.ui.theme.MessageBox
@@ -50,7 +51,7 @@ fun TrustedContactsList(contacts: List<TrustedContact>, onContactsChanged: (List
             BigButton(text = "Sună pe ${contact.person.displayName}", color = VatraColors.Safe, onClick = { dial(phone) })
         } else {
             SecondaryButton(
-                text = "Scrie numărul lui ${contact.person.displayName}",
+                text = "Scrie numărul ${RomanianNames.genitive(contact.person.displayName)}",
                 onClick = { askingFor = contact },
             )
         }

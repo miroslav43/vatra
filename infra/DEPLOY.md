@@ -32,6 +32,8 @@ cp .env.example .env && chmod 600 .env
 - `DEVICE_TOKEN_SECRET` (`openssl rand -hex 32`); dacă îl schimbi, toate telefoanele trebuie să reintre cu codul de invitație;
 - `ANTHROPIC_API_KEY` (sau `LLM_ENABLED=false` pentru doar regulile de rezervă);
 - transcrierea: `STT_PROVIDER=fake` (scenariu redat) sau, fără cheie, `STT_EXTRAS=1` + `STT_PROVIDER=whisper_local` (imaginea include faster-whisper; prima pornire descarcă modelul `small`, ~0,5 GB, în volumul `models`, înainte ca `/health` să răspundă); cu cheie, `STT_PROVIDER=speechmatics` sau `assemblyai` + `STT_API_KEY` și tot `STT_EXTRAS=1`;
+- opțional, `REVIEW_TOKEN` (`openssl rand -hex 32`) pentru pagina de recenzie a contestațiilor, `https://cluj.solemtrix.ro/v1/review/`; gol, pagina și rutele ei răspund 404. Tokenul se dă doar echipei;
+- lista ONJN: worker-ul o descarcă singur la `ONJN_SYNC_HOURS` (implicit 24; 0 = oprit), după `seed`; de mână: `docker compose exec worker python -m app.shield.onjn_sync --once`;
 - restul rămân ca în exemplu.
 
 Contul de serviciu FCM (dat de la om la om, niciodată prin git):

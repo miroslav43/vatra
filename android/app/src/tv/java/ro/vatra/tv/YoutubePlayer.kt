@@ -73,6 +73,9 @@ class YoutubePlayer(context: Context, private val videoId: String, private val l
 
     @SuppressLint("ClickableViewAccessibility")   // doar notăm clicul; îl tratează tot WebView-ul
     private fun create(context: Context): WebView = WebView(context).apply {
+        // Fără MATCH_PARENT, AndroidView îl adaugă cu WRAP_CONTENT, iar WebView-ul dă paginii înălțimea 0:
+        // playerul ar avea 0 px, cu sunet și fără imagine.
+        layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         setBackgroundColor(Color.BLACK)
         isFocusable = true
         isFocusableInTouchMode = true

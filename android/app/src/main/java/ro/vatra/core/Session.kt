@@ -99,6 +99,19 @@ object Session {
     /** Oamenii pe care îi sprijin eu. */
     suspend fun supported(): List<PersonRef> = decode(KEY_SUPPORTED, PERSON_LIST).orEmpty()
 
+    /** Oamenii mei de sprijin, așa cum i-a întors `PUT /me/helpers` (ordinea = prioritatea). */
+    suspend fun setHelpers(helpers: List<PersonRef>) {
+        store.edit { it[KEY_HELPERS] = Net.json.encodeToString(PERSON_LIST, helpers) }
+    }
+
+    /** Legăturile mele active, din `GET /me/family`: alt om sau alt telefon le-a putut schimba între timp. */
+    suspend fun setLinks(helpers: List<PersonRef>, supported: List<PersonRef>) {
+        store.edit { prefs ->
+            prefs[KEY_HELPERS] = Net.json.encodeToString(PERSON_LIST, helpers)
+            prefs[KEY_SUPPORTED] = Net.json.encodeToString(PERSON_LIST, supported)
+        }
+    }
+
     /**
      * Salvează local numărul de telefon al unui membru (pentru ACTION_DIAL).
      * @throws IllegalArgumentException dacă numărul nu arată a număr de telefon.

@@ -4,6 +4,8 @@ Cererea trece la următorul om de sprijin doar dacă poarta o permite pentru el:
 semnal, cu consimțământul lui (regula 1), evaluat de aceeași funcție pură. Escaladarea nu e
 un semnal pornit automat nou (cererea a fost deja permisă), deci se evaluează cu auto=False.
 Un singur nivel. Decizia intră în jurnalul titularului (regula 8). Apelantul (worker-ul) face commit.
+Dacă rămân mai mulți oameni de sprijin permiși, Vatra Coordonator alege dintre ei (cu modelul,
+sub COORDINATOR_TIMEOUT_S; rezerva e primul după prioritate); cu unul singur, fără model.
 """
 
 from __future__ import annotations
@@ -17,13 +19,13 @@ from sqlalchemy.orm import Session
 
 from app.contracts import GateDecision, IncidentState, SignalType
 from app.db import Incident, Signal, utcnow
-from app.family.coordinator import choose_helper
+from app.family.coordinator import SignalBrief, coordinate
 from app.family.deliveries import add_deliveries, all_recipients
 from app.family.helpers import names_in_order
 from app.family.journal import add_entries
 from app.family.records import request_id_of
-from app.gate.context import GateContext, GrantInfo, load_context
-from app.gate.evaluate import Evaluation, evaluate
+from app.gate.candidates import allowed_candidates
+from app.gate.context import GrantInfo, load_context
 from app.gate.result import GateResult
 
 log = logging.getLogger("vatra.gate")
@@ -41,13 +43,20 @@ def escalate(db: Session, incident_id: str, now: datetime | None = None) -> Gate
         return None
 
     ctx = load_context(db, signal.subject_id)
-    allowed = _allowed_candidates(signal, ctx, all_recipients(db, signal.signal_id), now)
+    allowed = allowed_candidates(
+        ctx,
+        lambda grant: _signal_for(signal, grant),
+        now,
+        auto=False,
+        exclude=all_recipients(db, signal.signal_id),
+    )
     if not allowed:
         log.info("gate.escalate_no_candidate incident_id=%s", incident_id)
         return None
 
-    helper_id = choose_helper(tuple(allowed))
-    evaluation = allowed[helper_id]
+    brief = SignalBrief(signal.type, signal.situation, signal.urgency)
+    helper_id = coordinate(db, signal.subject_id, brief, tuple(allowed), now=now)
+    evaluation = allowed[helper_id].evaluation
     add_deliveries(
         db,
         signal_id=signal.signal_id,
@@ -79,25 +88,6 @@ def escalate(db: Session, incident_id: str, now: datetime | None = None) -> Gate
         recipients=(helper_id,),
         recipient_names=names_in_order(db, (helper_id,)),
     )
-
-
-def _allowed_candidates(
-    signal: Signal, ctx: GateContext, already: frozenset[str], now: datetime
-) -> dict[str, Evaluation]:
-    """Oamenii de sprijin rămași, în ordinea priorității, pentru care poarta spune ALLOW."""
-    allowed: dict[str, Evaluation] = {}
-    for helper_id in ctx.helpers:
-        if helper_id in already:
-            continue
-        grant = next(
-            (g for g in ctx.grants_for(helper_id, SignalType.HELP_REQUEST.value) if g.active_at(now)), None
-        )
-        if grant is None:
-            continue
-        evaluation = evaluate(_signal_for(signal, grant), ctx, now, auto=False)
-        if evaluation.decision is GateDecision.ALLOW:
-            allowed[helper_id] = evaluation
-    return allowed
 
 
 def _signal_for(signal: Signal, grant: GrantInfo) -> dict[str, Any]:

@@ -1,0 +1,38 @@
+package ro.vatra.app
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+
+/**
+ * Canalele de notificare. ID-urile sunt stabile: le folosesc FCM (meta-data default_notification_channel_id),
+ * VatraMessagingService, ShieldVpnService și CallListenService.
+ */
+object NotificationChannels {
+    /** Cereri de ajutor: importanță mare (sunet, apare peste ecran). */
+    const val HELP = "help"
+
+    /** Scutul activ: notificare permanentă, discretă. */
+    const val SHIELD = "shield"
+
+    /** Ascultarea apelului: notificare vizibilă cât timp microfonul e folosit. */
+    const val LISTENING = "listening"
+
+    fun createAll(context: Context) {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        val channels = listOf(
+            NotificationChannel(HELP, "Cereri de ajutor", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Când cineva din familie are nevoie de tine."
+            },
+            NotificationChannel(SHIELD, "Scutul", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "Arată că scutul este pornit și ce a blocat."
+                setShowBadge(false)
+            },
+            NotificationChannel(LISTENING, "Ascultarea apelului", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "Arată că Vatra ascultă apelul pus pe difuzor."
+                setShowBadge(false)
+            },
+        )
+        manager.createNotificationChannels(channels)
+    }
+}

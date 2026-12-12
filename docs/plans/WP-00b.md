@@ -66,3 +66,38 @@ alegerea rolului rămâne un ecran cu 3 butoane; testul de model rămâne un cur
 ## Note de la agent
 
 _Aici agentul notează ce lipsește din contracte, ce a rămas de verificat pe telefon și orice abatere._
+
+**Ce s-a făcut.** Scheletul este în `android/`, iar semnăturile exacte, build-ul, instalarea, `BASE_URL` și proprietarul fiecărui stub sunt în [`INTERFACES-android.md`](INTERFACES-android.md). Versiunile: Gradle 8.14.3 (wrapper), AGP 8.13.0 (era deja în cache), Kotlin 2.2.21, KSP 2.2.21-2.0.4, compileSdk și targetSdk 36, minSdk 29. Bibliotecile sunt din a doua jumătate a lui 2025, compatibile cu AGP 8.x și compileSdk 36. Versiunile din decembrie 2026 nu le-am folosit, fiindcă probabil cer AGP 9.
+
+**Verificat efectiv** (pe laptop, fără telefon):
+
+- `./gradlew assembleDebug` trece, iar APK-ul `app/build/outputs/apk/debug/app-debug.apk` are ~69 MB, mare din cauza ML Kit inclus în APK și a dex-ului de debug.
+- `./gradlew lintDebug` nu găsește nicio problemă.
+- `./gradlew assembleRelease -Pvatra.baseUrl=https://cluj.solemtrix.ro` trece și produce un APK nesemnat.
+- `-Pvatra.baseUrl=ftp://x` și `…/v1` opresc build-ul cu mesaj clar.
+- `aapt2 dump badging` arată permisiunile și componentele așteptate.
+
+**Neverificat.**
+
+- Nu era conectat niciun telefon sau emulator (`adb devices` era gol), așa că nu am rulat `installDebug` și nu am văzut pornirea. Rămâne de verificat de om:
+  1. aplicația se instalează și deschide alegerea rolului;
+  2. cele 3 butoane duc la ecranele stub;
+  3. „Am un cod de invitație” deschide onboarding-ul.
+- Nu am testat build-ul cu `google-services.json`: fișierul nu există încă (S3).
+
+**Abateri și decizii, de știut:**
+
+1. **`/v1`.** `BuildConfig.BASE_URL` este gazda fără `/v1`. `Net` adaugă `/v1/` pentru REST și pentru WebSocket, iar căile din `VatraApi` sunt relative.
+2. **Oglinda contractelor** e împărțită în trei fișiere din același pachet, `ro.vatra.core.model`, ca fiecare să rămână sub 400 de linii: `Contracts.kt` (enumerări, constante, zona privată, semnale), `ContractsApi.kt` (REST) și `ContractsWs.kt` (WebSocket).
+3. **Datele calendaristice** circulă ca `String` ISO-8601 (fără kotlinx-datetime).
+4. **Serviciul VPN în prim-plan** are tipul `systemExempted`, cu permisiunea `FOREGROUND_SERVICE_SYSTEM_EXEMPTED`, singura adăugată față de listă. Android îl permite aplicațiilor VPN cu app-op-ul `ACTIVATE_VPN`, iar lint-ul l-am suprimat cu motivul scris în manifest. WP-C3 cheamă `startForeground` doar după `establish()`, în `try/catch`, și are rezervă o notificare permanentă simplă. Rămâne de verificat pe telefonul lui Andrei.
+5. **Permisiuni aduse de biblioteci la merge.** Sunt toate normale: `WAKE_LOCK` și `RECEIVE_BOOT_COMPLETED` (WorkManager), `c2dm.permission.RECEIVE` (FCM) și `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` (androidx.core). Nu apare nicio permisiune sensibilă.
+6. **Ruta `checkResult`** din 00-MASTER nu e în `Routes`: `CheckResultScreen` stă în `ShareActivity` (WP-D1), după lista primită pentru WP-00b. Dacă WP-D1 vrea ecranul în graful principal, se adaugă printr-un PR al benzii C.
+7. **`POST /families`** întoarce `JsonObject` în `VatraApi`, fiindcă forma răspunsului nu e în §3. Ruta nu se folosește în demo. TODO: de confirmat cu banda A.
+8. **`RolePickerScreen(nav: NavController)`** primește `nav`, ca restul ecranelor; cerința dădea doar numele.
+9. **Mai mult decât s-a cerut**, mic:
+   - `Session.family()`, `Push.isAvailable()`, `NetErrors.userMessage()`, `WsCodec`;
+   - `StubScreen` în `ui.theme`, pentru stub-uri;
+   - `HelpQueue.enqueue` scrie deja `OutboxItem` în Room; doar worker-ul rămâne pentru WP-C1.
+10. **Securitate.** `allowBackup=false` și reguli de extragere care exclud tot, ca tokenul și numerele să nu plece în backup. Logurile HTTP sunt doar în debug, la nivel `BASIC`, fără corpuri și fără antete.
+11. **ABI.** APK-ul păstrează `arm64-v8a`, `armeabi-v7a` și `x86_64`; `x86` pe 32 de biți a fost scos, fiindcă economisește ~11 MB din ML Kit.

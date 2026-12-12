@@ -1,0 +1,3 @@
+# Directoare locale Kotlin/Gradle (restul e în .gitignore-ul din rădăcină)
+.kotlin/
+/build/

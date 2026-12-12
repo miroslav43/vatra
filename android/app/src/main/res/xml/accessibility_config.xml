@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Doar evenimente de schimbare a ferestrei (ce aplicație e în față), fără canRetrieveWindowContent:
+  serviciul nu citește conținutul ecranului. Folosit în WP-D2 pentru APP_FOREGROUND și overlay.
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault"
+    android:description="@string/accessibility_description"
+    android:notificationTimeout="200" />

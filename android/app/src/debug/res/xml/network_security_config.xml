@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Doar în debug: cleartext spre localhost (telefon cu `adb reverse tcp:8000 tcp:8000`)
+  și 10.0.2.2 (laptopul văzut din emulator). Restul adreselor: doar HTTPS.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">10.0.2.2</domain>
+    </domain-config>
+</network-security-config>

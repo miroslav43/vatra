@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Release: doar HTTPS. Varianta debug (src/debug/res/xml) permite cleartext spre localhost și 10.0.2.2. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>

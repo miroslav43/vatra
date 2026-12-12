@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Vatra</string>
+    <string name="share_label">Verifică cu Vatra</string>
+    <string name="accessibility_service_label">Vatra · ajutor în timpul apelului</string>
+    <string name="accessibility_description">Vatra vede doar ce aplicație este deschisă (de exemplu, aplicația băncii în timpul unui apel) și îți arată avertizările peste ecranul de apel. Nu citește ce scrie pe ecran și nu apasă nimic în locul tău. Poți opri serviciul oricând din setări.</string>
+</resources>

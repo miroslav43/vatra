@@ -141,7 +141,7 @@ Pe 12 decembrie, pe un emulator Pixel 6 (`android-36`, `google_apis`, arm64, fă
 **Note:**
 
 1. Cu `adb reverse`, modul avion nu taie `localhost:8000`, fiindcă traficul trece prin adb. Coada de ajutor așteaptă oricum rețeaua (constrângerea WorkManager), dar verificarea mesajului ajunge la server. Pe emulator, „fără internet” se simulează cu `adb reverse --remove tcp:8000`.
-2. Când mesajul e partajat fără internet, `request_id` e ales la întâmplare. Același SMS partajat de două ori fără rețea dă deci două cereri; cu rețea dă una singură (`check_id` de pe server).
+2. ~~Când mesajul e partajat fără internet, `request_id` e ales la întâmplare.~~ Reparat după verificare: fără rețea, `request_id` vine din textul normalizat și din membru, deci același SMS partajat de două ori dă o singură cerere (doar compilat, nerulat pe emulator). O partajare fără rețea și una cu rețea dau încă două cereri, fiindcă id-urile diferă.
 3. Backend-ul din Docker e comun: în timpul verificării, altcineva a acceptat `MARIA1` și a rulat `fake_call`, de unde un incident `POSSIBLE_BANK_FRAUD` în plus la 03:38.
 
 **Nu se poate pe emulator; rămâne pentru telefoane:** sunetul real pe difuzor (dacă `VOICE_RECOGNITION` aude ambele voci) și transcrierea reală; overlay-ul peste ecranul de apel al Samsung/Xiaomi (aici dialer-ul nu a trecut în prim-plan); `app_foreground` cu o aplicație bancară reală; FCM și notificările push la Andrei/Ioana; escaladarea la Ioana (consimțământul ei fusese revocat la punctul 3); partajarea din WhatsApp/Mesaje și OCR pe capturi; pagina `casino-test.solemtrix.ro` în Chrome (punctul 9); un apel de la un coleg care citește `bank_legit.md` (punctul 7).

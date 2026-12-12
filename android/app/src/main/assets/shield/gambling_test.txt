@@ -1,0 +1,26 @@
+# sursa: https://blocklistproject.github.io/Lists/gambling.txt, extras la 2026-12-12
+1xbet.com
+888casino.com
+admiral.ro
+bet365.com
+betano.com
+betano.ro
+betfair.com
+betfair.ro
+casapariurilor.ro
+conticazino.ro
+efortuna.ro
+getsbet.ro
+loto.ro
+maxbet.ro
+mozzartbet.ro
+netbet.ro
+pokerstars.com
+princesscasino.ro
+stake.com
+superbet.com
+superbet.ro
+unibet.com
+unibet.ro
+williamhill.com
+winbet.ro

@@ -345,8 +345,8 @@ class KidPolicy(Model):
     """`GET /me/kid/policy`: tot ce îi trebuie dispozitivului ca să hotărască singur, și fără rețea.
 
     Treapta 1: doar ce e aprobat, fără căutare. Treapta 2: la fel, plus căutare cu „Cer voie”.
-    Treapta 3: tot, cu filtru strict, minus ce e blocat. Un DENY pe video sau canal bate orice ALLOW;
-    un ALLOW pe video bate un DENY pe canal.
+    Treapta 3: tot, cu filtru strict, minus ce e blocat. Hotărârea pe video bate hotărârea pe canal, iar pe
+    aceeași țintă e una singură (ordinea completă: WP-K0). Listele de site-uri le aplică doar extensia din browser.
     """
 
     kid_id: str

@@ -243,7 +243,8 @@ Bunica, adulții ─────────────▶ companions/ ─▶ g
 
 - **E singurul loc unde Vatra păstrează conținut văzut de altcineva**: ce a văzut copilul pe YouTube, ce a căutat, ce site-uri a deschis în browserul cu extensie. Cel mult 30 de zile; tutorele poate șterge oricând.
 - **Doar pentru `is_minor`.** Un adult nu poate avea zonă a copilului, nici cu acordul lui (principiul 5).
-- **Accesul îl dă tabelul `kid_guardians`, nu rolul `ADULT`.** O mătușă invitată în familie nu vede nimic până nu o adaugă un tutore.
+- **Accesul îl dă tabelul `kid_guardians`, nu rolul `ADULT`.** O mătușă invitată în familie nu vede nimic până nu o propune un tutore și până nu acceptă ea.
+- **Copilul are contul lui, pus de tutore.** Intră singur pe telefon, TV sau browser, dar tutorii află de fiecare dată; de pe telefon iese doar cu PIN-ul lor.
 - **Nimic pe ascuns:** serverul refuză evenimentele (409) până când copilul a văzut informarea pe dispozitiv.
 - **Ce nu ajunge la tutore:** căutările după o linie de ajutor și cele care sugerează abuz în familie. Copilul vede 116 111 și 112; nu se salvează nimic.
 - **Ceva grav** produce o alertă cu categoria și ora, fără textul căutării, și ajutor pe loc pentru copil.
@@ -331,13 +332,15 @@ Stările `DETECTED` și `EXPLAINED` ale unui incident există doar în memoria z
 
 ## API
 
-Toate rutele stau sub `/v1`, cer un token de dispozitiv, cu excepția celei de stare, și verifică accesul la fiecare citire și la fiecare trimitere.
+Toate rutele stau sub `/v1`, cer un token de dispozitiv, în afară de cea de stare și de cele de intrare (familie nouă, invitație, cont, cod de pe TV), și verifică accesul la fiecare citire și la fiecare trimitere.
 
 | Metodă și rută | Cine | Ce face |
 | --- | --- | --- |
 | `POST /families` | Adult | Creează familia și primul membru |
 | `POST /families/{id}/invites` | Adult | Generează un cod de invitație pentru un rol |
 | `POST /invites/{code}/accept` | Oricine | Intră în familie; întoarce tokenul dispozitivului |
+| `POST /account/login`, `/account/recover` | Oricine are cont | Același om, pe un dispozitiv nou; întoarce tokenul lui |
+| `/me/account*`, `/me/devices`, `PATCH /me`, `POST /me/leave` | Adult, bunic | Contul, dispozitivele, numele și ieșirea din familie |
 | `POST /devices/push-token` | Oricine | Înregistrează tokenul de notificări |
 | `GET` și `PUT /me/consents` | Oricine | Vede și schimbă ce semnale pleacă despre el și către cine |
 | `GET /me/journal` | Oricine | Jurnalul propriu |
@@ -455,6 +458,7 @@ Fiecare tip de dată are un singur loc unde stă și o durată de viață scurt�
 | Zona copilului: video-uri, căutări, site-uri, încercări blocate | PostgreSQL, tabelele `kid_*` | 30 de zile sau până le șterge tutorele | Tutorii; copilul, după treaptă |
 | Zona copilului: profilul făcut de AI | PostgreSQL | 30 de zile sau până îl șterge tutorele | Tutorii; copilul la treapta 3 |
 | Zona copilului: profilul scris de părinte | PostgreSQL | Până la ștergerea zonei copilului | Doar tutorii; copilul știe că există |
+| Contul: numele de utilizator, parola și codul de recuperare (ca hash), dispozitivele | PostgreSQL | Până iese omul din familie | Doar el; la copil, și tutorii văd numele și dispozitivele |
 | Zona copilului: deciziile agentului | PostgreSQL | Motivul, 30 de zile; decizia, până la ștergerea zonei | Tutorii |
 
 **Reguli de securitate:**
@@ -462,7 +466,8 @@ Fiecare tip de dată are un singur loc unde stă și o durată de viață scurt�
 - Cheile (`ANTHROPIC_API_KEY`, cheia de transcriere, cheia FCM) stau doar în variabile de mediu pe backend; `.env` este în `.gitignore`, iar repo-ul are doar `.env.example`.
 - Aplicația Android nu conține nicio cheie de model; toate apelurile către Claude pleacă din backend.
 - Tot traficul este criptat, prin HTTPS și WSS.
-- Tokenul de dispozitiv se păstrează pe server doar ca hash și poate fi revocat.
+- Tokenul de dispozitiv se păstrează pe server doar ca hash și poate fi revocat, și de pe alt telefon al aceluiași om.
+- Parola contului se păstrează doar ca scrypt, iar codul de recuperare doar ca HMAC. Contul altui adult nu îl poate reseta nimeni din familie; pe al copilului îl schimbă tutorele. Regulile: [`docs/plans/WP-K3-conturi.md`](plans/WP-K3-conturi.md).
 - Logurile conțin identificatori și durate, niciodată text, transcrieri sau domenii.
 - Înainte de primul push se verifică de mână că fișierul .env nu a ajuns în repo.
 
@@ -492,6 +497,7 @@ vatra/
       gate/                 poarta de consimțământ
       family/               graf, coordonator, incidente, jurnal
       shield/               verdicte, clasificare, contestații
+      accounts/             conturile: intrarea, parola, recuperarea, dispozitivele mele
       kids/                 zona copilului: aprobări, istoric, pericol, profil, agentul familiei
       worker/               outbox, temporizări
     seed/                   familia de demo, liste de test, scenarii

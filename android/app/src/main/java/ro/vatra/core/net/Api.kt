@@ -31,6 +31,9 @@ import ro.vatra.core.model.JournalEntryOut
 import ro.vatra.core.model.MyFamilyResponse
 import ro.vatra.core.model.OkResponse
 import ro.vatra.core.model.PersonRef
+import ro.vatra.core.model.PlanAnswerRequest
+import ro.vatra.core.model.PlanCreate
+import ro.vatra.core.model.PlanOut
 import ro.vatra.core.model.PushTokenRequest
 import ro.vatra.core.model.ShieldListsResponse
 import ro.vatra.core.model.ShieldStatusRequest
@@ -126,4 +129,30 @@ interface VatraApi {
 
     @POST("shield/status")
     suspend fun shieldStatus(@Body body: ShieldStatusRequest): DecisionResponse
+
+    // ------------------------------------------------- planul comun, „a ajutat?”
+
+    /** Planurile mele: propuse de mine, primite, active, încheiate în ultimele 30 de zile. */
+    @GET("me/plans")
+    suspend fun plans(): List<PlanOut>
+
+    /** 422 pentru mine însumi, 404 pentru un om din altă familie, 409 pentru dublură sau limită. */
+    @POST("me/plans")
+    suspend fun proposePlan(@Body body: PlanCreate): PlanOut
+
+    /** Doar partenerul, doar dintr-o propunere. */
+    @POST("me/plans/{id}/accept")
+    suspend fun acceptPlan(@Path("id") planId: String, @Body body: EmptyRequest = EmptyRequest()): PlanOut
+
+    /** „Nu acum”: propunerea se șterge, fără nicio urmă. */
+    @POST("me/plans/{id}/decline")
+    suspend fun declinePlan(@Path("id") planId: String, @Body body: EmptyRequest = EmptyRequest()): OkResponse
+
+    /** Un plan pornit se încheie pentru amândoi; o propunere (retrasă sau refuzată) se șterge. */
+    @POST("me/plans/{id}/end")
+    suspend fun endPlan(@Path("id") planId: String, @Body body: EmptyRequest = EmptyRequest()): OkResponse
+
+    /** O singură dată, după ce a venit întrebarea; al doilea răspuns dă 409. */
+    @POST("me/plans/{id}/answer")
+    suspend fun answerPlan(@Path("id") planId: String, @Body body: PlanAnswerRequest): PlanOut
 }

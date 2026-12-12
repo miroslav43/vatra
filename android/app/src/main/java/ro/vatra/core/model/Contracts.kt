@@ -142,6 +142,31 @@ enum class CheckSource(val wire: String) {
     @SerialName("share_image") SHARE_IMAGE("share_image"),
 }
 
+// Planul comun și „a ajutat?” (coloana „Țintă”); modelele sunt în PlanContracts.kt.
+
+/** Catalog fix de angajamente între doi membri: fără text liber (ca `situation`). */
+@Serializable
+enum class PlanKind(val wire: String) {
+    @SerialName("CALL_BEFORE_PAYING") CALL_BEFORE_PAYING("CALL_BEFORE_PAYING"),
+    @SerialName("WEEKLY_CALL") WEEKLY_CALL("WEEKLY_CALL"),
+    @SerialName("CHECK_TOGETHER") CHECK_TOGETHER("CHECK_TOGETHER"),
+    @SerialName("SHIELD_TALK") SHIELD_TALK("SHIELD_TALK"),
+}
+
+@Serializable
+enum class PlanState(val wire: String) {
+    @SerialName("PROPOSED") PROPOSED("PROPOSED"),
+    @SerialName("ACTIVE") ACTIVE("ACTIVE"),
+    @SerialName("ENDED") ENDED("ENDED"),
+}
+
+@Serializable
+enum class PlanAnswer(val wire: String) {
+    @SerialName("HELPED") HELPED("HELPED"),
+    @SerialName("NOT_REALLY") NOT_REALLY("NOT_REALLY"),
+    @SerialName("SKIPPED") SKIPPED("SKIPPED"),
+}
+
 // ------------------------------------------------- semnalul: listă închisă
 
 val SIGNAL_FIELDS: Map<SignalType, Set<String>> = mapOf(

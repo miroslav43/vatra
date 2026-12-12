@@ -64,6 +64,7 @@ class AgentOutcome(Generic[T]):
     value: T
     used_fallback: bool
     latency_ms: int
+    fallback_reason: str = "no"  # no | disabled | budget | timeout | invalid | refusal | api_error | error
 
 
 @dataclass(frozen=True)
@@ -202,10 +203,10 @@ def _skip(
 ) -> AgentOutcome[T] | None:
     """Rezerva fără apel: modelul oprit sau prea puțin timp rămas; altfel None."""
     if not settings.llm_enabled:
-        return AgentOutcome(fallback(), True, _log(name, started, usage, "disabled"))
+        return AgentOutcome(fallback(), True, _log(name, started, usage, "disabled"), "disabled")
     settings.require_llm()  # LLM_ENABLED=true fără cheie: ConfigError, oprire cu mesaj clar
     if timeout_s < _MIN_TIMEOUT_S:
-        return AgentOutcome(fallback(), True, _log(name, started, usage, "budget"))
+        return AgentOutcome(fallback(), True, _log(name, started, usage, "budget"), "budget")
     return None
 
 
@@ -223,7 +224,8 @@ async def _guarded(
     try:
         value = await asyncio.wait_for(attempt(usage), timeout=timeout_s)
     except Exception as exc:  # noqa: BLE001 - orice eșec duce la rezervă, nu în sus
-        return AgentOutcome(fallback(), True, _log(name, started, usage, _fallback_reason(exc)))
+        reason = _fallback_reason(exc)
+        return AgentOutcome(fallback(), True, _log(name, started, usage, reason), reason)
     return AgentOutcome(value, False, _log(name, started, usage, "no"))
 
 
@@ -283,7 +285,8 @@ def run_agent_sync(
     try:
         value = _attempt_sync(request, messages, output_model, deadline, usage)
     except Exception as exc:  # noqa: BLE001 - orice eșec duce la rezervă, nu în sus
-        return AgentOutcome(fallback(), True, _log(name, started, usage, _fallback_reason(exc)))
+        reason = _fallback_reason(exc)
+        return AgentOutcome(fallback(), True, _log(name, started, usage, reason), reason)
     return AgentOutcome(value, False, _log(name, started, usage, "no"))
 
 

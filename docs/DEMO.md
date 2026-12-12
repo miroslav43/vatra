@@ -20,6 +20,7 @@ Pe stiva completă (`docker compose up -d --build`, `seed --reset`), din `main`:
 | Punctul 7: `--scenario bank_legit` | niciun mesaj |
 | F3: `classify` pe un domeniu din listă | `BLOCK` din `LIST`, în câteva ms; Ioana primește 403 pe rutele scutului |
 | Punctul 10 (server): `POST /shield/status {active:false}` | Ioana vede în inbox doar „scutul lui Andrei: oprit” |
+| Pagina web a omului de sprijin (`/v1/web/`), în Chrome, cu `ESCALATION_SECONDS=20` | `IOANA1` → cererile Mariei (URGENT și fraudă bancară, create cu curl) apar singure după escaladare, plus „Scutul lui Andrei: oprit”; „Preiau cererea” → `ACCEPTED`, „Preluată de tine”; „E în siguranță” → `CLOSED` (ambele confirmate cu curl ca Maria); `MARIA1` e refuzat (nu e om de sprijin); „Ieși” golește localStorage; token invalid → 401 → ecranul de cod; consola fără erori și fără încălcări CSP; antetele CSP, `nosniff`, `no-referrer`, `no-store` pe `index.html`; fișierele sunt în imaginea Docker; logul de acces scrie `/v1/invites/***/accept` |
 | Logurile serverului | niciun cuvânt din transcrieri sau din mesaje; domeniile apar doar ca hash |
 | Android | `./gradlew assembleDebug lintDebug`: build reușit, „No issues found” |
 

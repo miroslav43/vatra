@@ -241,11 +241,11 @@ def _rules_summary(stats: WeekStats, top: list[KidTopic]) -> str:
 def _rules_changes(stats: WeekStats) -> list[ProfileNote]:
     notes: list[ProfileNote] = []
     for theme, pair in stats.themes.items():
-        if pair.now >= THEME_CHANGE_MIN and pair.now >= 2 * pair.before:
+        if _rises(pair, THEME_CHANGE_MIN):
             text = f"Căutări despre {THEME_LABELS[theme]}: mai multe decât în săptămâna dinainte."
             notes.append(ProfileNote(text=text, facts=[theme_id(theme)]))
     for theme, pair in stats.video_themes.items():
-        if pair.now >= CHANGE_MIN and pair.now >= 2 * pair.before:
+        if _rises(pair, CHANGE_MIN):
             text = f"Video-uri despre {THEME_LABELS[theme]}: mai mult timp decât în săptămâna dinainte."
             notes.append(ProfileNote(text=text, facts=[video_theme_id(theme)]))
     if stats.watch.before == 0:
@@ -277,6 +277,19 @@ def _rules_talk(stats: WeekStats, top: list[KidTopic]) -> list[ProfileNote]:
     if stats.blocked.now:
         notes.append(ProfileNote(text=_TALK_BLOCKED, facts=[FACT_BLOCKED]))
     return notes or [ProfileNote(text=_TALK_ANY, facts=[FACT_WATCH])]
+
+
+def _rises(pair: Pair, minimum: int) -> bool:
+    """O temă grea „crește mult”: cel puțin [minimum] acum și cel puțin dublu față de săptămâna dinainte."""
+    return pair.now >= minimum and pair.now >= 2 * pair.before
+
+
+def rising_themes(stats: WeekStats) -> list[SearchTheme]:
+    """Temele grele care au crescut mult: în căutări (număr) sau în video-uri (minute). Pentru notificare."""
+    found = [theme for theme, pair in stats.themes.items() if _rises(pair, THEME_CHANGE_MIN)]
+    return found + [
+        theme for theme, pair in stats.video_themes.items() if _rises(pair, CHANGE_MIN) and theme not in found
+    ]
 
 
 def _themes_now(stats: WeekStats) -> list[SearchTheme]:

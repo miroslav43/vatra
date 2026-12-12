@@ -53,7 +53,7 @@ def run_once(stop: threading.Event | None = None) -> int:
                     select(KidProfile.id).where(KidProfile.kid_id == kid_id, KidProfile.week_start == monday)
                 ):
                     continue
-                generate(db, kid, settings, utcnow())
+                generate(db, kid, settings, utcnow(), notify=True)
             made += 1
         except FamilyError:
             waiting += 1   # încă nu sunt destule date

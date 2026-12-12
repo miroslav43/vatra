@@ -455,6 +455,12 @@ class KidProfileContent(Model):
     facts: list[ProfileFact]
 
 
+class ThemeNotify(Model):
+    """`GET/PUT /kids/{kid_id}/theme-notify`: notificarea săptămânală a tutorelui care întreabă, oprită implicit."""
+
+    on: bool
+
+
 class ChannelSuggestion(Model):
     """Din lista fixă aleasă de echipă, potrivită pe teme; părintele aprobă."""
 

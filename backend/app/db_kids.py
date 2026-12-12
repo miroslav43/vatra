@@ -197,6 +197,16 @@ class KidAlert(Base):
     seen_at: Mapped[datetime | None]
 
 
+class KidThemeNotify(Base):
+    """Tutorele a cerut notificarea săptămânală când temele grele din profil cresc mult. Implicit nu există."""
+
+    __tablename__ = "kid_theme_notify"
+
+    kid_id: Mapped[str] = _member_fk(primary_key=True)
+    guardian_id: Mapped[str] = _member_fk(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
 class KidProfile(Base):
     """Profilul săptămânal (JSON după `KidProfileContent`), cu cifrele din care a ieșit."""
 

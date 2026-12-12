@@ -19,6 +19,7 @@ import ro.vatra.core.Session
 import ro.vatra.core.model.GuardianAdd
 import ro.vatra.core.model.KidOut
 import ro.vatra.core.model.KidSettingsUpdate
+import ro.vatra.core.model.ThemeNotify
 import ro.vatra.core.model.PersonRef
 import ro.vatra.core.model.Role
 import ro.vatra.sensors.share.RomanianNames
@@ -47,6 +48,7 @@ fun KidSettingsView(kid: KidOut, reload: suspend () -> Unit, onLeave: () -> Unit
         TierSection(kid, actions.busy, save)
         LimitSection(kid, actions.busy, save)
         PinSection(kid, actions.busy, save)
+        ThemeNotifySection(kid, actions)
         GuardiansSection(kid, actions, onLeave)
         DeleteSection(kid, actions, onLeave)
     }
@@ -60,6 +62,33 @@ private fun TierSection(kid: KidOut, busy: Boolean, save: (String, KidSettingsUp
     if (tier != kid.tier) {
         BigButton("Treci la treapta $tier", enabled = !busy, onClick = {
             save("Am trecut la treapta $tier.", KidSettingsUpdate(tier = tier))
+        })
+    }
+}
+
+/** Notificarea săptămânală, doar pentru tutorele acesta: oprită implicit, pornită de el (principiul 9). */
+@Composable
+private fun ThemeNotifySection(kid: KidOut, actions: KidActions) {
+    var on by remember(kid.id) { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(kid.id) {
+        (kidCall("notificarea săptămânală") { themeNotify(kid.id) } as? UiResult.Ok)?.let { on = it.value.on }
+    }
+    val current = on ?: return
+    InfoCard {
+        Text("Anunță-mă despre temele grele", style = MaterialTheme.typography.titleLarge)
+        Text(
+            "Cel mult o dată pe săptămână, când profilul arată că au crescut mult căutările sau video-urile despre " +
+                "violență, arme, extremism, droguri, pariuri sau sex. Notificarea nu spune ce și nici despre cine; " +
+                "vine după orele tale de liniște. Alertele grave vin oricum, imediat.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Text(if (current) "Acum: pornită, doar pentru tine." else "Acum: oprită.", style = MaterialTheme.typography.bodyMedium)
+        SecondaryButton(if (current) "Oprește notificarea" else "Pornește notificarea", enabled = !actions.busy, onClick = {
+            val wanted = !current
+            actions.run(
+                if (wanted) "Te anunțăm când temele grele cresc mult." else "Am oprit notificarea.",
+                { kidCall("notificarea săptămânală") { setThemeNotify(kid.id, ThemeNotify(wanted)) } },
+            ) { on = it.on }
         })
     }
 }

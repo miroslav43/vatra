@@ -54,7 +54,9 @@ serverului, nu din ceasul aparatului, pe care copilul îl poate muta.
      Brave, Yandex și Startpage (`SEARCH_ENGINES` din `extension/background/sites.js`). Mesajele nu se citesc.
 4. **Fără diagnostice, scoruri sau note** în profil. Fiecare observație trimite la cifrele din care vine.
    Temele grele apar ca cifre („Căutări despre violență: 7, față de 2”) și, pentru cele din săptămâna aceasta,
-   cu o idee de discuție fixă, pusă de cod și când modelul nu o pune.
+   cu o idee de discuție fixă, pusă de cod și când modelul nu o pune. Notificarea „Profilul săptămânii are ceva de
+   discutat” e oprită implicit și o pornește fiecare tutore pentru el (`kid_theme_notify`): pleacă doar din profilul
+   făcut de worker, când o temă grea cel puțin se dublează (3 căutări, 15 minute de video), după orele de liniște.
 5. **YouTube:** fără elemente peste player, fără blocarea reclamelor, cu `Referer` corect. Nu spunem că un
    video e „sigur” și nu-i deducem categoria; tema o alege părintele. Datele din API: cel mult 30 de zile.
    `made_for_kids` True sau necunoscut → în istoric doar minutele și tema, fără video. Titlurile nu intră în

@@ -36,6 +36,7 @@ from app.db_kids import (
     KidProfile,
     KidRequest,
     KidSettings,
+    KidThemeNotify,
     KidTierAdvice,
     PairCode,
 )
@@ -66,7 +67,7 @@ _PHONE = "Telefonul copilului nu se deconectează de aici. Se iese din cont de p
 # Tot ce ține de zona copilului, în afară de membru și de rândurile din `devices`.
 _KID_TABLES = (
     KidEvent, KidAlert, KidProfile, KidTierAdvice, KidRequest, KidApproval, PairCode, KidDevice,
-    KidGuardian, KidSettings,
+    KidThemeNotify, KidGuardian, KidSettings,
 )
 
 
@@ -233,9 +234,8 @@ def remove_guardian(db: Session, access: KidAccess, member_id: str) -> None:
         raise errors.not_found(_NOT_GUARDIAN)
     if len(current) == 1:
         raise errors.conflict(_LAST_GUARDIAN)
-    db.execute(
-        delete(KidGuardian).where(KidGuardian.kid_id == access.kid.id, KidGuardian.guardian_id == member_id)
-    )
+    for table in (KidGuardian, KidThemeNotify):   # fără drept de tutore, nici notificarea săptămânală
+        db.execute(delete(table).where(table.kid_id == access.kid.id, table.guardian_id == member_id))
     log.info("kids.guardian_removed kid_id=%s member_id=%s by=%s", access.kid.id, member_id, access.caller.id)
 
 

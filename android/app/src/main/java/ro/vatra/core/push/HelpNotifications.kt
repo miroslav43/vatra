@@ -57,6 +57,7 @@ object HelpNotifications {
             isProposal -> "Cineva din familie vrea să vorbiți"
             isKidAlert -> "Ai ceva important de citit în Vatra"
             kind == KidPush.REMOVED -> "O protecție s-a oprit"
+            kind == KidPush.THEMES -> "Profilul săptămânii are ceva de discutat"
             isKid -> "Cineva din familie îți cere voie"
             else -> "Ai o cerere de ajutor"
         }

@@ -76,6 +76,10 @@ enum class KidAlertCategory(val label: String) {
     @SerialName("OTHER") OTHER("Ceva grav"),
 }
 
+/** `GET/PUT /kids/{id}/theme-notify`: notificarea săptămânală a tutorelui (temele grele cresc mult); oprită implicit. */
+@Serializable
+data class ThemeNotify(val on: Boolean)
+
 /** Tema grea a unei căutări (SearchTheme pe server), cu numele din „Căutări despre …” din profil. */
 @Serializable
 enum class SearchTheme(val label: String) {

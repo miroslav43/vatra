@@ -16,5 +16,8 @@ object KidPush {
     /** Extensia a fost scoasă din browser. */
     const val REMOVED = "KID_REMOVED"
 
+    /** Profilul săptămânii: temele grele au crescut mult. Doar pentru tutorele care a cerut-o; poate aștepta. */
+    const val THEMES = "KID_THEMES"
+
     fun isKid(kind: String?): Boolean = kind != null && kind.startsWith(PREFIX)
 }

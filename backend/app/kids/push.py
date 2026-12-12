@@ -5,6 +5,7 @@ Payload-ul are doar id-uri și felul notificării. Textul e generic, fără nume
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from datetime import datetime
 from enum import StrEnum
 
@@ -22,11 +23,15 @@ class KidPush(StrEnum):
     KID_REQUEST = "KID_REQUEST"    # „Cineva din familie îți cere voie”
     KID_ALERT = "KID_ALERT"        # pleacă imediat, și în orele de liniște
     KID_REMOVED = "KID_REMOVED"    # extensia a fost scoasă
+    KID_THEMES = "KID_THEMES"      # profilul săptămânii: temele grele au crescut mult (doar cine a cerut-o)
 
 
-def notify_guardians(db: Session, kid_id: str, kind: KidPush, now: datetime) -> int:
-    """Pune câte o notificare pentru fiecare tutore; cele neurgente așteaptă sfârșitul orelor de liniște."""
-    guardians = guardian_ids(db, kid_id)
+def notify_guardians(
+    db: Session, kid_id: str, kind: KidPush, now: datetime, only: Collection[str] | None = None
+) -> int:
+    """Pune câte o notificare pentru fiecare tutore (sau doar pentru tutorii din [only]); cele neurgente
+    așteaptă sfârșitul orelor de liniște."""
+    guardians = [guardian for guardian in guardian_ids(db, kid_id) if only is None or guardian in only]
     later = {} if kind is KidPush.KID_ALERT else quiet_push_times(db, guardians, now)
     for guardian_id in guardians:
         db.add(

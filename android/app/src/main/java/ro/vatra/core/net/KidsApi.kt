@@ -47,6 +47,13 @@ interface KidsApi {
     @PUT("kids/{id}/settings")
     suspend fun updateSettings(@Path("id") kidId: String, @Body body: KidSettingsUpdate): KidOut
 
+    /** Notificarea săptămânală a tutorelui care întreabă, când temele grele din profil cresc mult. */
+    @GET("kids/{id}/theme-notify")
+    suspend fun themeNotify(@Path("id") kidId: String): ThemeNotify
+
+    @PUT("kids/{id}/theme-notify")
+    suspend fun setThemeNotify(@Path("id") kidId: String, @Body body: ThemeNotify): ThemeNotify
+
     /** Codul de pe ecranul TV-ului sau al extensiei; 404 necunoscut, 410 expirat sau folosit. */
     @POST("kids/{id}/devices")
     suspend fun connectDevice(@Path("id") kidId: String, @Body body: PairClaimRequest): OkResponse

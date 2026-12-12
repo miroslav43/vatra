@@ -46,6 +46,7 @@ import ro.vatra.core.net.NetErrors
 import ro.vatra.shield.ShieldController
 import ro.vatra.shield.ShieldStats
 import ro.vatra.shield.ShieldTexts
+import ro.vatra.ui.elder.HelpNowLauncher
 import ro.vatra.ui.theme.VatraDimens
 
 private const val TAG = "VatraMinor"
@@ -117,10 +118,7 @@ fun MinorHomeScreen(nav: NavController) {
             style = MaterialTheme.typography.bodyLarge,
         )
         Text(ShieldTexts.blockedToday(blockedToday), style = MaterialTheme.typography.titleMedium)
-        BigButton("Ajutor acum", onClick = {
-            // TODO(integrare): HelpNowLauncher.open(nav)
-            nav.navigate(Routes.helpNow) { launchSingleTop = true }
-        })
+        BigButton("Ajutor acum", onClick = { HelpNowLauncher.open(nav) })
         if (helpsSomeone) BigOutlinedButton("Cererile de ajutor", onClick = { nav.navigate(Routes.helperInbox) })
         BigOutlinedButton("Jurnal", onClick = { nav.navigate(Routes.journal) })
         BigOutlinedButton("Ce se trimite despre mine", onClick = { nav.navigate(Routes.consents) })

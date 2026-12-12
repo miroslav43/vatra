@@ -29,7 +29,8 @@ object ShieldNotifications {
      * Convenție între benzi: MainActivity citește acest extra (în onCreate și onNewIntent) și navighează
      * la ruta din el, de exemplu `Routes.block(domain, category.wire)`.
      */
-    const val EXTRA_ROUTE = "ro.vatra.route"
+    // aceeași valoare ca ro.vatra.app.EXTRA_ROUTE (MainActivity validează ruta)
+    const val EXTRA_ROUTE = ro.vatra.app.EXTRA_ROUTE
 
     const val ONGOING_ID = 4301
     private const val BLOCKED_ID = 4302

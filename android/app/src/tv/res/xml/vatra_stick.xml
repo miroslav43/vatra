@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Stickul care deschide Vatra (docs/INSTALARE-TV.md): orice stick de memorie, adică clasa USB 8 (stocare).
+  Nu trecem aici un model anume: la primul stick, Android întreabă dacă deschide Vatra, iar bifa „mereu” o ține
+  doar pentru stickul acela (producător, model, nume, serie). Aplicația nu citește nimic de pe stick.
+-->
+<resources>
+    <usb-device class="8" />
+</resources>

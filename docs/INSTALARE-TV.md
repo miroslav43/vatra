@@ -33,6 +33,20 @@ Fă pașii ăștia tu, lângă televizor:
    televizor. Dacă alegi „Nu acum” și ai pus un PIN, televizorul îl cere.
 4. Copilul citește ce se vede despre el și apasă că a înțeles. Până atunci nu pleacă nimic de pe televizor.
 
+## Un stick care deschide Vatra (dacă vrei)
+
+După instalare, un stick USB obișnuit poate fi „cheia”: îl bagi în televizor și se deschide Vatra, îl scoți și se închide.
+
+1. Bagă stickul în televizor. Android întreabă dacă deschide Vatra pentru el.
+2. Bifează „mereu” (sau „implicit”), apoi „OK”. De acum se deschide singură, dar numai la stickul acesta.
+
+- Stickul nu instalează aplicația și Vatra nu citește nimic de pe el. Filmele sau pozele de pe el rămân.
+- Dacă televizorul îți propune să-l folosească drept „spațiu de stocare al dispozitivului”, refuză: l-ar șterge.
+- Când îl scoți, se închide doar Vatra. YouTube-ul obișnuit rămâne închis, iar minutele de azi rămân numărate.
+- Deschisă din telecomandă, Vatra nu se închide la scoaterea stickului.
+- La orice alt stick sau disc USB, Android pune aceeași întrebare. Apasă „Anulează” dacă nu vrei Vatra.
+- Dacă nu apare nicio întrebare, producătorul televizorului a scos funcția. Vatra se deschide ca înainte, din telecomandă.
+
 ## Bine de știut
 
 - **„Pauză pentru adulți”** cere PIN-ul tău. Două ore, Vatra nu blochează și nu notează nimic.

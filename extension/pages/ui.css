@@ -64,6 +64,8 @@ input, textarea {
 .error { color: var(--danger); font-weight: 600; }
 
 /* Codul de conectare */
+.qr { display: block; width: 220px; height: 220px; margin: 1rem 0 0.5rem; image-rendering: pixelated; border-radius: 8px; }
+
 .code {
   font: 700 clamp(3rem, 12vw, 6rem)/1.1 ui-monospace, Consolas, monospace;
   letter-spacing: 0.12em;

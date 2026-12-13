@@ -16,9 +16,9 @@ Google, Bing, DuckDuckGo, Yahoo și Brave: rezultatele explicite nu apar.
    Dacă se mută sau se șterge, extensia nu mai merge.
 4. Deschide `chrome://extensions` (în Edge: `edge://extensions`) și pornește „Mod dezvoltator”.
 5. Apasă „Încarcă extensia neîmpachetată” și alege directorul.
-6. Se deschide o pagină cu un cod mare. Sunt două feluri de a conecta browserul:
-   - **Cu cod (cel obișnuit):** pe telefonul tău, în Vatra, la „Copiii mei”, alege copilul și scrie codul. Codul merge
-     10 minute.
+6. Se deschide o pagină cu un cod QR și un cod mare. Sunt două feluri de a conecta browserul:
+   - **Cu cod (cel obișnuit):** pe telefonul tău, în Vatra, la „Copiii mei”, alege copilul, apoi „Televizor și browser”
+     → „Scanează codul QR” (sau scrie codul de sub el). Codul merge 10 minute.
    - **Cu contul copilului:** dacă i-ai făcut copilului nume de utilizator și parolă în Vatra, apasă „Intră cu contul
      copilului” și scrie-le. Parola nu se salvează în browser. Tu primești o notificare că a intrat un dispozitiv nou
      și îl poți scoate oricând din „Copiii mei”. Un adult nu intră aici: contul unui adult merge doar pe telefon și pe

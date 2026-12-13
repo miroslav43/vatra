@@ -10,12 +10,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import ro.vatra.R
 import ro.vatra.core.model.KidDeviceKind
 import ro.vatra.core.model.KidDeviceOut
@@ -30,8 +33,11 @@ import ro.vatra.ui.theme.ConfirmDialog
 import ro.vatra.ui.theme.GroupedList
 import ro.vatra.ui.theme.IconTile
 import ro.vatra.ui.theme.InfoCard
+import ro.vatra.ui.theme.MessageBox
+import ro.vatra.ui.theme.MessageKind
 import ro.vatra.ui.theme.ListRow
 import ro.vatra.ui.theme.RowDivider
+import ro.vatra.ui.theme.SecondaryButton
 import ro.vatra.ui.theme.SecondaryText
 import ro.vatra.ui.theme.SectionNote
 import ro.vatra.ui.theme.SectionTitle
@@ -49,7 +55,31 @@ fun KidDevicesView(kid: KidOut, reload: suspend () -> Unit, onBack: () -> Unit) 
     var code by remember { mutableStateOf("") }
     var toRemove by remember { mutableStateOf<KidDeviceOut?>(null) }
     var preview by remember { mutableStateOf<PairPreview?>(null) }
+    var scanProblem by remember { mutableStateOf<String?>(null) }
     val actions = rememberKidActions(reload)
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    // Întâi serverul spune ce dispozitiv a deschis codul; abia după „Conectează” se leagă.
+    val check: (String) -> Unit = { typed ->
+        actions.run(
+            success = null,
+            action = { accountCall("verificarea codului") { previewDevice(kid.id, PairClaimRequest(typed)) } },
+            onOk = { preview = it },
+        )
+    }
+    val scan: () -> Unit = {
+        scanProblem = null
+        scope.launch {
+            when (val result = scanPairCode(context)) {
+                is ScanResult.Code -> {
+                    code = result.code
+                    check(result.code)
+                }
+                is ScanResult.Problem -> scanProblem = result.message
+                ScanResult.Cancelled -> Unit
+            }
+        }
+    }
 
     toRemove?.let { device ->
         ConfirmDialog(
@@ -87,13 +117,8 @@ fun KidDevicesView(kid: KidOut, reload: suspend () -> Unit, onBack: () -> Unit) 
 
     VatraScreen(title = "Dispozitivele ${RomanianNames.genitive(kid.displayName)}", onBack = onBack) {
         ActionMessages(actions)
-        ConnectCard(code, onCode = { code = it }, busy = actions.busy) {
-            val typed = code
-            actions.run(
-                success = null,
-                action = { accountCall("verificarea codului") { previewDevice(kid.id, PairClaimRequest(typed)) } },
-                onOk = { preview = it },
-            )
+        ConnectCard(code, onCode = { code = it }, busy = actions.busy, problem = scanProblem, onScan = scan) {
+            check(code)
         }
         SectionTitle("Conectate")
         if (kid.devices.isEmpty()) {
@@ -135,15 +160,24 @@ internal object KidDevicesTexts {
             "apasă „Renunț”."
 }
 
-/** Câmpul codului și „Conectează”, care întâi arată ce dispozitiv e. */
+/** „Scanează codul QR” sau câmpul codului și „Conectează”; amândouă arată întâi ce dispozitiv e. */
 @Composable
-private fun ConnectCard(code: String, onCode: (String) -> Unit, busy: Boolean, onConnect: () -> Unit) {
+private fun ConnectCard(
+    code: String,
+    onCode: (String) -> Unit,
+    busy: Boolean,
+    problem: String?,
+    onScan: () -> Unit,
+    onConnect: () -> Unit,
+) {
     InfoCard {
         Text("Conectează cu un cod", style = MaterialTheme.typography.titleLarge)
         SecondaryText(
-            "Deschide Vatra pe televizor sau extensia Vatra în browser. Scrie aici codul de $PAIR_CODE_LENGTH " +
-                "caractere de pe ecran. Codul ține 10 minute.",
+            "Deschide Vatra pe televizor sau extensia Vatra în browser și scanează codul QR de pe ecran. Sau scrie " +
+                "codul de $PAIR_CODE_LENGTH caractere de sub el. Codul ține 10 minute.",
         )
+        BigButton(text = "Scanează codul QR", enabled = !busy, onClick = onScan)
+        problem?.let { MessageBox(it, MessageKind.ERROR) }
         VatraField(
             value = code,
             onValueChange = { typed ->
@@ -157,7 +191,7 @@ private fun ConnectCard(code: String, onCode: (String) -> Unit, busy: Boolean, o
                 keyboardType = KeyboardType.Password, // fără sugestii; codul nu intră în dicționarul tastaturii
             ),
         )
-        BigButton(
+        SecondaryButton(
             text = if (busy) "Se verifică…" else "Conectează",
             enabled = code.length == PAIR_CODE_LENGTH && !busy,
             onClick = onConnect,

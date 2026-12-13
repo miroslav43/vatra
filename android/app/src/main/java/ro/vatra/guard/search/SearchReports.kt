@@ -7,6 +7,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import ro.vatra.core.Session
 import ro.vatra.core.model.EVENTS_PER_BATCH
 import ro.vatra.core.model.HelpCard
 import ro.vatra.core.model.KidEventIn
@@ -24,14 +25,20 @@ import java.util.UUID
 /**
  * Trimite căutările (`POST /me/kid/events`, SEARCH), dintr-o coadă mică din memorie. Serverul hotărăște ce se salvează:
  * o căutare prin care copilul cere ajutor nu se salvează, iar el vede pe loc cardul cu 116 111.
+ *
+ * Fiecare căutare ține minte al cui e: dacă pe telefon intră alt copil cât ea așteaptă rețeaua, se uită, nu pleacă pe
+ * contul lui.
  */
 internal class SearchReports(private val context: Context, private val scope: CoroutineScope) {
 
+    private class Waiting(val kidId: String, val event: KidEventIn)
+
     private val lock = Mutex()
-    private val queue = ArrayDeque<KidEventIn>()
+    private val queue = ArrayDeque<Waiting>()
     private var retry: Job? = null
 
     suspend fun add(query: String) {
+        val kidId = Session.member()?.id ?: return
         val event = KidEventIn(
             eventId = UUID.randomUUID().toString(),
             kind = KidEventKind.SEARCH,
@@ -40,7 +47,7 @@ internal class SearchReports(private val context: Context, private val scope: Co
         )
         val help = lock.withLock {
             if (queue.size >= EVENTS_PER_BATCH) queue.removeFirst()
-            queue.addLast(event)
+            queue.addLast(Waiting(kidId, event))
             flush()
         }
         show(help)
@@ -48,8 +55,10 @@ internal class SearchReports(private val context: Context, private val scope: Co
 
     /** Se cheamă cu [lock] luat. Fără rețea sau cu serverul căzut, coada rămâne și se reîncearcă. */
     private suspend fun flush(): HelpCard? {
+        val me = Session.member()?.id
+        queue.removeAll { it.kidId != me }
         if (queue.isEmpty()) return null
-        val batch = queue.toList()
+        val batch = queue.map { it.event }
         val result = uiCall(TAG, "căutările (${batch.size})") { Net.kids().sendEvents(KidEventsRequest(batch)) }
         return when (result) {
             is UiResult.Ok -> {

@@ -6,6 +6,31 @@ Agentul AI al familiei, construit pe sprijin, nu pe control. Fiecare om are prop
 - Planul de implementare și pachetele de lucru: [`docs/plans/00-MASTER.md`](docs/plans/00-MASTER.md)
 - Demo-ul și verificările pe telefoane: [`docs/DEMO.md`](docs/DEMO.md)
 - Pitch-ul: problema în cifre, cu surse, ce ne deosebește, demo-ul de 5 minute și întrebările grele: [`docs/PITCH.md`](docs/PITCH.md)
+- Prezentarea pentru juriu (PDF, 14 slide-uri): [`Vatra pitch de 10 minute.pdf`](Vatra%20pitch%20de%2010%20minute.pdf)
+
+## Tehnologii folosite
+
+**Limbaje:** Kotlin (Android și Android TV), Python 3.12 (server), TypeScript (iPhone), JavaScript, HTML și CSS (extensia și paginile web), SQL, Bash.
+
+| Parte | Framework-uri și biblioteci |
+| --- | --- |
+| **Android și Android TV** (`android/`) | Jetpack Compose, Material 3, Navigation, Room, DataStore, WorkManager, Retrofit, OkHttp, kotlinx.serialization, coroutines, ZXing (codul QR); focul animat e un shader AGSL |
+| **Server** (`backend/`) | FastAPI, Uvicorn, Pydantic, SQLAlchemy 2, psycopg 3, httpx, WebSocket, Beautiful Soup; baza de date e PostgreSQL 16 |
+| **Extensia Chrome și Edge** (`extension/`) | Manifest V3, JavaScript fără framework, `declarativeNetRequest`, `webNavigation` |
+| **Paginile web** (`backend/app/web/`) | HTML, CSS și module JavaScript fără framework, WebGL |
+| **iPhone, pentru demo** (`expo-ios/`) | React Native, Expo, React, Skia |
+| **Infrastructură** (`infra/`) | Docker, Docker Compose, nginx |
+
+| API sau serviciu extern | La ce îl folosim |
+| --- | --- |
+| **Claude API (Anthropic)**, modelul `claude-haiku-5-5` | agenții: analiza apelurilor și a mesajelor, clasificarea site-urilor, coordonarea ajutorului, agentul familiei; răspuns JSON pe schemă |
+| **YouTube Data API v3**, oEmbed, feed-ul RSS al canalelor și IFrame Player API | căutarea, datele și redarea video-urilor în zona copilului |
+| **Firebase Cloud Messaging** | notificările pe Android |
+| **Google ML Kit** (Text Recognition) și **Google Code Scanner** | textul din capturi, extras pe telefon, și scanarea codului QR |
+| **faster-whisper** (local), **Speechmatics** și **AssemblyAI** | transcrierea apelului; ce a rulat și ce nu e la [„Ce este simulat”](#ce-este-simulat-spus-deschis) |
+| **Lista neagră ONJN** | site-urile de jocuri de noroc fără licență |
+
+**API-uri Android:** `VpnService` (scutul DNS), `AccessibilityService`, `CallScreeningService`, `AudioRecord`, `NotificationListenerService`, `UsageStatsManager`.
 
 ## Problema
 
@@ -36,7 +61,6 @@ Ce nu poate: nu vede ce scrie copilul, pozele, conversația deja deschisă pe ec
 
 ## Restul logicii din specificație
 
-
 - **Familia se configurează din aplicație:** „Creez o familie nouă”, invitații cu cod (le face un adult), iar fiecare om își alege singur oamenii de sprijin, ordinea lor și dacă cererea pleacă automat la risc mare (`GET /me/family`, `PUT /me/helpers`, `POST /me/consents`). Scoaterea cuiva din listă îi revocă acordul și accesul la cererile vechi.
 - **Vatra Coordonator** alege omul de sprijin pentru o cerere de ajutor (și la escaladare) dintre candidații permiși de reguli, după cine a fost activ recent și cine are deja cereri deschise; modelul vede doar câmpurile semnalului și date despre candidați, fără conținut. Rezerva: primul după prioritate. „Ajutor acum” nu cheamă niciodată modelul.
 - **Corecția:** pe avertizarea din apel, „Îl cunosc, nu e fraudă” anulează constatările de până atunci; ce se spune după corecție e analizat din nou, normal.
@@ -54,7 +78,7 @@ Ce nu poate: nu vede ce scrie copilul, pozele, conversația deja deschisă pe ec
 - **DNS de familie:** minorul își face o adresă DNS-over-HTTPS pentru laptop („Scutul și pe laptop”), cu aceleași liste și verdicte ca scutul de pe telefon; serverul nu păstrează nimic despre cereri.
 - **Pagina web pentru omul de sprijin** (mai jos), cu planurile, propunerile, rezumatele și „Când pot fi anunțat”.
 
-Din coloana „Țintă” a specificației nu există doar puntea de telefonie (cere un operator) și scalarea separată a infrastructurii (nu e nevoie la volumul demo-ului). Teste automate nu există, la cererea echipei; setul de evaluare e `eval.run_scenarios`.
+Din coloana „Țintă” a specificației nu există doar puntea de telefonie (cere un operator) și scalarea separată a infrastructurii (nu e nevoie la volumul demo-ului). Teste unitare sau de integrare nu există, la cererea echipei; setul de evaluare e `eval.run_scenarios`, iar ecranele Android au capturi automate (`android/app/src/test`).
 
 ## Arhitectura
 
@@ -83,6 +107,7 @@ Structura repo-ului:
 | --- | --- |
 | `android/` | Aplicația (un singur modul `app`, package `ro.vatra`): `core`, `ui.*`, `sensors.share`, `sensors.call`, `sensors.context`, `shield`, `guard` (telefonul copilului); varianta pentru televizor e în `src/tv` |
 | `extension/` | Extensia pentru browserul copilului (Chrome și Edge) |
+| `expo-ios/` | Clientul pentru iPhone, pentru demo (Expo Go) |
 | `backend/app/` | `api/` (rute), `gate/`, `family/`, `companions/`, `stt/`, `shield/`, `kids/` (zona copilului), `worker/`, `llm.py`, `contracts.py` |
 | `backend/app/web/` | Pagina web pentru omul de sprijin (`/v1/web/`) și, în `review/`, pagina recenzentului de contestații (`/v1/review/`): HTML, CSS și module JS fără biblioteci, cu CSP strict |
 | `backend/seed/` | Familia de demo, listele scutului, scenariile de apel și mesaj, alertele DNSC parafrazate, sondele (`*_probe.py`) |
@@ -90,6 +115,7 @@ Structura repo-ului:
 | `backend/eval/` | `run_scenarios.py`: măsurile pe scenarii (mai jos); `run_agent_cases.py` și `run_message_cases.py`: modelul pe cazurile din zona copilului |
 | `infra/` | Docker Compose, Dockerfile, nginx, `DEPLOY.md` |
 | `docs/` | Specificația, planurile pe pachete de lucru, interfețele, cercetarea |
+| `design/`, `spikes/` | Sursa focului 3D și aplicația de probă pentru sunetul apelului; nu intră în aplicație |
 
 ## Cum rulează
 
@@ -157,7 +183,7 @@ Fără push, cererile vin doar cât aplicația e deschisă, iar laptopul cu `npx
 - **Datele de demo:** familia Pop, alertele DNSC (parafrazate, marcate ca atare) și numerele raportate (`+40 700 000 1xx`, fictive) sunt în `backend/seed/`.
 - **Lista pentru adulți** e o listă scurtă de test; lista de jocuri de noroc e lista ONJN oficială (copia din repo, extrasă pe 12.12.2026, e și în aplicație; pe server o ține la zi worker-ul).
 - **Pagina `casino-test.solemtrix.ro`** e o pagină de test, marcată ca atare, pentru clasificarea unui domeniu necunoscut.
-- **Fără teste automate:** verificarea se face de mână, pe lista de 12 puncte din specificație ([`docs/DEMO.md`](docs/DEMO.md)).
+- **Fără teste unitare sau de integrare:** în afara capturilor de ecran automate, verificarea se face de mână, pe lista de 12 puncte din specificație ([`docs/DEMO.md`](docs/DEMO.md)).
 
 ## Măsuri
 

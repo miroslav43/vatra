@@ -5,6 +5,7 @@ Agentul AI al familiei, construit pe sprijin, nu pe control. Fiecare om are prop
 - Specificația: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - Planul de implementare și pachetele de lucru: [`docs/plans/00-MASTER.md`](docs/plans/00-MASTER.md)
 - Demo-ul și verificările pe telefoane: [`docs/DEMO.md`](docs/DEMO.md)
+- Pitch-ul: problema în cifre, cu surse, ce ne deosebește, demo-ul de 5 minute și întrebările grele: [`docs/PITCH.md`](docs/PITCH.md)
 
 ## Problema
 

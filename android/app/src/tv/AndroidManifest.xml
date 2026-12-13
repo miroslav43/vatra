@@ -13,7 +13,10 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" tools:node="remove" />
     <!-- Televizorul nu se uită ce aplicații are și nu acoperă alte aplicații (WP-K2 e doar pentru telefon). -->
-    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:node="remove" />
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions"
+        tools:node="remove" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" tools:node="remove" />
     <!-- Scutul pornește și după repornirea televizorului (TvBootReceiver). Permisiune normală. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />

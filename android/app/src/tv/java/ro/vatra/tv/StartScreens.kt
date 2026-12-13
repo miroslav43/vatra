@@ -87,10 +87,9 @@ private fun CodeScreen(vm: TvViewModel) {
             Text("Pentru părinte, în 3 pași:", style = MaterialTheme.typography.bodyLarge, color = TvColors.TextSoft)
             Text("1.  Deschide Vatra pe telefon", style = MaterialTheme.typography.headlineSmall)
             Text("2.  Copiii mei → copilul tău → Televizor și browser", style = MaterialTheme.typography.headlineSmall)
-            Text("3.  Apasă „Scanează codul QR” și îndreaptă telefonul spre ecran", style = MaterialTheme.typography.headlineSmall)
+            Text("3.  Apasă „Scanează codul QR”", style = MaterialTheme.typography.headlineSmall)
             Text(
-                "Merge și să scrii codul de sub QR. Dacă nu ai încă un copil în listă, adaugă-l întâi din „Copiii mei”. " +
-                    "Televizorul se conectează singur. Un cod ține 10 minute, apoi apare altul.",
+                "Sau scrie codul de sub el. Un cod ține 10 minute, apoi apare altul.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = TvColors.TextSoft,
             )

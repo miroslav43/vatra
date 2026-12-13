@@ -2,7 +2,8 @@
 
 Pentru oricine vrea să încerce Vatra pe loc (de exemplu un jurat), fără aplicație: lipește un SMS sau un mesaj și
 primește același verdict ca F2 pe telefon (`companions.pipeline.check_message`), cu aceleași praguri și reguli.
-- Nu se salvează nimic în bază și nu pleacă nimic spre vreo familie: nu există om, poartă sau semnal.
+- Nu se salvează nimic în bază și nu pleacă nimic spre vreo familie: nu există om, poartă sau semnal. Ca orice
+  verificare, rezultatul (cu citatele din mesaj) stă în memoria procesului cel mult MEMORY_TTL_S (10 minute).
 - Logul are doar riscul și durata, niciodată textul (ca restul API-ului).
 - 10 verificări la 10 minute pe adresă și 300 pe oră în total (`ratelimit.public_checks`): modelul nu poate fi
   folosit pe bani străini. Peste limită: 429 cu un text de citit.

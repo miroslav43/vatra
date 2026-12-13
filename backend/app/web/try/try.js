@@ -59,7 +59,7 @@ function render(result, ms) {
     item.textContent = label;
     return item;
   }));
-  $('timing').textContent = `Verificat în ${(ms / 1000).toLocaleString('ro-RO', { maximumFractionDigits: 1 })} secunde. Mesajul nu s-a salvat.`;
+  $('timing').textContent = `Verificat în ${(ms / 1000).toLocaleString('ro-RO', { maximumFractionDigits: 1 })} secunde. Mesajul nu s-a scris nicăieri.`;
   $('result').hidden = false;
   $('result').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }

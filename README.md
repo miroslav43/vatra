@@ -136,7 +136,7 @@ adb reverse tcp:8000 tcp:8000 && ./gradlew installPhoneDebug
 ./gradlew assemblePhoneDebug assembleTvDebug -Pvatra.baseUrl=https://cluj.solemtrix.ro   # telefonul și televizorul, spre VM
 ```
 
-Instalarea pentru părinți: [pe televizor](docs/INSTALARE-TV.md) și [în Chrome sau Edge](extension/README.md).
+Instalarea, pas cu pas (telefon, televizor, extensie, pagina pentru juriu): [`docs/INSTALARE.md`](docs/INSTALARE.md); detalii [pe televizor](docs/INSTALARE-TV.md) și [în Chrome sau Edge](extension/README.md).
 
 `app/google-services.json` (Firebase) nu e în repo: fără el aplicația merge, iar inbox-ul se reîmprospătează cât e deschis. Detaliile sunt în [`docs/plans/INTERFACES-android.md`](docs/plans/INTERFACES-android.md).
 

@@ -85,10 +85,15 @@ Pe telefoane: APK-ul construit cu `-Pvatra.baseUrl=https://cluj.solemtrix.ro`.
 ## 7. Actualizare după fiecare val
 
 ```bash
-cd ~/vatra && git pull
-cd infra && docker compose up -d --build
+~/vatra/infra/update.sh            # git pull, imaginile noi, pornirea și verificările; spune unde s-a oprit
+~/vatra/infra/update.sh --sonde    # plus sonda zonei copilului (două familii de probă, șterse la final)
 docker compose logs -f --tail=100 api worker       # doar identificatori și durate
 ```
+
+Scriptul verifică `/v1/health`, pagina omului de sprijin, „Verifică un mesaj” (`/v1/try/`), worker-ul și adresa
+publică din `PUBLIC_BASE_URL`. Pe VM-ul comun, vhost-ul `cluj.solemtrix.ro` e în nginx-ul central, nu în
+`infra/nginx/`: ca adresa goală (și QR-ul juriului) să ducă la `/v1/try/`, acolo se adaugă
+`location = / { return 302 /v1/try/; }`. Scriptul spune dacă lipsește.
 
 > **Fără seed la o actualizare.** API-ul creează singur tabelele noi la pornire, iar lista ONJN o ține la zi worker-ul. `seed.seed --reset` golește toate tabelele, deci șterge toate familiile, dispozitivele și istoricul copiilor: e doar pentru prima instalare (§4) sau pentru o demonstrație de la zero. Fără `--reset`, seed-ul ar pune pe serverul public codurile fixe `MARIA1`, `ANDREI1` și `IOANA1`, pe care le poate ghici oricine.
 

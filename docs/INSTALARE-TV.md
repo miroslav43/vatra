@@ -7,8 +7,9 @@ folosi un stick sau o cutie cu Google TV.
 
 - telefonul tău, cu Vatra și cu copilul adăugat în „Copiii mei”;
 - un laptop în aceeași rețea Wi-Fi cu televizorul, cu `adb` instalat;
-- fișierul `app-tv-debug.apk`, făcut cu `./gradlew assembleTvDebug -Pvatra.baseUrl=https://cluj.solemtrix.ro` din
-  directorul `android`. Îl găsești în `android/app/build/outputs/apk/tv/debug/`.
+- fișierul `Vatra-tv.apk` (vezi [`INSTALARE.md`](INSTALARE.md), „Pentru echipă”). Merge și `app-tv-debug.apk`, făcut cu
+  `./gradlew assembleTvDebug -Pvatra.baseUrl=https://cluj.solemtrix.ro` din `android`, în
+  `android/app/build/outputs/apk/tv/debug/`.
 
 ## Punerea aplicației pe televizor
 
@@ -18,12 +19,12 @@ folosi un stick sau o cutie cu Google TV.
    un televizor la altul.
 3. Adresa IP a televizorului e la Setări → Rețea.
 4. Pe laptop: `adb connect ADRESA-IP`. Pe televizor apare o întrebare; apasă „Permite”.
-5. `adb install -r app-tv-debug.apk`. Vatra apare între aplicațiile televizorului.
+5. `adb install -r Vatra-tv.apk`. Vatra apare între aplicațiile televizorului.
 6. **Oprește la loc „Opțiuni pentru dezvoltatori”.** Altfel, oricine din rețea poate cere acces la televizor.
 
 ### Fără laptop: aplicația de pe un stick
 
-1. Copiază `app-tv-debug.apk` pe stick și bagă-l în televizor.
+1. Copiază `Vatra-tv.apk` pe stick și bagă-l în televizor.
 2. Deschide fișierul dintr-un manager de fișiere de pe televizor. Dacă nu ai unul, îl iei din Google Play.
 3. Televizorul cere voie pentru „surse necunoscute”: dă-o managerului de fișiere, instalează, apoi ia-o înapoi.
 
@@ -33,9 +34,9 @@ Aplicația nu se instalează singură de pe stick: confirmi tu, o singură dată
 
 Fă pașii ăștia tu, lângă televizor:
 
-1. Deschide Vatra pe televizor. Apare un cod mare, care merge 10 minute.
-2. Pe telefonul tău: „Copiii mei” → copilul → „Televizor și browser” → „Conectează cu un cod”. Înainte să confirmi, vezi
-   ce dispozitiv e.
+1. Deschide Vatra pe televizor. Apare un cod QR și, sub el, un cod mare, care merge 10 minute.
+2. Pe telefonul tău: „Copiii mei” → copilul → „Televizor și browser” → „Scanează codul QR” (sau scrie codul). Înainte să
+   confirmi, vezi ce dispozitiv e.
    Altfel: „Intră cu contul copilului”, pe televizor, cu numele și parola puse de tine. Primești o notificare.
 3. „Închidem YouTube-ul obișnuit?” Alege „Închide-l”, apoi „OK” la întrebarea despre VPN. E un VPN local, care rămâne pe
    televizor. Dacă alegi „Nu acum” și ai pus un PIN, televizorul îl cere.

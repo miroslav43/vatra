@@ -21,6 +21,14 @@ folosi un stick sau o cutie cu Google TV.
 5. `adb install -r app-tv-debug.apk`. Vatra apare între aplicațiile televizorului.
 6. **Oprește la loc „Opțiuni pentru dezvoltatori”.** Altfel, oricine din rețea poate cere acces la televizor.
 
+### Fără laptop: aplicația de pe un stick
+
+1. Copiază `app-tv-debug.apk` pe stick și bagă-l în televizor.
+2. Deschide fișierul dintr-un manager de fișiere de pe televizor. Dacă nu ai unul, îl iei din Google Play.
+3. Televizorul cere voie pentru „surse necunoscute”: dă-o managerului de fișiere, instalează, apoi ia-o înapoi.
+
+Aplicația nu se instalează singură de pe stick: confirmi tu, o singură dată, din telecomandă.
+
 ## Conectarea la copil
 
 Fă pașii ăștia tu, lângă televizor:
@@ -35,17 +43,19 @@ Fă pașii ăștia tu, lângă televizor:
 
 ## Un stick care deschide Vatra (dacă vrei)
 
-După instalare, un stick USB obișnuit poate fi „cheia”: îl bagi în televizor și se deschide Vatra, îl scoți și se închide.
+După instalare, stickul poate fi „cheia”: îl bagi în televizor și se deschide Vatra, îl scoți și se închide. Merge doar
+cu modelul trecut în `android/app/src/tv/res/xml/vatra_stick.xml` (acum `VID_058F`, `PID_6387`). Pentru alt model,
+adaugă-l acolo și refă APK-ul.
 
-1. Bagă stickul în televizor. Android întreabă dacă deschide Vatra pentru el.
+1. Deschide Vatra o dată din telecomandă, apoi bagă stickul. Android întreabă dacă deschide Vatra pentru el.
 2. Bifează „mereu” (sau „implicit”), apoi „OK”. De acum se deschide singură, dar numai la stickul acesta.
 
-- Stickul nu instalează aplicația și Vatra nu citește nimic de pe el. Filmele sau pozele de pe el rămân.
+- Vatra nu citește nimic de pe stick. Fișierele de pe el rămân.
 - Dacă televizorul îți propune să-l folosească drept „spațiu de stocare al dispozitivului”, refuză: l-ar șterge.
 - Când îl scoți, se închide doar Vatra. YouTube-ul obișnuit rămâne închis, iar minutele de azi rămân numărate.
 - Deschisă din telecomandă, Vatra nu se închide la scoaterea stickului.
-- La orice alt stick sau disc USB, Android pune aceeași întrebare. Apasă „Anulează” dacă nu vrei Vatra.
-- Dacă nu apare nicio întrebare, producătorul televizorului a scos funcția. Vatra se deschide ca înainte, din telecomandă.
+- La alte modele de stickuri sau discuri USB nu se întâmplă nimic.
+- Dacă nu apare nicio întrebare nici la stickul potrivit, producătorul televizorului a scos funcția. Vatra se deschide ca înainte, din telecomandă.
 
 ## Bine de știut
 

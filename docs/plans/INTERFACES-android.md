@@ -304,7 +304,7 @@ din `assets/rules/rules.json` (generat de `backend/scripts/export_rules.py`, vez
 
 `RECEIVE_BOOT_COMPLETED` e o permisiune normală, fără dialog: scutul și aplicațiile oprite rămân la fel după repornire. Lista aplicațiilor se citește prin `<queries>` (doar cele cu icoană, plus ecranul de pornire și telefonul), fără `QUERY_ALL_PACKAGES`.
 
-**Varianta de televizor** (`src/tv/AndroidManifest.xml`) scoate `PACKAGE_USAGE_STATS`, `SYSTEM_ALERT_WINDOW` și toate componentele din `guard/`. Păstrează `RECEIVE_BOOT_COMPLETED`, pentru `TvBootReceiver`. `TvActivity` primește și `USB_DEVICE_ATTACHED`, cu filtrul `@xml/vatra_stick` (orice stick de memorie): sistemul o deschide când omul bagă stickul, fără nicio permisiune în plus. La `USB_DEVICE_DETACHED` pentru același stick, activitatea se închide; `ShieldVpnService` rămâne pornit.
+**Varianta de televizor** (`src/tv/AndroidManifest.xml`) scoate `PACKAGE_USAGE_STATS`, `SYSTEM_ALERT_WINDOW` și toate componentele din `guard/`. Păstrează `RECEIVE_BOOT_COMPLETED`, pentru `TvBootReceiver`. `TvActivity` primește și `USB_DEVICE_ATTACHED`, cu filtrul `@xml/vatra_stick` (un singur model de stick, după producător și model): sistemul o deschide când omul bagă stickul, fără nicio permisiune în plus. La `USB_DEVICE_DETACHED` pentru același stick, activitatea se închide; `ShieldVpnService` rămâne pornit.
 
 **Permisiunile adăugate de biblioteci la merge.** Sunt toate normale, acordate la instalare, fără dialog:
 

@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Stickul care deschide Vatra (docs/INSTALARE-TV.md): orice stick de memorie, adică clasa USB 8 (stocare).
-  Nu trecem aici un model anume: la primul stick, Android întreabă dacă deschide Vatra, iar bifa „mereu” o ține
-  doar pentru stickul acela (producător, model, nume, serie). Aplicația nu citește nimic de pe stick.
+  Stickul care deschide Vatra (docs/INSTALARE-TV.md): doar modelul VID_058F, PID_6387, scris aici în zecimal.
+  La alte stickuri și discuri USB, Android nu întreabă nimic. Alt model se adaugă cu încă un rând `usb-device`.
+  Prima dată, Android întreabă dacă deschide Vatra, iar bifa „mereu” o ține doar pentru stickul acela.
+  Aplicația nu citește nimic de pe stick.
 -->
 <resources>
-    <usb-device class="8" />
+    <usb-device vendor-id="1423" product-id="25479" />
 </resources>

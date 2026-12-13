@@ -1,6 +1,8 @@
 // Intrarea cu codul de invitație (`POST /invites/{code}/accept`), ca pe pagina web (login.js).
 // Codul trăiește doar în câmp cât se scrie; nu se salvează și nu se loghează.
 
+import { Ionicons } from '@expo/vector-icons';
+import type { ComponentProps } from 'react';
 import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -9,7 +11,20 @@ import type { AcceptResult } from '../api/model';
 import { acceptInvite, logoutDevice } from '../api/vatra';
 import { Button, Card, Message, Screen } from '../ui/components';
 import { HearthCard } from '../ui/Hearth';
-import { colors, MIN_TOUCH, radius, space, text } from '../ui/theme';
+import { colors, MIN_TOUCH, radius, space, text, tiles } from '../ui/theme';
+
+/** Cele patru părți ale aplicației, la fel ca pe primul ecran de pe Android (WelcomeStep.kt). */
+const FEATURES: ReadonlyArray<{
+  readonly title: string;
+  readonly detail: string;
+  readonly icon: ComponentProps<typeof Ionicons>['name'];
+  readonly tint: string;
+}> = [
+  { title: 'Apeluri și mesaje verificate', detail: 'Îți spune când ceva pare o înșelătorie.', icon: 'shield', tint: colors.accent },
+  { title: 'Ajutor acum', detail: 'Un buton cheamă familia, chiar și fără internet.', icon: 'heart', tint: colors.danger },
+  { title: 'Copiii, în siguranță online', detail: 'Pe telefon, la televizor și în browser.', icon: 'happy', tint: tiles.indigo },
+  { title: 'Familia mai aproape', detail: 'Planuri comune și vești o dată pe săptămână.', icon: 'people', tint: tiles.orange },
+];
 
 const CODE_PATTERN = /^[A-Z0-9]{4,32}$/;
 const BAD_CODE = 'Codul are doar litere și cifre (între 4 și 32).';
@@ -81,12 +96,30 @@ export function LoginScreen({ initialError, initialInfo, onSignedIn }: Props) {
 
   return (
     <Screen>
-      {/* Prima impresie, ca pe Android: focul viu, cu urarea peste el. */}
-      <HearthCard state="attention" title="Bine ai venit în Vatra" detail="Te ajută când cineva încearcă să te păcălească." height={240} />
-      <Text style={text.body}>
-        Intră cu codul de invitație primit de la familie: omul de sprijin vede cererile de ajutor, iar bunica are
-        „Ajutor acum”, verificarea mesajelor și jurnalul.
-      </Text>
+      {/* Prima impresie, ca pe Android: focul viu, cu urarea peste el; dedesubt, toate cele patru părți ale aplicației. */}
+      <HearthCard state="attention" title="Bine ai venit în Vatra" detail="Ține familia în siguranță, de la bunici la copii." height={240} />
+      <View>
+        <View style={styles.list}>
+          {FEATURES.map((feature, i) => (
+            <View
+              key={feature.title}
+              style={[styles.row, i < FEATURES.length - 1 && styles.rowSeparator]}
+              accessible
+              accessibilityLabel={`${feature.title}. ${feature.detail}`}
+            >
+              <View style={[styles.tile, { backgroundColor: feature.tint }]}>
+                <Ionicons name={feature.icon} size={18} color={colors.surface} />
+              </View>
+              <View style={styles.rowText}>
+                <Text style={text.body}>{feature.title}</Text>
+                <Text style={text.meta}>{feature.detail}</Text>
+              </View>
+            </View>
+          ))}
+        </View>
+        <Text style={[text.meta, styles.privacy]}>Familia vede doar că ai nevoie de ajutor, nu ce vorbești.</Text>
+      </View>
+      <Text style={text.body}>Intră cu codul de invitație primit de la familie.</Text>
       <Message textValue={info} kind="ok" />
       <Card>
         <Text style={text.headline}>
@@ -133,4 +166,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   gap: { height: space.xs },
+  list: { backgroundColor: colors.surface, borderRadius: radius, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.m, paddingVertical: space.s + 2, paddingHorizontal: space.l },
+  rowSeparator: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator },
+  tile: { width: 30, height: 30, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
+  rowText: { flex: 1, gap: 1 },
+  privacy: { fontSize: 13, lineHeight: 18, marginTop: space.s, paddingHorizontal: space.l },
 });

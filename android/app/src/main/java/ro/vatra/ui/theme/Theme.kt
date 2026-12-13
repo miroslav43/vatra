@@ -57,6 +57,8 @@ object VatraColors {
     val Separator = Color(0xFFC6C6C8)
     val Hearth = Color(0xFFF2A93B)       // jarul, doar decorativ
     val HearthNight = Color(0xFF120C09)  // fundalul din spatele focului
+    val Indigo = Color(0xFF5856D6)       // pătratul „Copiii” de pe primul ecran
+    val Orange = Color(0xFFFF9500)       // pătratul „Familia” de pe primul ecran
 }
 
 /** Ce diferă între roluri, în afară de culori și text. */

@@ -41,29 +41,41 @@ fun WelcomeStep(
     VatraScreen(title = null) {
         notice?.let { MessageBox(it, MessageKind.INFO) }
         val press = if (onDevEntry != null) Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { onDevEntry() }) } else Modifier
-        // Prima impresie: focul viu, cu urarea peste el.
+        // Prima impresie: focul viu, cu urarea peste el; dedesubt, toate cele patru părți ale aplicației.
         HearthCard(
             state = HearthState.ATTENTION,
             title = "Bine ai venit în Vatra",
-            detail = "Te ajută când cineva încearcă să te păcălească.",
+            detail = "Ține familia în siguranță, de la bunici la copii.",
             height = 260.dp,
             modifier = Modifier.padding(top = 8.dp).then(press),
         )
         GroupedList {
-            ListRow("Verifică apeluri și mesaje", detail = "Îți spune când ceva pare o înșelătorie.", leading = { IconTile(R.drawable.ic_shield) })
+            ListRow("Apeluri și mesaje verificate", detail = "Îți spune când ceva pare o înșelătorie.", leading = { IconTile(R.drawable.ic_shield) })
             RowDivider()
             ListRow(
-                "Cheamă familia la nevoie",
-                detail = "Un singur buton, chiar și fără internet.",
+                "Ajutor acum",
+                detail = "Un buton cheamă familia, chiar și fără internet.",
                 leading = { IconTile(R.drawable.ic_favorite, VatraColors.Danger) },
             )
             RowDivider()
             ListRow(
-                "Nu spune ce vorbești",
-                detail = "Familia află doar că ai nevoie de ajutor.",
-                leading = { IconTile(R.drawable.ic_lock, VatraColors.InkSecondary) },
+                "Copiii, în siguranță online",
+                detail = "Pe telefon, la televizor și în browser.",
+                leading = { IconTile(R.drawable.ic_face, VatraColors.Indigo) },
+            )
+            RowDivider()
+            ListRow(
+                "Familia mai aproape",
+                detail = "Planuri comune și vești o dată pe săptămână.",
+                leading = { IconTile(R.drawable.ic_group, VatraColors.Orange) },
             )
         }
+        Text(
+            "Familia vede doar că ai nevoie de ajutor, nu ce vorbești.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        )
         BigButton(text = "Am cont", onClick = onLogin)
         SecondaryButton(text = "Am un cod de invitație", onClick = onInvite)
         SecondaryButton(text = "Creez o familie nouă", onClick = onCreate)

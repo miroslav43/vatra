@@ -15,10 +15,11 @@ import android.provider.Settings
 import android.util.Log
 import ro.vatra.core.model.PhonePermissions
 import ro.vatra.guard.messages.MessageGuardService
+import ro.vatra.guard.search.ChromeSearch
 import ro.vatra.shield.ShieldController
 
 /** Ce se pornește de om, din setările telefonului. Android nu lasă aplicația să le ceară printr-o fereastră. */
-enum class GuardPermission { USAGE, OVERLAY, MESSAGES }
+enum class GuardPermission { USAGE, OVERLAY, MESSAGES, SEARCH }
 
 /**
  * Permisiunile telefonului copilului: ce e pornit acum și pagina din setări unde se pornește fiecare. Starea se citește
@@ -30,21 +31,27 @@ object GuardPermissions {
     /** De la Android 13, o aplicație instalată din fișier are „setări restricționate”. */
     val mayBeRestricted: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
-    /** Accesul la mesaje se cere doar dacă un tutore a pornit verificarea lor. */
-    fun needed(messagesEnabled: Boolean): List<GuardPermission> =
-        if (messagesEnabled) GuardPermission.entries else listOf(GuardPermission.USAGE, GuardPermission.OVERLAY)
+    /** Mesajele se cer doar dacă un tutore a pornit verificarea lor, iar Chrome doar dacă o cere serverul. */
+    fun needed(messagesEnabled: Boolean, searchEnabled: Boolean): List<GuardPermission> = buildList {
+        add(GuardPermission.USAGE)
+        add(GuardPermission.OVERLAY)
+        if (messagesEnabled) add(GuardPermission.MESSAGES)
+        if (searchEnabled) add(GuardPermission.SEARCH)
+    }
 
     fun snapshot(context: Context) = PhonePermissions(
         usage = usage(context),
         overlay = overlay(context),
         messages = messages(context),
         shield = ShieldController.running.value,
+        search = ChromeSearch.hasAccess(context),
     )
 
     fun isOn(permissions: PhonePermissions, permission: GuardPermission): Boolean = when (permission) {
         GuardPermission.USAGE -> permissions.usage
         GuardPermission.OVERLAY -> permissions.overlay
         GuardPermission.MESSAGES -> permissions.messages
+        GuardPermission.SEARCH -> permissions.search
     }
 
     fun usage(context: Context): Boolean {
@@ -97,6 +104,7 @@ object GuardPermissions {
                 },
                 Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
             )
+            GuardPermission.SEARCH -> listOf(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
     }
 

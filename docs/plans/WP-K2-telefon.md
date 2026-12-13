@@ -48,6 +48,21 @@ notificare suspectă după regulile de pe telefon ─▶ POST /me/kid/messages �
 7. **Ce nu poate:** nu vede ce scrie copilul, pozele, conversația deja deschisă pe ecran și notificările cu textul ascuns.
    Scrie asta și la părinte.
 
+## Căutările din Chrome (demo)
+
+1. **Oprit implicit**, pentru tot serverul: `KIDS_CHROME_SEARCH=false`. Pornit, telefonul primește `search_enabled` în
+   `PhonePolicy` și cere încă o permisiune: serviciul de accesibilitate `guard/search/ChromeSearchService`.
+2. E separat de serviciul pentru apeluri, care nu poate citi ecranul. Apare în setări doar pe telefonul unui copil.
+3. Citește bara de adresă și, pe o pagină de rezultate Google, titlul ei. Nu citește restul paginii și nici ce se scrie în
+   bară înainte de căutare. Motoarele sunt cele din extensie, plus YouTube deschis în Chrome.
+4. Căutarea pleacă la `POST /me/kid/events` și trece prin `danger.py`, ca una din browser: strigătele de ajutor nu se
+   salvează și nu ajung la tutore, iar copilul vede cardul cu 116 111.
+5. **Ce nu poate:** nu vede aplicația Google și bara de căutare de pe ecranul de pornire, alte browsere, aplicația YouTube.
+   Dacă Chrome își schimbă bara de adresă (`com.android.chrome:id/url_bar`), nu mai vede nimic.
+6. **Înainte de prima familie reală:** informarea copilului (`KidNotice.kt`, `notice.js`) încă spune că pe telefon nu se
+   vede ce face în aplicații și ce site-uri deschide. Cu serviciul pornit nu mai e adevărat. Deocamdată o spune doar
+   pasul de permisiune de pe telefonul lui. Trebuie text nou și `NOTICE_VERSION` nou.
+
 ## Pe telefon
 
 - `AppGate` lucrează în `ShieldVpnService`, care rulează mereu. Se uită ce aplicație e în față doar cât e ecranul aprins.

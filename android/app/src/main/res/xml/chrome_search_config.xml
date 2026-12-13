@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Căutările din Chrome, pe telefonul unui copil (WP-K2). Evenimentele vin doar de la Chrome. `flagReportViewIds` e
+  nevoie ca să găsim bara de adresă după id, fără să trecem prin restul paginii.
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagReportViewIds"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/chrome_search_description"
+    android:notificationTimeout="500"
+    android:packageNames="com.android.chrome" />

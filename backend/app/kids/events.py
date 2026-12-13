@@ -16,6 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app.config_kids import kids_settings
 from app.contracts_kids import (
     HelpCard,
     KidAlertCategory,
@@ -56,7 +57,7 @@ def receive(
     kid = access.kid
     if is_paused(device, now):
         return KidEventsResponse(accepted=0, minutes_today=minutes_today(db, kid, now))
-    allowed = _KINDS[KidDeviceKind(device.kind)]
+    allowed = _allowed_kinds(KidDeviceKind(device.kind))
     cleaned = [
         event.model_copy(update={"at": _aware(event.at), "query": clean_query(event.query)}) for event in events
     ]
@@ -73,6 +74,13 @@ def receive(
         "kids.events kid_id=%s device_id=%s received=%d accepted=%d", kid.id, device.device_id, len(events), accepted
     )
     return KidEventsResponse(accepted=accepted, minutes_today=minutes_today(db, kid, now), help=help_card)
+
+
+def _allowed_kinds(device: KidDeviceKind) -> frozenset[KidEventKind]:
+    """Telefonul trimite și căutările din Chrome, dar numai cu KIDS_CHROME_SEARCH; trec prin același filtru de pericol."""
+    if device is KidDeviceKind.PHONE and kids_settings.chrome_search:
+        return _KINDS[device] | {KidEventKind.SEARCH}
+    return _KINDS[device]
 
 
 def clean_query(query: str | None) -> str:

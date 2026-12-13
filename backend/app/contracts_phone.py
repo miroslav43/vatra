@@ -94,6 +94,7 @@ class PhonePolicy(Model):
     blocked: list[BlockedApp]
     pending: list[str]                 # pachetele cu o cerere „Cer voie” fără răspuns
     messages_enabled: bool             # un tutore a pornit verificarea mesajelor
+    search_enabled: bool = False       # telefonul citește căutările din Chrome (KIDS_CHROME_SEARCH)
     poll_seconds: int = PHONE_POLL_SECONDS
 
 

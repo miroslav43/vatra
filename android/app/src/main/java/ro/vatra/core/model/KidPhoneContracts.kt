@@ -2,6 +2,7 @@ package ro.vatra.core.model
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 /*
  * Telefonul copilului (docs/plans/WP-K2-telefon.md): aplicațiile, minutele lor și mesajele periculoase.
@@ -67,13 +68,14 @@ data class AppUsage(
 @Serializable
 data class AppUsageDay(val day: String, val apps: List<AppUsage>)
 
-/** [messages]: accesul la notificări. */
+/** [messages]: accesul la notificări. [search]: căutările din Chrome; rămâne pe telefon, nu pleacă la server. */
 @Serializable
 data class PhonePermissions(
     val usage: Boolean,
     val overlay: Boolean,
     val messages: Boolean,
     val shield: Boolean,
+    @Transient val search: Boolean = false,
 )
 
 /** Tot ce știe telefonul acum; trimis din nou, înlocuiește. Cel mult [MAX_REPORTED_APPS] aplicații, [MAX_USAGE_DAYS] zile. */
@@ -93,6 +95,7 @@ data class PhonePolicy(
     val blocked: List<BlockedApp>,
     val pending: List<String>,
     @SerialName("messages_enabled") val messagesEnabled: Boolean,
+    @SerialName("search_enabled") val searchEnabled: Boolean = false,
     @SerialName("poll_seconds") val pollSeconds: Int = 60,
 )
 

@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import ro.vatra.R
+import ro.vatra.sensors.call.VatraAccessibilityService
 import ro.vatra.ui.theme.BigButton
 import ro.vatra.ui.theme.HeroIcon
 import ro.vatra.ui.theme.MessageBox
@@ -186,11 +187,14 @@ private fun CallScreeningPage(onNext: () -> Unit) {
     }
 }
 
-/** Serviciul nostru de accesibilitate e pornit? (singurul serviciu de accesibilitate al aplicației) */
+/** Serviciul de accesibilitate pentru apeluri e pornit? Cel pentru Chrome, de pe telefonul copilului, nu contează. */
 fun isAccessibilityEnabled(context: Context): Boolean {
     val manager = context.getSystemService(AccessibilityManager::class.java) ?: return false
     return manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
-        .any { it.resolveInfo?.serviceInfo?.packageName == context.packageName }
+        .any {
+            val service = it.resolveInfo?.serviceInfo
+            service?.packageName == context.packageName && service?.name == VatraAccessibilityService::class.java.name
+        }
 }
 
 /** Vatra are rolul de filtrare a apelurilor? */

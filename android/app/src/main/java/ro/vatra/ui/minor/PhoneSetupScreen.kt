@@ -72,7 +72,7 @@ internal fun rememberPhoneSetup(zone: KidZoneInfo?): PhoneSetup? {
     }
     val current = permissions
     if (!open || current == null) return null
-    return PhoneSetup(current, GuardPermissions.needed(rules?.messagesEnabled == true))
+    return PhoneSetup(current, GuardPermissions.needed(rules?.messagesEnabled == true, rules?.searchEnabled == true))
 }
 
 /** Pe ecranul principal, cât mai e ceva de pornit. Se poate amâna oricât. */
@@ -196,5 +196,12 @@ private fun stepOf(permission: GuardPermission): Step = when (permission) {
         why = "Telefonul caută lucruri periculoase în notificările de la mesaje. Dacă un mesaj pare periculos, îl " +
             "citește un program, cu cel mult cinci dinaintea lui. Ce scrii tu nu se citește.",
         how = "Caută Vatra în listă și pornește accesul la notificări.",
+    )
+    GuardPermission.SEARCH -> Step(
+        icon = R.drawable.ic_globe,
+        title = "Ca să țină minte ce cauți în Chrome",
+        why = "Vatra citește adresa și titlul paginii din Chrome, ca să afle ce ai căutat. Căutările le poate vedea și " +
+            "tutorele tău. Nu citește parole, mesaje sau ce scrii în pagini.",
+        how = "Caută „Vatra: căutările din Chrome” în listă și pornește serviciul.",
     )
 }

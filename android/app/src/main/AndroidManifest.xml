@@ -184,6 +184,24 @@
             </intent-filter>
         </service>
 
+        <!--
+          Căutările din Chrome (WP-K2). Serviciu separat de cel pentru apeluri, care nu are voie să citească ecranul. Oprit
+          în manifest: ChromeSearch îl face vizibil în setări doar pe telefonul unui copil, dacă o cere serverul.
+        -->
+        <service
+            android:name=".guard.search.ChromeSearchService"
+            android:enabled="false"
+            android:exported="false"
+            android:label="@string/chrome_search_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/chrome_search_config" />
+        </service>
+
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="help" />

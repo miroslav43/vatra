@@ -20,6 +20,7 @@ import ro.vatra.core.model.PhonePolicy
 import ro.vatra.core.model.PhoneReport
 import ro.vatra.core.net.Net
 import ro.vatra.guard.messages.MessageGuard
+import ro.vatra.guard.search.ChromeSearch
 import ro.vatra.shield.KidZone
 import ro.vatra.shield.KidZoneInfo
 import ro.vatra.ui.theme.UiResult
@@ -94,6 +95,7 @@ object PhoneZone {
         if (read(app).isNullOrEmpty()) return
         write(app, "")
         MessageGuard.sync(app, false)
+        ChromeSearch.remove(app)
     }
 
     /** Zona pornită, cu informarea citită aici. Altfel null, iar telefonul nu spune și nu întreabă nimic. */
@@ -109,6 +111,7 @@ object PhoneZone {
             is UiResult.Ok -> {
                 write(app, Net.json.encodeToString(Saved.serializer(), Saved(zone.kidId, result.value)))
                 MessageGuard.sync(app, result.value.messagesEnabled)
+                if (result.value.searchEnabled) ChromeSearch.offer(app)
             }
             is UiResult.Error -> if (result.httpCode in ASK_ZONE) {
                 KidZone.refresh(app)

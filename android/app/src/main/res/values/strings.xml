@@ -4,4 +4,6 @@
     <string name="share_label">Verifică cu Vatra</string>
     <string name="accessibility_service_label">Vatra · ajutor în timpul apelului</string>
     <string name="message_guard_label">Vatra: mesaje periculoase</string>
+    <string name="chrome_search_label">Vatra: căutările din Chrome</string>
+    <string name="chrome_search_description">Vatra citește adresa și titlul paginii deschise în Chrome, ca să afle ce s-a căutat pe Google, pe YouTube sau pe alt site de căutare. Căutările se trimit în Vatra, unde le poate vedea tutorele. Nu citește parole, mesaje, ce scrii în pagini sau alte aplicații și nu apasă nimic în locul tău. Poți opri serviciul oricând din setări.</string>
 </resources>

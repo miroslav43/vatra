@@ -14,6 +14,7 @@ from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app.config_kids import kids_settings
 from app.contracts_kids import KidRequestState
 from app.contracts_phone import BlockedApp, InstalledApp, PhonePermissions, PhonePolicy, PhoneReport
 from app.db import Device
@@ -121,4 +122,5 @@ def policy_out(db: Session, access: KidAccess, device: KidDevice, now: datetime)
         blocked=[BlockedApp(package=package, title=items[package].title) for package in blocked],
         pending=list(pending),
         messages_enabled=not paused and access.notice_seen and messages.enabled(db, kid_id),
+        search_enabled=not paused and access.notice_seen and kids_settings.chrome_search,
     )

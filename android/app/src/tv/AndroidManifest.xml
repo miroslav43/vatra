@@ -80,6 +80,7 @@
         <activity android:name="ro.vatra.guard.messages.WarningActivity" tools:node="remove" />
         <receiver android:name="ro.vatra.guard.GuardBootReceiver" tools:node="remove" />
         <service android:name="ro.vatra.guard.messages.MessageGuardService" tools:node="remove" />
+        <service android:name="ro.vatra.guard.search.ChromeSearchService" tools:node="remove" />
         <!-- Cererile de ajutor și propunerile sunt pentru telefon, nu pentru un ecran din sufragerie. -->
         <service android:name="ro.vatra.core.push.VatraMessagingService" tools:node="remove" />
     </application>

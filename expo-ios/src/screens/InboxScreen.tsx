@@ -11,6 +11,7 @@ import {
   STATUS_CALM_DETAIL, urgencyText,
 } from '../texts';
 import { Button, Card, Group, Message, Row, Screen, SectionTitle } from '../ui/components';
+import { HearthCard } from '../ui/Hearth';
 import { colors, text } from '../ui/theme';
 
 const FAMILY_KINDS: ReadonlySet<string> = new Set(['PROPOSAL', 'ALL_GOOD']);
@@ -94,12 +95,8 @@ export function InboxScreen(props: Props) {
   return (
     <Screen title="Cereri" subtitle={subtitle}>
       {items !== null ? (
-        <Card tone={urgent ? 'urgent' : 'plain'}>
-          <Text style={[text.title, open.length > 0 && { color: urgent ? colors.danger : colors.ember }]}>
-            {statusSentence(open)}
-          </Text>
-          <Text style={text.meta}>{detail}</Text>
-        </Card>
+        // Ca pe Android și pe web: focul spune starea (jar = liniște, flacără = cerere, mare și roșu = urgent).
+        <HearthCard state={urgent ? 'urgent' : open.length > 0 ? 'attention' : 'calm'} title={statusSentence(open)} detail={detail} />
       ) : null}
       <Message textValue={error} kind="error" />
       {notificationsAllowed === false ? (

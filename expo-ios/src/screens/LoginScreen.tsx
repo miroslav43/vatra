@@ -8,6 +8,7 @@ import { BAD_RESPONSE, messageOf, statusOf } from '../api/client';
 import type { AcceptResult } from '../api/model';
 import { acceptInvite, logoutDevice } from '../api/vatra';
 import { Button, Card, Message, Screen } from '../ui/components';
+import { HearthCard } from '../ui/Hearth';
 import { colors, MIN_TOUCH, radius, space, text } from '../ui/theme';
 
 const CODE_PATTERN = /^[A-Z0-9]{4,32}$/;
@@ -79,7 +80,9 @@ export function LoginScreen({ initialError, initialInfo, onSignedIn }: Props) {
   }
 
   return (
-    <Screen title="Vatra">
+    <Screen>
+      {/* Prima impresie, ca pe Android: focul viu, cu urarea peste el. */}
+      <HearthCard state="attention" title="Bine ai venit în Vatra" detail="Te ajută când cineva încearcă să te păcălească." height={240} />
       <Text style={text.body}>
         Intră cu codul de invitație primit de la familie: omul de sprijin vede cererile de ajutor, iar bunica are
         „Ajutor acum”, verificarea mesajelor și jurnalul.

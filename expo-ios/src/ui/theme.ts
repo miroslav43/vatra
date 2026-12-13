@@ -1,20 +1,36 @@
-// Culorile Vatra (aceleași ca backend/app/web/app.css și android/.../ui/theme/Theme.kt), pe un aspect
-// iOS obișnuit: fundal gri deschis, carduri albe, fontul sistemului. Textul urmează mărimea din iOS.
+// Culorile Vatra, aceleași ca pe telefonul Android (android/.../ui/theme/Theme.kt) și pe web
+// (backend/app/web/app.css): stilul Apple aprobat (runda 3). Fundal #F2F2F7, carduri albe, un singur accent
+// albastru; roșul doar pentru pericol și „Ajutor acum”. Vezi .ux-profile.md (regula 6: Android ⇄ iOS).
 
 export const colors = Object.freeze({
-  ink: '#111111',
-  inkSoft: '#3d3d3d',
-  inkMuted: '#595959',
+  ink: '#1c1c1e',
+  inkSoft: '#3a3a3c',
+  inkMuted: '#6c6c70',          // text secundar, contrast 5,1:1 pe alb
   background: '#f2f2f7',
   surface: '#ffffff',
   separator: '#c6c6c8',
-  ember: '#8a2a06',
-  emberContainer: '#ffe0d2',
-  danger: '#b00020',
-  dangerContainer: '#ffdad6',
-  safe: '#1b5e20',
-  safeContainer: '#dcefdc',
+  chevron: '#c4c4c7',           // săgețile din liste, doar decorative
+  accent: '#0071e3',
+  accentElder: '#0a4699',       // accentul bunicii, contrast peste 7:1
+  accentContainer: '#e5f0fc',
+  attention: '#9a4a00',
+  attentionContainer: '#fff0de',
+  danger: '#c0182b',
+  dangerElder: '#a30f22',
+  dangerContainer: '#fde8ea',
+  safe: '#1b6e34',
+  safeContainer: '#e4f4e8',
   neutralButton: '#e5e5ea',
+  hearthNight: '#120c09',       // fundalul din spatele focului
+});
+
+/** Pătratele colorate ale iconițelor, ca în Setări și în Assistive Access (doar decorative). */
+export const tiles = Object.freeze({
+  blue: '#0a84ff',
+  green: '#34c759',
+  orange: '#ff9500',
+  indigo: '#5856d6',
+  gray: '#8e8e93',
 });
 
 export const space = Object.freeze({ xs: 4, s: 8, m: 12, l: 16, xl: 24 });

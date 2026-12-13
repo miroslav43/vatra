@@ -91,7 +91,8 @@ class Trasee {
         waitFor("Intru în cont")
         compose.onNodeWithText("Intră").assertIsNotEnabled()
         click("Am uitat parola"); waitFor("Schimbă parola și intră")
-        click("Înapoi la intrare"); waitFor("Intru în cont")
+        // Legătura stă sub formular: pe ecranul de test trebuie derulat până la ea.
+        compose.onNodeWithText("Înapoi la intrare").performScrollTo().performClick(); waitFor("Intru în cont")
         click("Înapoi"); waitFor("Bine ai venit în Vatra")
         compose.onNodeWithText("Am un cod de invitație").performScrollTo().performClick()
         waitFor("Codul de invitație")

@@ -1,14 +1,17 @@
-// Ecranul bunicii (ca ui/elder/ElderHomeContent.kt, în stilul Assistive Access): salutul, butonul roșu
+// Ecranul bunicii (ca ui/elder/ElderHomeContent.kt, în stilul Assistive Access): focul cu salutul, butonul roșu
 // „Ajutor acum” și patru plăci mari. Pe iPhone nu există ascultarea apelului, deci titlul nu spune
 // „Ești protejată”: spune doar ce e adevărat.
 
+import { Ionicons } from '@expo/vector-icons';
+import type { ComponentProps } from 'react';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { subscribeHelpQueue } from '../../helpQueue';
 import type { Session } from '../../storage/session';
 import { Button, Card, Message, Screen } from '../../ui/components';
-import { colors, ELDER_TOUCH, elderText, radius, space } from '../../ui/theme';
+import { HearthCard } from '../../ui/Hearth';
+import { colors, ELDER_TOUCH, elderText, radius, space, tiles as tileColors } from '../../ui/theme';
 
 /** Peste mărimea asta a textului din iOS, plăcile trec una sub alta, ca să nu se taie cuvintele. */
 const ONE_COLUMN_FONT_SCALE = 1.3;
@@ -25,7 +28,7 @@ interface Props {
 
 interface Tile {
   readonly label: string;
-  readonly glyph: string;
+  readonly icon: ComponentProps<typeof Ionicons>['name'];
   readonly color: string;
   readonly onPress: () => void;
 }
@@ -39,9 +42,7 @@ function TileCard({ tile }: { readonly tile: Tile }) {
       style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
     >
       <View style={[styles.icon, { backgroundColor: tile.color }]} importantForAccessibility="no">
-        <Text style={styles.glyph} allowFontScaling={false}>
-          {tile.glyph}
-        </Text>
+        <Ionicons name={tile.icon} size={36} color={colors.surface} />
       </View>
       <Text style={[elderText.headline, styles.tileLabel]}>{tile.label}</Text>
     </Pressable>
@@ -55,17 +56,19 @@ export function ElderHomeScreen({ session, onHelpNow, onCheck, onCall, onJournal
   useEffect(() => subscribeHelpQueue((items) => setWaiting(items.some((item) => item.status === 'PENDING'))), []);
 
   const tiles: Tile[] = [
-    { label: 'Verifică un mesaj', glyph: '✉︎', color: '#0A84FF', onPress: onCheck },
-    { label: 'Sună pe cineva', glyph: '☎︎', color: '#248A3D', onPress: onCall },
-    { label: 'Jurnalul', glyph: '☰', color: '#C93400', onPress: onJournal },
-    { label: 'Setări', glyph: '⚙︎', color: '#6C6C70', onPress: onSettings },
+    { label: 'Verifică un mesaj', icon: 'chatbubble-ellipses', color: tileColors.blue, onPress: onCheck },
+    { label: 'Sună pe cineva', icon: 'call', color: tileColors.green, onPress: onCall },
+    { label: 'Jurnalul', icon: 'list', color: tileColors.orange, onPress: onJournal },
+    { label: 'Setări', icon: 'settings-sharp', color: tileColors.gray, onPress: onSettings },
   ];
   const columns = fontScale > ONE_COLUMN_FONT_SCALE ? 1 : 2;
   const rows: Tile[][] = [];
   for (let i = 0; i < tiles.length; i += columns) rows.push(tiles.slice(i, i + columns));
 
   return (
-    <Screen title={`Bună, ${session.name}`}>
+    <Screen>
+      {/* Ca pe Android (Assistive Access): focul nemișcat, cu salutul peste el. */}
+      <HearthCard state="calm" title={`Bună, ${session.name}`} height={170} still big />
       <Pressable
         onPress={onHelpNow}
         accessibilityRole="button"
@@ -103,7 +106,7 @@ const styles = StyleSheet.create({
   helpNow: {
     minHeight: ELDER_TOUCH + 40,
     borderRadius: radius + 8,
-    backgroundColor: colors.danger,
+    backgroundColor: colors.dangerElder,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: space.l,
@@ -122,7 +125,6 @@ const styles = StyleSheet.create({
     gap: space.m,
   },
   icon: { width: 64, height: 64, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  glyph: { fontSize: 32, color: colors.surface },
   tileLabel: { textAlign: 'center' },
   pressed: { opacity: 0.75 },
 });

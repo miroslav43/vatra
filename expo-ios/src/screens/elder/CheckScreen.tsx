@@ -193,8 +193,8 @@ export function CheckScreen({ session, onBack, onSignedOut }: Props) {
         ) : (
           <>
             <View style={[styles.verdict, high ? styles.verdictHigh : styles.verdictMedium]} accessibilityRole="header">
-              <Text style={[styles.verdictMark, { color: high ? colors.danger : colors.ember }]}>!</Text>
-              <Text style={[elderText.title, styles.verdictText, { color: high ? colors.danger : colors.ember }]}>
+              <Text style={[styles.verdictMark, { color: high ? colors.danger : colors.attention }]}>!</Text>
+              <Text style={[elderText.title, styles.verdictText, { color: high ? colors.danger : colors.attention }]}>
                 {result.headline || 'Ai grijă cu acest mesaj.'}
               </Text>
             </View>
@@ -272,7 +272,7 @@ const styles = StyleSheet.create({
   verdict: { borderRadius: radius + 12, paddingVertical: 28, paddingHorizontal: space.xl, alignItems: 'center', gap: space.m },
   verdictSafe: { backgroundColor: colors.safeContainer },
   verdictHigh: { backgroundColor: colors.dangerContainer },
-  verdictMedium: { backgroundColor: colors.emberContainer },
+  verdictMedium: { backgroundColor: colors.attentionContainer },
   verdictMark: { fontSize: 48, lineHeight: 56, fontWeight: '700' },
   verdictText: { textAlign: 'center' },
 });

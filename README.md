@@ -120,6 +120,8 @@ docker compose exec api python -m eval.run_message_cases   # mesajele periculoas
 
 **Pagina web pentru omul de sprijin** (de exemplu Ioana, de pe laptop): `http://localhost:8000/v1/web/`, pe server `https://cluj.solemtrix.ro/v1/web/`. Intră cu codul de invitație, ca pe telefon (`IOANA1` sau `ANDREI1` local); arată cererile și starea scutului, cu „Preiau cererea” și „E în siguranță”. Numărul de telefon stă doar pe telefoane, deci apelul pleacă de pe telefon. Fără notificări în browser; lista se reîmprospătează la 5 s doar cât fila e vizibilă.
 
+**„Verifică un mesaj”, fără cont** (pentru oricine, de exemplu un jurat): `http://localhost:8000/v1/try/`, pe server `https://cluj.solemtrix.ro/` (adresa goală duce acolo). Lipești un SMS și primești în câteva secunde același verdict ca în aplicație, cu tiparele găsite și focul care arde mai tare la o țeapă. Nu se salvează nimic și nu pleacă nimic spre vreo familie; 10 verificări la 10 minute pe adresă și 300 pe oră în total. `PUBLIC_TRY=false` o oprește.
+
 **Pagina recenzentului de contestații** (pentru echipă, nu pentru familie): `http://localhost:8000/v1/review/`, cu `REVIEW_TOKEN` din `infra/.env` (gol = pagina nu există). Arată domeniile contestate, fără cine a întrebat, cu verdictul curent și lista din care vine; „Deblochează” sau „Rămâne blocat”, plus statisticile.
 
 Pe serverul public (`cluj.solemtrix.ro`) seed-ul se rulează cu `--codes random`, care generează coduri de invitație greu de ghicit; pașii compleți sunt în [`infra/DEPLOY.md`](infra/DEPLOY.md).

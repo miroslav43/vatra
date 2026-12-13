@@ -1,0 +1,51 @@
+/* Pagina publică „Verifică un mesaj”: peste app.css (aceleași culori, focul, panourile). */
+
+.try { display: flex; flex-wrap: wrap; gap: var(--gap); align-items: stretch; }
+.try > .hero { flex: 999 1 480px; min-height: 420px; }
+.try-panel { flex: 1 1 360px; min-width: 0; }
+
+textarea {
+  width: 100%;
+  font: inherit;
+  font-size: 17px;
+  line-height: 1.4;
+  padding: 12px 14px;
+  border: 1px solid #86868b;
+  border-radius: var(--radius-small);
+  background: var(--paper);
+  color: var(--ink);
+  margin-bottom: 12px;
+  resize: vertical;
+}
+
+textarea:focus { border-color: var(--accent); outline: none; }
+.optional { font-weight: 400; color: var(--ink-soft); }
+#submit { width: 100%; }
+
+.examples-title { margin: 20px 0 8px; color: var(--ink-soft); font-size: 15px; }
+.examples { display: flex; flex-wrap: wrap; gap: 8px; }
+.examples .button { min-height: 36px; padding: 6px 12px; font-size: 15px; }
+
+.result { margin-top: var(--gap); border-left: 6px solid var(--safe); }
+.result[data-risk="medium"] { border-left-color: var(--attention); }
+.result[data-risk="high"] { border-left-color: var(--danger); }
+
+.risk {
+  display: inline-block;
+  margin: 0 0 10px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 15px;
+  background: var(--safe-tint);
+  color: var(--safe-dark);
+}
+.result[data-risk="medium"] .risk { background: var(--attention-tint); color: var(--attention); }
+.result[data-risk="high"] .risk { background: var(--danger-tint); color: #8a0010; }
+
+.patterns { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 12px 0 0; }
+.patterns li { padding: 4px 10px; border-radius: 999px; background: var(--canvas); font-size: 15px; }
+
+.about { margin-top: var(--gap); }
+.plain-list { margin: 0; padding-left: 1.2rem; }
+.plain-list li { margin-bottom: 8px; }

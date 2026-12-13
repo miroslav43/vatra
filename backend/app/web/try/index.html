@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vatra · Verifică un mesaj</title>
+  <meta name="description" content="Lipește un SMS sau un mesaj și află în câteva secunde dacă seamănă cu o înșelătorie. Nu se salvează nimic.">
+  <link rel="icon" href="../web/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../web/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../web/app.css">
+  <link rel="stylesheet" href="try.css">
+  <script type="module" src="try.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner"><span class="brand">Vatra</span></div>
+  </header>
+
+  <main class="page">
+    <noscript>
+      <p class="message error">Pagina are nevoie de JavaScript ca să verifice mesajul.</p>
+    </noscript>
+
+    <section class="try">
+      <div class="hearth hero" id="hearth">
+        <div class="hero-text">
+          <h1 class="hero-line" id="verdict-line" tabindex="-1">Ți-a venit un mesaj ciudat?</h1>
+          <p class="hero-detail" id="verdict-detail">Lipește-l aici. Îți spunem în câteva secunde dacă seamănă cu o înșelătorie.</p>
+        </div>
+      </div>
+
+      <div class="panel try-panel">
+        <!-- Câmpurile nu au `name`: fără JavaScript formularul nu trimite nimic nicăieri. -->
+        <form id="check-form" method="post" action="." autocomplete="off" novalidate>
+          <label for="text">Mesajul</label>
+          <textarea id="text" rows="6" maxlength="5000" required spellcheck="false"
+                    placeholder="De exemplu: Mamă, mi-am schimbat numărul. Am nevoie urgent de bani."></textarea>
+          <label for="sender">De la cine <span class="optional">(dacă știi: un număr sau un nume)</span></label>
+          <input id="sender" class="plain" type="text" maxlength="200" autocomplete="off" spellcheck="false">
+          <p id="error" class="message error" role="alert" hidden></p>
+          <button id="submit" type="submit" class="button primary">Verifică</button>
+        </form>
+
+        <p class="examples-title">Sau încearcă un exemplu:</p>
+        <div class="examples" id="examples"></div>
+      </div>
+    </section>
+
+    <section class="panel result" id="result" hidden aria-live="polite">
+      <p class="risk" id="risk"></p>
+      <h2 class="section-title" id="headline"></h2>
+      <p id="detail"></p>
+      <ul class="patterns" id="patterns"></ul>
+      <p class="note" id="timing"></p>
+    </section>
+
+    <section class="row about">
+      <div class="panel">
+        <h2 class="section-title">Ce se întâmplă cu mesajul</h2>
+        <ul class="plain-list">
+          <li>Nu se scrie nicăieri și nu pleacă la nimeni. Serverul ține verificarea în memorie cel mult 10 minute, ca același mesaj să nu fie verificat de două ori, apoi o uită.</li>
+          <li>Reguli scrise de oameni și un model AI caută tiparele țepelor: „cont sigur”, cod primit prin SMS, rudă la necaz, număr schimbat, taxă de colet.</li>
+          <li>Ce spune modelul se verifică: o observație fără citat exact din mesaj se aruncă.</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h2 class="section-title">În aplicația Vatra</h2>
+        <ul class="plain-list">
+          <li>Bunica apasă „Partajează” pe un SMS și primește același răspuns, mare și clar.</li>
+          <li>Dacă vrea, cere părerea cuiva din familie. Familia află doar că are nevoie de ajutor, nu și ce scrie în mesaj.</li>
+          <li>În timpul unui apel de la un număr necunoscut, Vatra o avertizează pe loc: „Nu muta banii. Îl sun pe Andrei.”</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -119,6 +119,13 @@ class ClientLimit:
 # Fără limită globală care să blocheze pe toată lumea (un atacator ar putea bloca familiile reale):
 # codurile aleatoare au 10 caractere, iar limita pe client oprește încercările dintr-un loc.
 # 10 coduri greșite în 15 minute pe adresă (30 pe o alocare IPv6 /48); 5 familii noi pe oră (15).
+# Pagina publică „Verifică un mesaj” (/v1/try/): 10 verificări în 10 minute pe adresă (30 pe /48) și cel mult
+# 300 pe oră în total, ca modelul să nu poată fi folosit pe bani străini. Limita totală oprește doar pagina asta.
+public_checks = ClientLimit(
+    SlidingWindowLimiter(limit=10, window_s=10 * 60), SlidingWindowLimiter(limit=30, window_s=10 * 60)
+)
+public_checks_total = SlidingWindowLimiter(limit=300, window_s=60 * 60)
+
 invite_failures = ClientLimit(
     SlidingWindowLimiter(limit=10, window_s=15 * 60), SlidingWindowLimiter(limit=30, window_s=15 * 60)
 )

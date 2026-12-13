@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import ro.vatra.ui.theme.QrCode
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -86,10 +87,10 @@ private fun CodeScreen(vm: TvViewModel) {
             Text("Pentru părinte, în 3 pași:", style = MaterialTheme.typography.bodyLarge, color = TvColors.TextSoft)
             Text("1.  Deschide Vatra pe telefon", style = MaterialTheme.typography.headlineSmall)
             Text("2.  Copiii mei → copilul tău → Televizor și browser", style = MaterialTheme.typography.headlineSmall)
-            Text("3.  La „Conectează cu un cod”, scrie codul din dreapta", style = MaterialTheme.typography.headlineSmall)
+            Text("3.  Apasă „Scanează codul QR” și îndreaptă telefonul spre ecran", style = MaterialTheme.typography.headlineSmall)
             Text(
-                "Dacă nu ai încă un copil în listă, adaugă-l întâi din „Copiii mei”. Televizorul se conectează singur după " +
-                    "ce scrii codul. Un cod ține 10 minute, apoi apare altul.",
+                "Merge și să scrii codul de sub QR. Dacă nu ai încă un copil în listă, adaugă-l întâi din „Copiii mei”. " +
+                    "Televizorul se conectează singur. Un cod ține 10 minute, apoi apare altul.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = TvColors.TextSoft,
             )
@@ -112,16 +113,19 @@ private fun CodeScreen(vm: TvViewModel) {
             if (code == null) {
                 CircularProgressIndicator()
             } else {
-                // Literele cu aceeași lățime încap mereu și nu se confundă între ele.
-                Text(
-                    code,
-                    fontSize = 72.sp,
-                    lineHeight = 80.sp,
-                    letterSpacing = 6.sp,
-                    fontFamily = FontFamily.Monospace,
-                    maxLines = 1,
-                    softWrap = false,
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                    QrCode(code, size = 240.dp, description = "Codul QR de conectare")
+                    // Literele cu aceeași lățime încap mereu și nu se confundă între ele.
+                    Text(
+                        code,
+                        fontSize = 56.sp,
+                        lineHeight = 64.sp,
+                        letterSpacing = 6.sp,
+                        fontFamily = FontFamily.Monospace,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
             }
         }
     }

@@ -39,12 +39,34 @@ async function newCode() {
 function showCode(pair) {
   const until = new Date(pair.expires_at).toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit" });
   sheet(
-    el("h1", {}, "Scrie codul în aplicația Vatra"),
-    el("p", {}, "Pe telefonul părintelui: „Copiii mei” → copilul tău → „Televizor și browser” → „Conectează cu un cod”. Dacă nu e încă un copil în listă, se adaugă întâi."),
+    el("h1", {}, "Scanează codul cu aplicația Vatra"),
+    el("p", {}, "Pe telefonul părintelui: „Copiii mei” → copilul tău → „Televizor și browser” → „Scanează codul QR”. Sau scrie codul de sub el. Dacă nu e încă un copil în listă, se adaugă întâi."),
+    qrCanvas(pair.code),
     el("div", { class: "code", "aria-live": "polite" }, pair.code),
-    el("p", { class: "soft" }, `Codul merge până la ${until}. Pagina continuă singură după ce îl scrii.`),
+    el("p", { class: "soft" }, `Codul merge până la ${until}. Pagina continuă singură după ce îl scanezi sau îl scrii.`),
     el("div", { class: "actions" }, withAccount()),
   );
+}
+
+/** Codul QR al codului de conectare, desenat pe un canvas (vendor/qrcode.js). Fără bibliotecă: nimic, rămâne codul. */
+function qrCanvas(code) {
+  if (typeof qrcode !== "function") return null;
+  const qr = qrcode(0, "M");
+  qr.addData(code);
+  qr.make();
+  const cells = qr.getModuleCount() + 4;   // marginea liniștită: două pătrățele de fiecare parte
+  const scale = 8;
+  const canvas = el("canvas", { class: "qr", width: cells * scale, height: cells * scale, role: "img", "aria-label": "Codul QR de conectare" });
+  const draw = canvas.getContext("2d");
+  draw.fillStyle = "#ffffff";
+  draw.fillRect(0, 0, canvas.width, canvas.height);
+  draw.fillStyle = "#000000";
+  for (let row = 0; row < qr.getModuleCount(); row += 1) {
+    for (let col = 0; col < qr.getModuleCount(); col += 1) {
+      if (qr.isDark(row, col)) draw.fillRect((col + 2) * scale, (row + 2) * scale, scale, scale);
+    }
+  }
+  return canvas;
 }
 
 /** A doua cale. Cât e deschis formularul nu mai întrebăm serverul despre cod (`attempt` crește). */

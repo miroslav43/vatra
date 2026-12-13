@@ -72,6 +72,7 @@ class Settings:
     coordinator_timeout_s: float  # Vatra Coordonator: timpul maxim al modelului, apoi regula
     connection_timeout_s: float   # agentul Legătură: timpul maxim al modelului, apoi regula
     isolation_days: int           # Legătură: după câte zile fără contact apare sugestia (0 în demo)
+    public_try: bool = True       # /v1/try/: oricine verifică un mesaj fără cont (limitat, nu salvează nimic)
 
     def require_api(self) -> None:
         """Pornirea API-ului și a worker-ului: oprește procesul cu un mesaj clar."""
@@ -110,6 +111,7 @@ def load_settings() -> Settings:
         coordinator_timeout_s=_float("COORDINATOR_TIMEOUT_S", 3.0),
         connection_timeout_s=_float("CONNECTION_TIMEOUT_S", 3.0),
         isolation_days=_non_negative_int("ISOLATION_DAYS", 7),
+        public_try=_bool("PUBLIC_TRY", True),
     )
 
 

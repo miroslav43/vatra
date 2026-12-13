@@ -138,6 +138,10 @@ dependencies {
     implementation(libs.firebase.messaging)
     // ML Kit, modelul latin inclus în APK (fără descărcare la prima folosire).
     implementation(libs.mlkit.text.recognition)
+    // Conectarea cu QR: televizorul desenează codul (ZXing, doar codarea), telefonul îl scanează cu scanerul
+    // Google Play (fără permisiunea camerei: imaginea nu ajunge la aplicație, doar textul codului).
+    implementation(libs.zxing.core)
+    implementation(libs.code.scanner)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

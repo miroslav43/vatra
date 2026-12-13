@@ -61,6 +61,7 @@ class Trasee {
 
     private fun waitFor(text: String) = compose.waitUntil(10_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
     private fun click(text: String) = compose.onNodeWithText(text).performClick()
+    private fun scrollClick(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
 
     /** O filă din bara de jos: titlul mare al ecranului poate avea același text („Acasă”, „Scut”). */
     private fun tab(text: String) =
@@ -90,9 +91,9 @@ class Trasee {
         compose.onNodeWithText("Am cont").performScrollTo().performClick()
         waitFor("Intru în cont")
         compose.onNodeWithText("Intră").assertIsNotEnabled()
-        click("Am uitat parola"); waitFor("Schimbă parola și intră")
-        // Legătura stă sub formular: pe ecranul de test trebuie derulat până la ea.
-        compose.onNodeWithText("Înapoi la intrare").performScrollTo().performClick(); waitFor("Intru în cont")
+        // Linkurile stau sub formulare lungi: întâi la ele, altfel apăsarea cade în afara ecranului.
+        scrollClick("Am uitat parola"); waitFor("Schimbă parola și intră")
+        scrollClick("Înapoi la intrare"); waitFor("Intru în cont")
         click("Înapoi"); waitFor("Bine ai venit în Vatra")
         compose.onNodeWithText("Am un cod de invitație").performScrollTo().performClick()
         waitFor("Codul de invitație")
